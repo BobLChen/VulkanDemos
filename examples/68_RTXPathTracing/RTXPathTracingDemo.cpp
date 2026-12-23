@@ -250,6 +250,7 @@ private:
             {
                 int maxBounces = static_cast<int>(m_GlobalParam.samplingData.z);
                 ImGui::SliderInt("MaxBounces", &maxBounces, 1, 128);
+                ExerciseOption("MaxBounces", maxBounces, 3, 1);
                 m_GlobalParam.samplingData.z = static_cast<float>(maxBounces);
             }
 

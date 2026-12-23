@@ -112,6 +112,7 @@ private:
             ImGui::Begin("VertexBuffer", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
+            ExerciseOption("AutoRotate", m_AutoRotate);
 
             ImGui::Text("VertexBuffer And IndexBuffer.");
             ImageGUIContext::ShowFrameStats();

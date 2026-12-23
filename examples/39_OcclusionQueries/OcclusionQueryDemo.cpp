@@ -111,6 +111,7 @@ private:
             ImGui::Begin("OcclusionQueryDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("EnableQuery", &m_EnableQuery);
+            ExerciseOption("EnableQuery", m_EnableQuery);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();

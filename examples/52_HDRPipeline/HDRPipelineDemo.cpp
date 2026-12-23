@@ -101,6 +101,7 @@ private:
             ImGui::Begin("HDRPipelineDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("Debug", &m_Debug);
+            ExerciseOption("Debug", m_Debug);
 
             ImGui::SliderFloat("Intensity",     &m_ParamData.intensity.x, 1.0f, 10.0f);
             ImGui::SliderFloat("Exposure",      &m_ParamData.intensity.y, 0.0f, 5.0f);

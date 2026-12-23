@@ -98,6 +98,7 @@ private:
 
             int32 layer = static_cast<int32>(m_PeelParam.z);
             ImGui::SliderInt("Debug", &layer, 0, 6);
+            ExerciseOption("Debug", layer, 7);
             m_PeelParam.z = static_cast<float>(layer);
 
             ImageGUIContext::ShowFrameStats();

@@ -358,6 +358,7 @@ private:
             ImGui::Text("Color Depth");
 
             ImGui::Combo("Attachment", &m_DebugParam.attachmentIndex, m_DebugNames.data(), demo::CheckedInt32(m_DebugNames.size()));
+            ExerciseOption("Attachment", m_DebugParam.attachmentIndex, demo::CheckedInt32(m_DebugNames.size()));
             ImGui::SliderFloat("Z-Near", &m_DebugParam.zNear, 0.1f, 3000.0f);
             ImGui::SliderFloat("Z-Far", &m_DebugParam.zFar, 0.1f, 6000.0f);
 

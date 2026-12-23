@@ -121,7 +121,9 @@ private:
             ImGui::Begin("InstanceDrawDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("AutoSpin", &m_AutoSpin);
+            ExerciseOption("AutoSpin", m_AutoSpin);
             ImGui::SliderInt("Instance", &(primitive->indexBuffer->instanceCount), 1, INSTANCE_COUNT);
+            ExerciseOption("Instance", primitive->indexBuffer->instanceCount, 2, 1, INSTANCE_COUNT - 1);
 
             ImGui::Text("DrawCall:1");
             ImGui::Text("Triangle:%d", primitive->triangleNum * primitive->indexBuffer->instanceCount);

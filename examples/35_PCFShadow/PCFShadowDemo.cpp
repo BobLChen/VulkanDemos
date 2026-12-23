@@ -154,8 +154,10 @@ private:
             ImGui::Begin("PCFShadowDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("Auto Spin", &m_AnimLight);
+            ExerciseOption("Auto Spin", m_AnimLight);
 
             ImGui::Combo("Shadow", &m_Selected, m_ShadowNames.data(), demo::CheckedInt32(m_ShadowNames.size()));
+            ExerciseOption("Shadow", m_Selected, demo::CheckedInt32(m_ShadowNames.size()));
 
             ImGui::SliderFloat("Bias", &m_ShadowParam.bias.x, 0.0f, 0.05f, "%.4f");
 

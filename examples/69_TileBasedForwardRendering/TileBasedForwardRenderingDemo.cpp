@@ -171,6 +171,7 @@ private:
 
             int index = static_cast<int32>(m_Debug.x);
             ImGui::Combo("Debug", &index, "None\0Normal\0Tile\0");
+            ExerciseOption("Debug", index, 3);
             m_Debug.x = static_cast<float>(index);
 
             ImageGUIContext::ShowFrameStats();

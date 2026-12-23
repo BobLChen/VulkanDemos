@@ -102,6 +102,7 @@ private:
 
             int type = static_cast<int32>(m_Type.x);
             ImGui::Combo("Type", &type, "None\0SubGroupInvocation\0WarpID\0SMID\0FirstInvocation\0\0");
+            ExerciseOption("Type", type, 5);
             m_Type.x = static_cast<float>(type);
 
             ImageGUIContext::ShowFrameStats();

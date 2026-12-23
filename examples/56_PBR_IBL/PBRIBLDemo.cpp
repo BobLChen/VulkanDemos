@@ -133,6 +133,7 @@ private:
                 "Roughness"
             };
             ImGui::Combo("Debug", &debug, models, 6);
+            ExerciseOption("Debug", debug, 6);
             m_PBRParam.param.w = static_cast<float>(debug);
 
             ImageGUIContext::ShowFrameStats();

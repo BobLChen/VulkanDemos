@@ -150,7 +150,8 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("SkeletonPackIndexWeightDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            if (ImGui::SliderInt("Anim", &m_AnimIndex, 0, static_cast<int32>(m_RoleModel->animations.size()) - 1))
+            if (ImGui::SliderInt("Anim", &m_AnimIndex, 0, static_cast<int32>(m_RoleModel->animations.size()) - 1) ||
+                ExerciseOption("Anim", m_AnimIndex, static_cast<int32>(m_RoleModel->animations.size())))
             {
                 SetAnimation(m_AnimIndex);
             }
@@ -158,6 +159,7 @@ private:
             ImGui::SliderFloat("Speed", &(m_RoleModel->GetAnimation().speed), 0.0f, 10.0f);
 
             ImGui::Checkbox("AutoPlay", &m_AutoAnimation);
+            ExerciseOption("AutoPlay", m_AutoAnimation);
 
             if (!m_AutoAnimation)
             {

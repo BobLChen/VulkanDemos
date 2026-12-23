@@ -102,6 +102,7 @@ private:
             // debug
             int mode = static_cast<int32>(m_DebugParam.data.x);
             ImGui::SliderInt("Model", &mode, 0, 2);
+            ExerciseOption("Model", mode, 3);
             m_DebugParam.data.x = static_cast<float>(mode);
 
             ImGui::Separator();

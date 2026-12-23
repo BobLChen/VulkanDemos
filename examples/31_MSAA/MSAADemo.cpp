@@ -306,7 +306,8 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("MSAADemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            if (ImGui::Checkbox("MSAA", &m_MSAAEnable))
+            if (ImGui::Checkbox("MSAA", &m_MSAAEnable) ||
+                ExerciseOption("MSAA", m_MSAAEnable))
             {
                 CreateRenderPass();
                 CreateFrameBuffers();

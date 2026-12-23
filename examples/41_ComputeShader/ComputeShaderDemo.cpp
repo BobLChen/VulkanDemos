@@ -124,7 +124,8 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("ComputeShaderDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            if (ImGui::Combo("Filter", &m_FilterIndex, m_FilterNames.data(), demo::CheckedInt32(m_FilterNames.size())))
+            if (ImGui::Combo("Filter", &m_FilterIndex, m_FilterNames.data(), demo::CheckedInt32(m_FilterNames.size())) ||
+                ExerciseOption("Filter", m_FilterIndex, demo::CheckedInt32(m_FilterNames.size())))
             {
                 if (m_FilterIndex == 0)
                 {

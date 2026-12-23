@@ -806,6 +806,7 @@ private:
             ImGui::Begin("RenderTargetDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Combo("Filter", &m_Selected, m_FilterNames.data(), demo::CheckedInt32(m_FilterNames.size()));
+            ExerciseOption("Filter", m_Selected, demo::CheckedInt32(m_FilterNames.size()));
 
             UpdateFilterUI(time, delta);
 

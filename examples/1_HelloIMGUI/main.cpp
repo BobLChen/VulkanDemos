@@ -53,6 +53,7 @@ private:
         ImGui::Begin("Hello, world!", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
         ImGui::Checkbox("Demo Window", &m_ShowDemo);
         ImGui::Checkbox("Another Window", &m_ShowAnother);
+        ExerciseOption("Another Window", m_ShowAnother);
         ImGui::SliderFloat("Progress", &m_Progress, 0.0f, 1.0f);
         ImGui::ProgressBar(m_Progress);
         ImGui::ColorEdit3("Clear color", m_ClearColor);

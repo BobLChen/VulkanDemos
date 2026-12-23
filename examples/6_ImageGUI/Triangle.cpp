@@ -116,6 +116,7 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("ImGUI!", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
             ImGui::Checkbox("AutoRotate", &m_EnableRotate);
+            ExerciseOption("AutoRotate", m_EnableRotate);
 
             ImGui::SliderFloat("Degrees per second", &m_RotationSpeed, -180.0f, 180.0f);
             colorChanged = ImGui::ColorEdit3("Clear color", m_ClearColor);

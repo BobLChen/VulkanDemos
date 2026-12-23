@@ -147,6 +147,7 @@ private:
             ImGui::Begin("SimpleShadowDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("Auto Spin", &m_AnimLight);
+            ExerciseOption("Auto Spin", m_AnimLight);
             ImGui::Text("ShadowMap:%dx%d", m_ShadowMap->width, m_ShadowMap->height);
 
             ImageGUIContext::ShowFrameStats();

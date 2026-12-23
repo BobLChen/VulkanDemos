@@ -29,7 +29,9 @@ public:
         , m_WaitStageMask(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT)
         , m_SwapChain(VK_NULL_HANDLE)
     {
-
+        for (const auto& arg : cmdLine) {
+            m_Exercise |= arg == "--exercise";
+        }
     }
 
     virtual ~DemoBase()
@@ -113,6 +115,10 @@ private:
 
 protected:
 
+    // Test runs can exercise the same state changes as interactive controls.
+    bool ExerciseOption(const char* label, int32& selected, int32 count, int32 first = 0, int32 step = 1);
+    bool ExerciseOption(const char* label, bool& selected);
+
     typedef std::shared_ptr<VulkanSwapChain> VulkanSwapChainRef;
 
     VkDevice                        m_Device;
@@ -134,5 +140,8 @@ protected:
     VkPipelineStageFlags            m_WaitStageMask;
 
     VulkanSwapChainRef              m_SwapChain;
+
+private:
+    bool                            m_Exercise = false;
 
 };

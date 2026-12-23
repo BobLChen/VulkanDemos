@@ -146,8 +146,10 @@ private:
             vk_demo::DVKPrimitive* primitive = m_RoleModel->meshes[0]->primitives[0];
 
             ImGui::SliderInt("Instance", &(primitive->indexBuffer->instanceCount), 1, INSTANCE_COUNT);
+            ExerciseOption("Instance", primitive->indexBuffer->instanceCount, 2, 1, INSTANCE_COUNT - 1);
 
             ImGui::Checkbox("AutoPlay", &m_AutoAnimation);
+            ExerciseOption("AutoPlay", m_AutoAnimation);
 
             if (!m_AutoAnimation)
             {

@@ -112,6 +112,7 @@ private:
             ImGui::Begin("ComputeFrustumDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("Compute", &m_UseGPU);
+            ExerciseOption("Compute", m_UseGPU);
             ImGui::Text("DrawCall:%d", m_DrawCall);
 
             ImageGUIContext::ShowFrameStats();

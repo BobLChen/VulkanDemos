@@ -106,6 +106,7 @@ private:
             ImGui::Text("Renderabls");
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
+            ExerciseOption("AutoRotate", m_AutoRotate);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();

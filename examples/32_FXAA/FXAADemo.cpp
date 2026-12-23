@@ -140,9 +140,11 @@ private:
             ImGui::Begin("FXAADemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("Auto Spin", &m_AutoRotate);
+            ExerciseOption("Auto Spin", m_AutoRotate);
 
             int select = m_Select;
             ImGui::Combo("Quality", &select, m_FilterNames.data(), demo::CheckedInt32(m_FilterNames.size()));
+            ExerciseOption("Quality", select, demo::CheckedInt32(m_FilterNames.size()));
             m_Select = (FXAATypes)select;
 
             ImageGUIContext::ShowFrameStats();

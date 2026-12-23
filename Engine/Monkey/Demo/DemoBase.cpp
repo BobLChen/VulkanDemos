@@ -2,6 +2,31 @@
 #include "Demo/FrameCapture.h"
 #include "DVKDefaultRes.h"
 #include "DVKCommand.h"
+#include <cstdio>
+
+bool DemoBase::ExerciseOption(const char* label, int32& selected, int32 count, int32 first, int32 step)
+{
+    if (!m_Exercise || count <= 0) {
+        return false;
+    }
+    const uint32 frame = m_SwapChain->GetPresentCount();
+    const int32 index = static_cast<int32>(frame % static_cast<uint32>(count));
+    const int32 value = first + step * index;
+    const bool changed = value != selected;
+    selected = value;
+    if (frame < static_cast<uint32>(count)) {
+        std::fprintf(stderr, "[Demo] option=%s index=%d count=%d value=%d\n", label, index, count, value);
+    }
+    return changed;
+}
+
+bool DemoBase::ExerciseOption(const char* label, bool& selected)
+{
+    int32 choice = selected ? 1 : 0;
+    const bool changed = ExerciseOption(label, choice, 2);
+    selected = choice != 0;
+    return changed;
+}
 
 void DemoBase::Setup()
 {

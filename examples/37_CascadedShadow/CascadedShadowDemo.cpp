@@ -143,6 +143,7 @@ private:
 
             // shadow bias
             ImGui::Combo("Shadow", &m_SelectedShadow, m_ShadowNames.data(), demo::CheckedInt32(m_ShadowNames.size()));
+            ExerciseOption("Shadow", m_SelectedShadow, demo::CheckedInt32(m_ShadowNames.size()));
             ImGui::SliderFloat("Bias", &m_CascadeParam.bias.x, 0.0f, 0.05f, "%.4f");
             if (m_SelectedShadow != 0)
             {
@@ -153,6 +154,7 @@ private:
 
             // Light Camera
             ImGui::Combo("Camera", &m_CameraIndex, m_CameraNames.data(), demo::CheckedInt32(m_CameraNames.size()));
+            ExerciseOption("Camera", m_CameraIndex, demo::CheckedInt32(m_CameraNames.size()));
 
             ImGui::Separator();
 
@@ -167,6 +169,7 @@ private:
 
             bool check = m_CascadeParam.debug.x > 0;
             ImGui::Checkbox("Debug", &check);
+            ExerciseOption("Debug", check);
             m_CascadeParam.debug.x = check ? 1.0f : 0.0f;
 
             ImGui::Separator();

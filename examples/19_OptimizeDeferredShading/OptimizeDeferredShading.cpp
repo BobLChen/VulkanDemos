@@ -396,6 +396,7 @@ private:
 
             int32 index = static_cast<int32>(m_VertFragParam.attachmentIndex);
             ImGui::SliderInt("Index", &index, 0, 3);
+            ExerciseOption("Index", index, 4);
             m_VertFragParam.attachmentIndex = static_cast<float>(index);
 
             if (ImGui::Button("Random"))

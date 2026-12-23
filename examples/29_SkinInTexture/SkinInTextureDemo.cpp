@@ -147,6 +147,7 @@ private:
             ImGui::Begin("SkinInTextureDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("AutoPlay", &m_AutoAnimation);
+            ExerciseOption("AutoPlay", m_AutoAnimation);
 
             if (!m_AutoAnimation)
             {

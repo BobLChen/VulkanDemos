@@ -99,6 +99,7 @@ private:
             ImGui::Begin("ComputeParticlesDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::SliderInt("Count", &m_PointCount, PARTICLE_COUNT / 10, PARTICLE_COUNT);
+            ExerciseOption("Count", m_PointCount, 2, PARTICLE_COUNT / 10, PARTICLE_COUNT - PARTICLE_COUNT / 10);
 
             ImGui::SliderFloat("PointSize", &m_ParticleParams.data1.x, 1.0f, 15.0f);
             ImGui::SliderFloat("Intensity", &m_ParticleParams.data1.y, 0.1f, 1.0f);
@@ -107,6 +108,7 @@ private:
             ImGui::SliderFloat("Ease",      &m_ParticleParams.data1.w, 0.0f, 1.0f);
 
             ImGui::Checkbox("Mouse", &m_Animation);
+            ExerciseOption("Mouse", m_Animation);
 
             if (m_Animation)
             {

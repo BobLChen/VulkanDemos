@@ -118,6 +118,7 @@ private:
 
             int type = static_cast<int32>(m_SDFData.param2.x);
             ImGui::Combo("Type", &type, "Normal\0Outline\0Glow\0Shadow\0\0");
+            ExerciseOption("Type", type, 4);
             m_SDFData.param2.x = static_cast<float>(type);
 
             ImGui::ColorEdit4("Main Color", &(m_SDFData.mainColor.x));

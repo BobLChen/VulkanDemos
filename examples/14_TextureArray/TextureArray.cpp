@@ -116,9 +116,11 @@ private:
             ImGui::Text("Terrain");
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
+            ExerciseOption("AutoRotate", m_AutoRotate);
 
             bool debug = m_ParamData.debug != 0;
             ImGui::Checkbox("Debug", &debug);
+            ExerciseOption("Debug", debug);
             m_ParamData.debug = debug ? 1.0f : 0.0f;
 
             ImageGUIContext::ShowFrameStats();

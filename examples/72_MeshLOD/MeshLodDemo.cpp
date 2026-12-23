@@ -109,6 +109,7 @@ private:
             int32 totalCount = m_IndexBuffer->indexCount;
 
             ImGui::SliderInt("LOD", &m_LodIndex, 0, LOD_GROUP_SIZE - 1);
+            ExerciseOption("LOD", m_LodIndex, LOD_GROUP_SIZE);
             ImGui::Text("Tri:%u\n", m_LodGroups[m_LodIndex].count / 3);
 
             ImageGUIContext::ShowFrameStats();

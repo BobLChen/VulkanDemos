@@ -113,6 +113,7 @@ private:
             ImGui::Text("Renderabls");
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
+            ExerciseOption("AutoRotate", m_AutoRotate);
 
             const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
             uint32 colorAlign = demo::CheckedUint32(Align(sizeof(ColorBlock), alignment));
@@ -127,6 +128,7 @@ private:
             }
 
             ImGui::Combo("Select Mesh", &m_Selected, m_MeshNames.data(), demo::CheckedInt32(m_MeshNames.size()));
+            ExerciseOption("Select Mesh", m_Selected, demo::CheckedInt32(m_MeshNames.size()));
 
             ColorBlock* selectedColorBlock = (ColorBlock*)(m_ColorDatas.data() + m_Selected * colorAlign);
             ImGui::ColorEdit4("Mesh Color", (float*)&(selectedColorBlock->color), ImGuiColorEditFlags_AlphaBar);

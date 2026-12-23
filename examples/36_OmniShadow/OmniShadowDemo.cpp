@@ -183,6 +183,7 @@ private:
             ImGui::Begin("OmniShadowDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Combo("Shadow", &m_Selected, m_ShadowNames.data(), demo::CheckedInt32(m_ShadowNames.size()));
+            ExerciseOption("Shadow", m_Selected, demo::CheckedInt32(m_ShadowNames.size()));
 
             ImGui::SliderFloat("Bias", &m_ShadowParam.bias.x, 0.0f, 20.0f, "%.4f");
             if (m_Selected != 0)

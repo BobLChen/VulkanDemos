@@ -10,6 +10,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+# Samples with instrumented controls. No mouse or keyboard events are sent.
+EXERCISE = {1, 6, 8, 9, 10, 12, 13, 14, 17, 19, 20, 22, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 42, 43, 45, 48, 52, 53, 55, 56, 60, 64, 65, 66, 67, 68, 69, 70, 71, 72}
 MESSAGES = re.compile(r"^\[Vulkan (ERROR|WARNING)\] \[([^]]+)\]", re.MULTILINE)
 
 
@@ -17,6 +19,8 @@ def validate(name, args):
     exe = args.bin / (name + (".exe" if os.name == "nt" else ""))
     log = args.logs / (name + ".log")
     command = [str(exe), f"--frames={args.frames}"]
+    if args.exercise:
+        command.append("--exercise")
     if not args.visible:
         command.append("--hidden")
     image = args.logs / (name + ".png")
@@ -52,10 +56,19 @@ def validate(name, args):
     clean = not messages and not re.search(r"^Validation (?:Error|Warning|Performance Warning):", text, re.MULTILINE)
     capture = re.search(r"^\[Demo\] capture=(\d+x\d+) varied=1$", text, re.MULTILINE)
     image_ok = bool(capture and image.is_file() and image.stat().st_size > 0)
-    passed = code == 0 and active and clean and frames == args.frames and (not args.capture or image_ok)
+    controls = {}
+    for label, index, count, value in re.findall(
+            r"^\[Demo\] option=(.+?) index=(\d+) count=(\d+) value=(-?\d+)$", text, re.MULTILINE):
+        control = controls.setdefault(label, {"expected": int(count), "values": []})
+        if int(index) == len(control["values"]):
+            control["values"].append(int(value))
+    exercised = bool(controls) and all(len(set(c["values"])) == c["expected"] for c in controls.values())
+    passed = (code == 0 and active and clean and frames == args.frames
+              and (not args.capture or image_ok) and (not args.exercise or exercised))
     return dict(sample=name, passed=passed, seconds=round(elapsed, 3), exit=code,
                 gpu_assisted=args.gpu_assisted, device=hardware.group(1) if hardware else None,
                 validation=active, presented=frames, messages=messages, rebuilt=args.rebuilt,
+                exercise=args.exercise, controls=controls,
                 capture=image.name if image_ok else None, resolution=capture.group(1) if capture else None)
 
 
@@ -63,7 +76,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", type=Path, default=ROOT / "build/examples/Release")
     parser.add_argument("--logs", type=Path, default=ROOT / "build/validation")
-    parser.add_argument("--frames", type=int, default=8)
+    parser.add_argument("--frames", type=int, help="Defaults to 8, or 36 with --exercise")
+    parser.add_argument("--exercise", action="store_true", help="Cycle supported controls and require coverage")
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--only", type=int, nargs="+", help="Run the specified sample numbers")
     parser.add_argument("--visible", action="store_true", help="Show windows while testing")
@@ -71,6 +85,8 @@ def main():
     parser.add_argument("--rebuilt", action="store_true", help="Use SPIR-V produced by tools/compile_shaders.py")
     parser.add_argument("--gpu-assisted", action="store_true", help="Request GPU-assisted validation (Vulkan 1.2)")
     args = parser.parse_args()
+    if args.frames is None:
+        args.frames = 36 if args.exercise else 8
     if args.rebuilt and not (ROOT / "build/shader-audit").is_dir():
         parser.error("run tools/compile_shaders.py first")
     if args.frames < 1 or args.timeout < 1:
@@ -82,7 +98,9 @@ def main():
     # Discover source directories, not executables. Missing build targets must fail.
     samples = {int(p.name.split("_")[0]): p.name for p in (ROOT / "examples").iterdir()
                if p.is_dir() and re.fullmatch(r"\d+_\w+", p.name)}
-    ids = sorted(set(args.only or samples))
+    ids = sorted(set(args.only or (EXERCISE if args.exercise else samples)))
+    if args.exercise and not set(ids) <= EXERCISE:
+        parser.error("selected sample does not have an exercise sequence")
     if not ids or set(ids) - samples.keys():
         parser.error("check the sample numbers in examples/")
     results = []

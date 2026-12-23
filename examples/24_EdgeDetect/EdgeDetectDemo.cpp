@@ -130,6 +130,7 @@ private:
 
             bool checkDebug = m_FilterParam.debug >= 1.0f;
             ImGui::Checkbox("Debug", &checkDebug);
+            ExerciseOption("Debug", checkDebug);
             if (checkDebug)
             {
                 m_FilterParam.debug = 2.0f;

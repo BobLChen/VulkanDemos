@@ -140,6 +140,7 @@ private:
 
             bool check = m_CascadeParam.debug.x > 0;
             ImGui::Checkbox("Debug", &check);
+            ExerciseOption("Debug", check);
             m_CascadeParam.debug.x = check ? 1.0f : 0.0f;
 
             ImGui::Separator();

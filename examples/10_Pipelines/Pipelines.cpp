@@ -109,6 +109,7 @@ private:
             ImGui::Begin("Pipelines!", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
+            ExerciseOption("AutoRotate", m_AutoRotate);
 
             ImGui::SliderFloat("Intensity", &(m_ParamData.intensity), 0.0f, 1.0f);
             ImageGUIContext::ShowFrameStats();

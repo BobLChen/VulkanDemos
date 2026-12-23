@@ -194,7 +194,9 @@ private:
             ImGui::Begin("RTXRaytracing", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             ImGui::SliderInt("NumberOfSamples", &m_CameraParam.samplesAndSeed.x, 1, 128);
+            ExerciseOption("NumberOfSamples", m_CameraParam.samplesAndSeed.x, 3, 1);
             ImGui::SliderInt("NumberOfBounces", &m_CameraParam.samplesAndSeed.y, 1, 128);
+            ExerciseOption("NumberOfBounces", m_CameraParam.samplesAndSeed.y, 3, 1);
             ImGui::SliderInt("Seed", &m_CameraParam.samplesAndSeed.z, 1, 65535);
 
             ImageGUIContext::ShowFrameStats();

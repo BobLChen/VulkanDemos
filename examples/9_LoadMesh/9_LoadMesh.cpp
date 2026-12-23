@@ -106,6 +106,7 @@ private:
             ImGui::Text("Load mesh from file.");
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
+            ExerciseOption("AutoRotate", m_AutoRotate);
 
             for (int32 i = 0; i < m_Model->meshes.size(); ++i)
             {

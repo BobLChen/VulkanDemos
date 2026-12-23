@@ -207,7 +207,9 @@ private:
             int samples = static_cast<int>(m_CameraParam.samplesAndSeed.x);
             int bounces = static_cast<int>(m_CameraParam.samplesAndSeed.y);
             ImGui::SliderInt("NumberOfSamples", &samples, 1, 128);
+            ExerciseOption("NumberOfSamples", samples, 3, 1);
             ImGui::SliderInt("NumberOfBounces", &bounces, 1, 128);
+            ExerciseOption("NumberOfBounces", bounces, 3, 1);
             m_CameraParam.samplesAndSeed.x = static_cast<float>(samples);
             m_CameraParam.samplesAndSeed.y = static_cast<float>(bounces);
 
