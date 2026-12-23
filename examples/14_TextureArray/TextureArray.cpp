@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -11,6 +13,8 @@
 
 class TextureArrayModule : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     TextureArrayModule(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -32,6 +36,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         LoadAssets();
         CreateGUI();
@@ -48,6 +53,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
 
         DestroyAssets();
@@ -110,9 +116,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("TextureArray", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("14   /   Terrain layers");
             ImGui::Text("Terrain");
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
@@ -123,7 +127,7 @@ private:
             ExerciseOption("Debug", debug);
             m_ParamData.debug = debug ? 1.0f : 0.0f;
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -264,7 +268,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            {0.2f, 0.2f, 0.2f, 1.0f}
+            {0.016f, 0.035f, 0.075f, 1.0f}
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -287,6 +291,7 @@ private:
 
             VERIFYVULKANRESULT(vkBeginCommandBuffer(m_CommandBuffers[i], &cmdBeginInfo));
             vkCmdBeginRenderPass(m_CommandBuffers[i], &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+            m_Backdrop.Draw(m_CommandBuffers[i], renderPassBeginInfo.renderArea, 14);
 
             VkViewport viewport = {};
             viewport.x        = 0;
@@ -540,6 +545,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

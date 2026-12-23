@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -11,6 +13,8 @@
 
 class PCFShadowDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     PCFShadowDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -32,6 +36,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         CreateRenderTarget();
         CreateGUI();
@@ -45,6 +50,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
 
         DestroyRenderTarget();
@@ -149,9 +155,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("PCFShadowDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("35   /   Filtered shadows");
 
             ImGui::Checkbox("Auto Spin", &m_AnimLight);
             ExerciseOption("Auto Spin", m_AnimLight);
@@ -167,7 +171,7 @@ private:
             }
 
             ImGui::Text("ShadowMap:%dx%d", m_ShadowMap->width, m_ShadowMap->height);
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -354,7 +358,7 @@ private:
         {
             VkClearValue clearValues[2];
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -369,6 +373,7 @@ private:
             renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
             renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
             vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+            m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 35);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -410,7 +415,7 @@ private:
 
     void InitParmas()
     {
-        m_ViewCamera.SetPosition(-500, 800, 0);
+        m_ViewCamera.SetPosition(-585, 708, -285);
         m_ViewCamera.LookAt(0, 200, 0);
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 10.0f, 3000.0f);
 
@@ -434,6 +439,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

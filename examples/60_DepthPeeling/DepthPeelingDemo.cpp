@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -88,9 +89,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("DepthPeelingDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("60   /   Depth peeling");
 
             float bias = m_PeelParam.y * 100000;
             ImGui::SliderFloat("Bias", &bias, 0, 100);
@@ -101,7 +100,7 @@ private:
             ExerciseOption("Debug", layer, 7);
             m_PeelParam.z = static_cast<float>(layer);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -139,7 +138,7 @@ private:
                 m_TexSourceColor, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
                 m_TexSourceDepth, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE
             );
-            m_RTSource = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
+            m_RTSource = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo, Vector4(0.02f, 0.04f, 0.08f, 1.0f));
         }
 
         // temp depth
@@ -177,7 +176,7 @@ private:
                 m_TexPeel0, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
                 m_TexDepth0, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE
             );
-            m_RTPeel0 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
+            m_RTPeel0 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo, Vector4(0, 0, 0, 0));
         }
 
         // peel1
@@ -196,7 +195,7 @@ private:
                 m_TexPeel1, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
                 m_TexDepth1, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE
             );
-            m_RTPeel1 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
+            m_RTPeel1 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo, Vector4(0, 0, 0, 0));
         }
 
         // peel2
@@ -215,7 +214,7 @@ private:
                 m_TexPeel2, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
                 m_TexDepth0, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE
             );
-            m_RTPeel2 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
+            m_RTPeel2 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo, Vector4(0, 0, 0, 0));
         }
 
         // peel3
@@ -234,7 +233,7 @@ private:
                 m_TexPeel3, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
                 m_TexDepth1, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE
             );
-            m_RTPeel3 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
+            m_RTPeel3 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo, Vector4(0, 0, 0, 0));
         }
 
         // peel4
@@ -253,7 +252,7 @@ private:
                 m_TexPeel4, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
                 m_TexDepth0, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE
             );
-            m_RTPeel4 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
+            m_RTPeel4 = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo, Vector4(0, 0, 0, 0));
         }
     }
 
@@ -294,14 +293,14 @@ private:
         );
         m_Material->PreparePipeline();
 
-        // susan
-        m_SuzanneModel = vk_demo::DVKModel::LoadFromFile(
+        // Translucent dragon
+        m_DragonModel = vk_demo::DVKModel::LoadFromFile(
             "assets/models/dragon.obj",
             m_VulkanDevice,
             cmdBuffer,
             { VertexAttribute::VA_Position, VertexAttribute::VA_UV0, VertexAttribute::VA_Normal }
         );
-        m_SuzanneModel->rootNode->localMatrix.AppendRotation(180.0f, Vector3::UpVector);
+        m_DragonModel->rootNode->localMatrix.AppendRotation(180.0f, Vector3::UpVector);
 
         m_PeelShader = vk_demo::DVKShader::Create(
             m_VulkanDevice,
@@ -316,7 +315,9 @@ private:
             m_PipelineCache,
             m_PeelShader
         );
+        m_PeelMaterials[0]->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
         m_PeelMaterials[0]->PreparePipeline();
+        m_PeelMaterials[0]->SetTexture("opaqueDepth", m_TexSourceDepth);
         m_PeelMaterials[0]->SetTexture("peelMap", m_TexSourceDepth);
 
         m_PeelMaterials[1] = vk_demo::DVKMaterial::Create(
@@ -325,7 +326,9 @@ private:
             m_PipelineCache,
             m_PeelShader
         );
+        m_PeelMaterials[1]->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
         m_PeelMaterials[1]->PreparePipeline();
+        m_PeelMaterials[1]->SetTexture("opaqueDepth", m_TexSourceDepth);
         m_PeelMaterials[1]->SetTexture("peelMap", m_TexDepth0);
 
         m_PeelMaterials[2] = vk_demo::DVKMaterial::Create(
@@ -334,7 +337,9 @@ private:
             m_PipelineCache,
             m_PeelShader
         );
+        m_PeelMaterials[2]->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
         m_PeelMaterials[2]->PreparePipeline();
+        m_PeelMaterials[2]->SetTexture("opaqueDepth", m_TexSourceDepth);
         m_PeelMaterials[2]->SetTexture("peelMap", m_TexDepth1);
 
         m_PeelMaterials[3] = vk_demo::DVKMaterial::Create(
@@ -343,7 +348,9 @@ private:
             m_PipelineCache,
             m_PeelShader
         );
+        m_PeelMaterials[3]->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
         m_PeelMaterials[3]->PreparePipeline();
+        m_PeelMaterials[3]->SetTexture("opaqueDepth", m_TexSourceDepth);
         m_PeelMaterials[3]->SetTexture("peelMap", m_TexDepth0);
 
         m_PeelMaterials[4] = vk_demo::DVKMaterial::Create(
@@ -352,7 +359,9 @@ private:
             m_PipelineCache,
             m_PeelShader
         );
+        m_PeelMaterials[4]->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
         m_PeelMaterials[4]->PreparePipeline();
+        m_PeelMaterials[4]->SetTexture("opaqueDepth", m_TexSourceDepth);
         m_PeelMaterials[4]->SetTexture("peelMap", m_TexDepth1);
 
         // final
@@ -395,9 +404,9 @@ private:
             delete m_RTSource;
         }
 
-        // m_SuzanneModel
+        // m_DragonModel
         {
-            delete m_SuzanneModel;
+            delete m_DragonModel;
             delete m_PeelShader;
             delete m_PeelMaterials[0];
             delete m_PeelMaterials[1];
@@ -463,7 +472,7 @@ private:
     {
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -527,7 +536,7 @@ private:
 
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, material->GetPipeline());
 
-        m_MVPParam.model = m_SuzanneModel->meshes[0]->linkNode->GetGlobalMatrix();
+        m_MVPParam.model = m_DragonModel->meshes[0]->linkNode->GetGlobalMatrix();
         m_MVPParam.view  = m_ViewCamera.GetView();
         m_MVPParam.proj  = m_ViewCamera.GetProjection();
 
@@ -541,7 +550,7 @@ private:
         material->EndFrame();
 
         material->BindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, 0);
-        m_SuzanneModel->meshes[0]->BindDrawCmd(commandBuffer);
+        m_DragonModel->meshes[0]->BindDrawCmd(commandBuffer);
 
         renderTarget->EndRenderPass(commandBuffer);
     }
@@ -567,7 +576,7 @@ private:
 
     void InitParmas()
     {
-        m_ViewCamera.SetPosition(0, 0, -5);
+        m_ViewCamera.SetPosition(0, 0, -3.6f);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 1.0f, 1000.0f);
 
         m_PeelParam.x = 0;
@@ -579,6 +588,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()
@@ -604,7 +614,7 @@ private:
     vk_demo::DVKRenderTarget*   m_RTSource = nullptr;
 
     //
-    vk_demo::DVKModel*          m_SuzanneModel = nullptr;
+    vk_demo::DVKModel*          m_DragonModel = nullptr;
     vk_demo::DVKShader*         m_PeelShader = nullptr;
     vk_demo::DVKMaterial*       m_PeelMaterials[5];
 

@@ -10,6 +10,6 @@ layout (location = 0) out vec4 outFragColor;
 void main() 
 {
     vec4 diffuse = texture(diffuseMap, inUV);
-    diffuse.xyz *= 0.25 * inColor.xyz * inColor.w;
+    diffuse.xyz *= 0.14 * inColor.xyz * inColor.w;
     outFragColor = diffuse ;
 }

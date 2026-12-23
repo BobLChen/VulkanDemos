@@ -31,28 +31,14 @@ void main()
     vec4 finalColor;
 
     if (uboParam.layer.z < 1) {
-        vec4 dstColor;
-        vec4 srcColor;
-        // peel4
-        dstColor = peel4Color;
-        // peel3
-        srcColor = peel3Color;
-        dstColor = vec4(mix(dstColor.rgb, srcColor.rgb, srcColor.a), srcColor.a);
-        // peel2
-        srcColor = peel2Color;
-        dstColor = vec4(mix(dstColor.rgb, srcColor.rgb, srcColor.a), srcColor.a);
-        // peel1
-        srcColor = peel1Color;
-        dstColor = vec4(mix(dstColor.rgb, srcColor.rgb, srcColor.a), srcColor.a);
-        // peel0
-        srcColor = peel0Color;
-        dstColor = vec4(mix(dstColor.rgb, srcColor.rgb, srcColor.a), srcColor.a);
-        // background
-        srcColor = dstColor;
-        dstColor = pixelColor;
-        dstColor = vec4(mix(dstColor.rgb, srcColor.rgb, srcColor.a), 1.0);
-
-        finalColor = dstColor;
+        // Straight alpha. Missing fragments were cleared to transparent black.
+        vec3 rgb = pixelColor.rgb;
+        rgb = mix(rgb, peel4Color.rgb, peel4Color.a);
+        rgb = mix(rgb, peel3Color.rgb, peel3Color.a);
+        rgb = mix(rgb, peel2Color.rgb, peel2Color.a);
+        rgb = mix(rgb, peel1Color.rgb, peel1Color.a);
+        rgb = mix(rgb, peel0Color.rgb, peel0Color.a);
+        finalColor = vec4(rgb, 1.0);
     }
     else if (uboParam.layer.z < 2) {
         finalColor = pixelColor;

@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -10,6 +12,8 @@
 
 class GeometryOmniShadowDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     GeometryOmniShadowDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -31,6 +35,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         CreateRenderTarget();
         CreateGUI();
@@ -44,6 +49,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
 
         DestroyRenderTarget();
@@ -160,9 +166,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("GeometryOmniShadowDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("48   /   Layered shadows");
 
             ImGui::Combo("Shadow", &m_Selected, m_ShadowNames.data(), demo::CheckedInt32(m_ShadowNames.size()));
             ExerciseOption("Shadow", m_Selected, demo::CheckedInt32(m_ShadowNames.size()));
@@ -176,7 +180,7 @@ private:
             ImGui::SliderFloat("Light Range", &m_LightPosition.w, 100.0f, 500.0f);
 
             ImGui::Text("ShadowMap:%dx%d", m_RTColor->width, m_RTColor->height);
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -349,7 +353,7 @@ private:
         {
             VkClearValue clearValues[2];
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -364,6 +368,7 @@ private:
             renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
             renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
             vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+            m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 48);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -396,8 +401,8 @@ private:
         m_MVPData.model.SetIdentity();
 
         m_MVPData.view.SetIdentity();
-        m_MVPData.view.SetOrigin(Vector3(-300, 650, 0));
-        m_MVPData.view.LookAt(Vector3(0, 0, 0));
+        m_MVPData.view.SetOrigin(Vector3(-380, 555, -185));
+        m_MVPData.view.LookAt(Vector3(0, 130, 0));
         m_MVPData.view.SetInverse();
 
         m_MVPData.projection.SetIdentity();
@@ -415,6 +420,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

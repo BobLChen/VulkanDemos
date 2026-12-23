@@ -1,5 +1,6 @@
 #include "RayFeatures.h"
 #include "RayScene.h"
+#include "../../../../../examples/common/ClassicPanel.h"
 
 namespace android_demo
 {
@@ -34,6 +35,8 @@ namespace android_demo
             : DemoBase(1400, 720, "KHR Ray Query", args)
         {
             params.sample = number;
+            // These three scenes have no temporal accumulation. Average four paths per pixel.
+            if (number >= 64 && number <= 66) params.samples = 4;
             deviceExtensions.assign(std::begin(RayExtensions), std::end(RayExtensions));
             physicalDeviceFeatures = &features.core;
         }
@@ -43,6 +46,7 @@ namespace android_demo
             Setup();
             Prepare();
             gui.Init("assets/fonts/Ubuntu-Regular.ttf");
+            classic::Theme();
             std::unique_ptr<DVKCommandBuffer> upload(DVKCommandBuffer::Create(m_VulkanDevice, m_CommandPool));
             if (!scene.Load(*upload, params.sample)) {
                 MLOGE("Failed to build the ray query scene");
@@ -183,8 +187,7 @@ namespace android_demo
         {
             const Parameters old = params;
             gui.StartFrame(delta);
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::Begin("KHR Ray Query", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("KHR   /   Ray query");
             ImGui::Text("Example %d", params.sample);
             if (params.sample >= 64 && params.sample <= 67) {
                 ImGui::SliderInt("NumberOfSamples", &params.samples, 1, 4);
@@ -197,7 +200,7 @@ namespace android_demo
             }
             if (params.sample >= 64 && params.sample <= 66) ImGui::SliderInt("Seed", &params.seed, 1, 65535);
             if (params.sample >= 67) ImGui::Text("Accumulated frames: %d", params.history);
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
             const bool hovered = ImGui::IsAnyWindowHovered() || ImGui::IsAnyItemActive();
             gui.EndFrame();

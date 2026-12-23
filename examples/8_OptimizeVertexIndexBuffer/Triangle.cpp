@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DemoBase.h"
@@ -107,15 +108,13 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("VertexBuffer", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("08   /   Vertex streams");
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
             ExerciseOption("AutoRotate", m_AutoRotate);
 
             ImGui::Text("VertexBuffer And IndexBuffer.");
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
 
             ImGui::End();
         }
@@ -139,7 +138,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            {0.2f, 0.2f, 0.2f, 1.0f}
+            {0.016f, 0.035f, 0.075f, 1.0f}
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -183,6 +182,8 @@ private:
             m_VertexBuffer->Bind(m_CommandBuffers[i]);
             m_IndexBuffer->Bind(m_CommandBuffers[i]);
 
+            // Positive firstInstance selects the calibration grid behind the mesh.
+            vkCmdDraw(m_CommandBuffers[i], 3, 1, 0, 8);
             vkCmdDrawIndexed(m_CommandBuffers[i], m_IndexBuffer->indexCount, m_IndexBuffer->instanceCount, 0, 0, 0);
 
             m_GUI->BindDrawCmd(m_CommandBuffers[i], m_RenderPass);
@@ -403,6 +404,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

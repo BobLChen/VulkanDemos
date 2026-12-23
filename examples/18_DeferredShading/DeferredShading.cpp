@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -405,9 +406,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("DeferredShadingDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("18   /   Deferred lights");
             ImGui::Text("Simple Deferred");
 
             if (ImGui::Button("Random"))
@@ -435,7 +434,7 @@ private:
                 }
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -512,10 +511,10 @@ private:
 
         VkClearValue clearValues[5];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 0.0f }
+            { 0.018f, 0.044f, 0.09f, 0.0f }
         };
         clearValues[1].color        = {
-            { 0.2f, 0.2f, 0.2f, 0.0f }
+            { 0.018f, 0.044f, 0.09f, 0.0f }
         };
         clearValues[2].color        = {
             { 0.0f, 0.0f, 0.0f, 0.0f }
@@ -726,7 +725,8 @@ private:
         m_ViewProjBuffer->Map();
 
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 300.0f, 3000.0f);
-        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y + 1000, boundCenter.z - boundSize.Size());
+        m_ViewCamera.SetPosition(boundCenter.x + 0.24f * boundSize.Size(), boundCenter.y + 0.38f * boundSize.Size(),
+            boundCenter.z - 0.89f * boundSize.Size());
         m_ViewCamera.LookAt(boundCenter);
     }
 
@@ -749,6 +749,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

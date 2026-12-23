@@ -78,10 +78,10 @@ private:
         const Matrix4x4 invProj = camera.GetProjection().Inverse();
         const Matrix4x4 invView = camera.GetView().Inverse();
 
-        DiffuseMaterial diffuse(Vector4(0.8f, 0.3f, 0.3f, 1.0f));
-        MetalMaterial ground(Vector4(0.8f, 0.8f, 0.0f, 1.0f), 0.0f);
-        MetalMaterial silver(Vector4(0.8f, 0.8f, 0.8f, 1.0f), 0.2f);
-        MetalMaterial gold(Vector4(0.8f, 0.6f, 0.2f, 1.0f), 0.2f);
+        DiffuseMaterial diffuse(Vector4(0.94f, 0.18f, 0.08f, 1.0f));
+        MetalMaterial ground(Vector4(0.15f, 0.23f, 0.38f, 1.0f), 0.0f);
+        MetalMaterial silver(Vector4(0.54f, 0.82f, 0.99f, 1.0f), 0.2f);
+        MetalMaterial gold(Vector4(1.0f, 0.57f, 0.12f, 1.0f), 0.2f);
 
         Scene scene;
         scene.spheres.emplace_back(Vector3(0, 0, 5), 0.5f, &diffuse);

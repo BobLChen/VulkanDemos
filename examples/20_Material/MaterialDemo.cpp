@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -396,9 +397,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("MaterialDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("20   /   Material bindings");
 
             int32 index = static_cast<int32>(m_VertFragParam.attachmentIndex);
             ImGui::SliderInt("Index", &index, 0, 3);
@@ -428,7 +427,7 @@ private:
                 }
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -511,13 +510,13 @@ private:
 
         VkClearValue clearValues[4];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 0.0f }
+            { 0.018f, 0.044f, 0.09f, 0.0f }
         };
         clearValues[1].color        = {
             { 0.0f, 0.0f, 0.0f, 1.0f }
         };
         clearValues[2].color        = {
-            { 0.2f, 0.2f, 0.2f, 0.0f }
+            { 0.018f, 0.044f, 0.09f, 0.0f }
         };
         clearValues[3].depthStencil = { 1.0f, 0 };
 
@@ -614,7 +613,8 @@ private:
         m_VertFragParam.yMaxFar = m_VertFragParam.zFar * MMath::Tan(m_ViewCamera.GetFov() * 0.5f);
         m_VertFragParam.xMaxFar = m_VertFragParam.yMaxFar * (float)GetWidth() / (float)GetHeight();
 
-        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y + 1000, boundCenter.z - boundSize.Size());
+        m_ViewCamera.SetPosition(boundCenter.x + 0.24f * boundSize.Size(), boundCenter.y + 0.38f * boundSize.Size(),
+            boundCenter.z - 0.89f * boundSize.Size());
         m_ViewCamera.LookAt(boundCenter);
 
         m_VertFragParam.invView = m_ViewProjData.view;
@@ -625,6 +625,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

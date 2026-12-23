@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DemoBase.h"
@@ -112,9 +113,7 @@ private:
 
         bool colorChanged = false;
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("ImGUI!", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("06   /   Interactive triangle");
             ImGui::Checkbox("AutoRotate", &m_EnableRotate);
             ExerciseOption("AutoRotate", m_EnableRotate);
 
@@ -126,7 +125,7 @@ private:
                 m_MVPData.model.SetIdentity();
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -433,6 +432,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()
@@ -517,7 +517,7 @@ private:
 private:
     bool                            m_EnableRotate = false;
     float                           m_RotationSpeed = 90.0f;
-    float                           m_ClearColor[3] = { 0.2f, 0.2f, 0.2f };
+    float                           m_ClearColor[3] = { 0.035f, 0.067f, 0.14f };
     bool                            m_Ready = false;
 
     vk_demo::DVKCamera              m_ViewCamera;

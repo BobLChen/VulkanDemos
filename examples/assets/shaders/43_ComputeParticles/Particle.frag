@@ -17,6 +17,8 @@ void main ()
 {
 	vec4 diffuse  = texture(diffuseMap, gl_PointCoord);
     vec4 gradient = texture(gradientMap, vec2(inGradient, 0));
-    diffuse.xyzw *= gradient.xyzw * param.data1.y;
+    vec3 dust = mix(vec3(1.0, 0.40, 0.10), vec3(0.035, 0.52, 1.0), smoothstep(0.15, 0.80, inGradient));
+    diffuse.rgb *= dust * (0.22 + 0.55 * gradient.rgb) * param.data1.y;
+    diffuse.a *= gradient.a;
 	outFragColor  = diffuse;
 }

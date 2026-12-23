@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -801,16 +802,14 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("RenderTargetDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("22   /   Offscreen filters");
 
             ImGui::Combo("Filter", &m_Selected, m_FilterNames.data(), demo::CheckedInt32(m_FilterNames.size()));
             ExerciseOption("Filter", m_Selected, demo::CheckedInt32(m_FilterNames.size()));
 
             UpdateFilterUI(time, delta);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -1151,7 +1150,7 @@ private:
         {
             VkClearValue clearValues[2];
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -1188,8 +1187,8 @@ private:
     void InitParmas()
     {
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 10.0f, 5000.0f);
-        m_ViewCamera.SetPosition(0, 500.0f, -1500.0f);
-        m_ViewCamera.LookAt(0, 0, 0);
+        m_ViewCamera.SetPosition(295.0f, 455.0f, -1140.0f);
+        m_ViewCamera.LookAt(0, 60.0f, 0);
 
         {
             filter3x3ConvolutionParam.lineSize    = 1.0f;
@@ -1338,6 +1337,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

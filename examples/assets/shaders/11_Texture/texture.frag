@@ -81,5 +81,6 @@ void main()
     // light
     vec3 diffuseLight = EvaluateSSSDiffuseLight(normal, blurredNormal);
 
-    outFragColor = vec4(Tonemap(diffuseLight * diffuseColor), 1.0);
+    outFragColor = vec4(Tonemap((diffuseLight + vec3(0.08, 0.12, 0.19)) * diffuseColor +
+        vec3(0.10, 0.27, 0.41) * pow(1.0 - abs(normalize(blurredNormal).z), 4.0)), 1.0);
 }

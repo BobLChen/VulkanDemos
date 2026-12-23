@@ -5,5 +5,5 @@ layout (location = 0) out vec4 outFragColor;
 
 void main() 
 {
-    outFragColor = vec4(0.35 + 0.65 * inColor, 1.0);
+    outFragColor = vec4(mix(vec3(0.20, 0.92, 0.92), vec3(1.0, 0.67, 0.25), clamp(inColor.r, 0.0, 1.0)), 1);
 }

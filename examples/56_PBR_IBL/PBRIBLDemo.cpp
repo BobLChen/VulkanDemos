@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -38,6 +39,7 @@ public:
         GenEnvIrradiance();
         GenEnvBRDFLut();
         GenEnvPrefiltered();
+        m_EnvMaterial->SetTexture("diffuseMap", m_EnvPrefiltered);
         LoadModelAssets();
         InitParmas();
 
@@ -102,9 +104,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("PBRIBLDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("56   /   Image-based lighting");
 
             ImGui::Separator();
 
@@ -136,7 +136,7 @@ private:
             ExerciseOption("Debug", debug, 6);
             m_PBRParam.param.w = static_cast<float>(debug);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -193,7 +193,6 @@ private:
         m_EnvMaterial->pipelineInfo.depthStencilState.depthWriteEnable  = VK_FALSE;
         m_EnvMaterial->pipelineInfo.depthStencilState.stencilTestEnable = VK_FALSE;
         m_EnvMaterial->PreparePipeline();
-        m_EnvMaterial->SetTexture("diffuseMap", m_EnvTexture);
 
         delete cmdBuffer;
     }
@@ -718,7 +717,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -803,7 +802,7 @@ private:
         Vector3 boundSize   = bounds.max - bounds.min;
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
 
-        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - 500.0f);
+        m_ViewCamera.SetPosition(boundCenter.x + 110.0f, boundCenter.y + 45.0f, boundCenter.z - 425.0f);
         m_ViewCamera.LookAt(boundCenter);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 0.10f, 3000.0f);
 
@@ -826,6 +825,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

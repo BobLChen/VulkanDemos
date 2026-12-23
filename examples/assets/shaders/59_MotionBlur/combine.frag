@@ -20,15 +20,13 @@ void main()
     vec4 pixelVelocity = texture(velocityTexture, inUV0);
 
     vec4 finalColor = vec4(0, 0, 0, 0);
-    pixelVelocity.x = pixelVelocity.x;
-    pixelVelocity.y = pixelVelocity.y * -1;
-    pixelVelocity *= 2.0;
-    pixelVelocity = min(pixelVelocity, 0.5);
+    // Current minus previous in NDC. March backwards in texture space.
+    vec2 trail = clamp(pixelVelocity.xy * vec2(-2.0, 2.0), vec2(-0.5), vec2(0.5));
 
     vec3 blurred = vec3(0, 0, 0);
     for (int i = 0; i < NUM_SAMPLES; ++i)
     {
-        vec2 offset  = pixelVelocity.xy * i / NUM_SAMPLES;
+        vec2 offset  = trail * i / NUM_SAMPLES;
         vec4 current = texture(originTexture, inUV0 + offset);
         blurred.xyz += current.xyz;
     }

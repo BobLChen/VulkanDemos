@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -13,6 +15,8 @@
 // incorrect usage of compute shader
 class ComputeFrustumDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     ComputeFrustumDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -34,6 +38,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         CreateGUI();
         InitParmas();
@@ -48,6 +53,7 @@ public:
     {
         DestroyAssets();
         DestroyGUI();
+        m_Backdrop.Destroy();
         DemoBase::Release();
     }
 
@@ -107,15 +113,13 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("ComputeFrustumDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("45   /   Frustum culling");
 
             ImGui::Checkbox("Compute", &m_UseGPU);
             ExerciseOption("Compute", m_UseGPU);
             ImGui::Text("DrawCall:%d", m_DrawCall);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -352,7 +356,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -367,6 +371,7 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
         vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+        m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 45);
 
         // normal
         {
@@ -449,11 +454,11 @@ private:
 
     void InitParmas()
     {
-        m_ViewCamera.SetPosition(0, 19.73f, -200.0f);
+        m_ViewCamera.SetPosition(0, 102.0f, -556.0f);
         m_ViewCamera.LookAt(0, 19.73f, 0);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight() * 0.5f, 1.0f, 1500.0f);
 
-        m_TopCamera.SetPosition(-500, 1500, 0);
+        m_TopCamera.SetPosition(-185, 1330, 0);
         m_TopCamera.LookAt(0, 0, 0);
         m_TopCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight() * 0.5f, 1.0f, 3000.0f);
     }
@@ -462,6 +467,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

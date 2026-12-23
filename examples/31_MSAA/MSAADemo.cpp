@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -302,9 +303,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("MSAADemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("31   /   Multisampling");
 
             if (ImGui::Checkbox("MSAA", &m_MSAAEnable) ||
                 ExerciseOption("MSAA", m_MSAAEnable))
@@ -319,7 +318,7 @@ private:
                 ImGui::Text("MSAA:%d", int32(m_MSAACount));
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -378,7 +377,7 @@ private:
 
     VkSampleCountFlagBits GetMaxUsableSampleCount()
     {
-        VkSampleCountFlags counts = MMath::Min(m_VulkanDevice->GetLimits().framebufferColorSampleCounts, m_VulkanDevice->GetLimits().framebufferDepthSampleCounts);
+        VkSampleCountFlags counts = m_VulkanDevice->GetLimits().framebufferColorSampleCounts & m_VulkanDevice->GetLimits().framebufferDepthSampleCounts;
         if (counts & VK_SAMPLE_COUNT_64_BIT)
         {
             return VK_SAMPLE_COUNT_64_BIT;
@@ -531,10 +530,10 @@ private:
         {
             clearValues.resize(3);
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[2].depthStencil = { 1.0f, 0 };
         }
@@ -542,7 +541,7 @@ private:
         {
             clearValues.resize(2);
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].depthStencil = { 1.0f, 0 };
         }
@@ -586,6 +585,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

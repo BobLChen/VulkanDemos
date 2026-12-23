@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -14,6 +16,8 @@
 
 class SkinInTextureDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     SkinInTextureDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -35,6 +39,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         LoadAssets();
         InitParmas();
@@ -47,6 +52,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
         DestroyAssets();
         DestroyGUI();
@@ -139,9 +145,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("SkinInTextureDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("30   /   Animated crowd");
 
             vk_demo::DVKPrimitive* primitive = m_RoleModel->meshes[0]->primitives[0];
 
@@ -157,7 +161,7 @@ private:
             }
 
             ImGui::Text("DrawCall:1");
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -224,16 +228,25 @@ private:
         Matrix4x4 meshGlobal = mesh->linkNode->GetGlobalMatrix();
         vk_demo::DVKPrimitive* primitive = m_RoleModel->meshes[0]->primitives[0];
         primitive->instanceDatas.resize(9 * INSTANCE_COUNT);
+        auto bounds = m_RoleModel->rootNode->GetBounds();
+        float pitch = (bounds.max - bounds.min).Size() * 0.57f;
 
         for (int32 i = 0; i < INSTANCE_COUNT; ++i)
         {
-            Vector3 translate;
-            translate.x = MMath::RandRange(-300.0f, 300.0f);
-            translate.y = MMath::RandRange(-180.0f, 180.0f);
-            translate.z = MMath::RandRange(-150.0f, 150.0f);
+            // Stagger the first five ranks so the individual poses remain legible.
+            int rank = i / 9;
+            float lane = float((i + 4) % 9) - 4.0f + 0.5f * (rank % 2);
+            Vector3 translate(lane * pitch, (rank - 1.5f) * pitch * 0.64f,
+                (rank * 1.32f + lane * lane * 0.062f) * pitch);
+            if (i >= 45)
+            {
+                translate.x = MMath::RandRange(-300.0f, 300.0f);
+                translate.y = MMath::RandRange(-180.0f, 180.0f);
+                translate.z = MMath::RandRange(6.0f * pitch, 6.0f * pitch + 300.0f);
+            }
 
             Matrix4x4 matrix = meshGlobal;
-            matrix.AppendRotation(MMath::RandRange(0.0f, 360.0f), Vector3::UpVector);
+            matrix.AppendRotation(i < 45 ? -7.0f * lane : MMath::RandRange(0.0f, 360.0f), Vector3::UpVector);
             matrix.AppendTranslation(translate);
 
             Quat quat   = matrix.ToQuat();
@@ -255,7 +268,7 @@ private:
             primitive->instanceDatas[index + 8] = static_cast<float>(MMath::RandRange(0, static_cast<int32>(m_Keys.size()) - 1) * mesh->bones.size() * 2);
         }
 
-        primitive->indexBuffer->instanceCount = 1024;
+        primitive->indexBuffer->instanceCount = 45;
         primitive->instanceBuffer = vk_demo::DVKVertexBuffer::Create(m_VulkanDevice, cmdBuffer, primitive->instanceDatas, m_RoleShader->instancesAttributes);
 
         // texture
@@ -312,7 +325,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -327,6 +340,7 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
         vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+        m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 30);
 
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
         vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -348,7 +362,7 @@ private:
         Vector3 boundSize   = bounds.max - bounds.min;
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
 
-        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - boundSize.Size() * 10.0f);
+        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - boundSize.Size() * 3.75f);
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.10f, 3000.0f);
     }
 
@@ -356,6 +370,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

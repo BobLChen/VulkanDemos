@@ -1,12 +1,12 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "../9_LoadMesh/Studio.glsl"
 
 layout (location = 0) in vec3 inNormal;
 
 layout (location = 0) out vec4 outFragColor;
 
-void main() 
+void main()
 {
-    vec4 diffuse = vec4(1.0, 1.0, 1.0, 1.0);
-    diffuse.xyz  = dot(normalize(vec3(-1, 1, -1)), inNormal) * diffuse.xyz; 
-    outFragColor = diffuse;
+    outFragColor = vec4(studioLight(inNormal, vec3(0.30, 0.75, 0.79), 0.32), 1.0);
 }

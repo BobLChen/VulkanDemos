@@ -23,7 +23,7 @@ void main()
 		outFragColor = vec4(subpassLoad(inputDepth).r);
 	} 
 	else if (param.attachmentIndex == 2) {
-		outFragColor = subpassLoad(inputNormal);
+		outFragColor = vec4(subpassLoad(inputNormal).xyz, 1.0);
 	} else {
 		outFragColor = vec4(inUV0, 0.0, 1.0);
 	}

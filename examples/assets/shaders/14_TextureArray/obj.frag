@@ -44,7 +44,7 @@ void main()
         finalColor = albedo0 + albedo1;
     }
     
-    float NDotL = clamp(dot(normal, vec3(0, 1, 0)), 0, 1.0);
-    finalColor = finalColor * NDotL;
+    float NDotL = max(0.0, dot(normal, normalize(vec3(-0.54, 0.85, -0.34))));
+    finalColor.rgb *= vec3(0.16, 0.25, 0.32) + vec3(0.91, 0.89, 0.78) * NDotL;
     outFragColor = finalColor;
 }

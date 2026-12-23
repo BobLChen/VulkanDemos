@@ -10,7 +10,7 @@ layout (binding = 0) uniform MVPBlock
 	mat4 projectionMatrix;
 } uboMVP;
 
-layout (location = 0) out vec3 outColor;
+layout (location = 0) out vec3 outNormal;
 
 out gl_PerVertex 
 {
@@ -22,8 +22,7 @@ void main()
 	mat3 normalMatrix = transpose(inverse(mat3(uboMVP.modelMatrix)));
 	vec3 normal  = normalize(normalMatrix * inNormal.xyz);
 
-	float diffuse = clamp(dot(normal, normalize(vec3(0, 1, -1))), 0, 1);
-	outColor = vec3(diffuse, diffuse, diffuse);
+    outNormal = normal;
 
 	gl_Position = uboMVP.projectionMatrix * uboMVP.viewMatrix * uboMVP.modelMatrix * vec4(inPosition, 1.0);
 }

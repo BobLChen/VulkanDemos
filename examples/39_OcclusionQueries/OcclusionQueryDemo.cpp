@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -14,6 +16,8 @@
 
 class OcclusionQueryDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     OcclusionQueryDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -35,6 +39,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         CreateGUI();
         InitParmas();
@@ -47,6 +52,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
 
         DestroyAssets();
@@ -106,14 +112,12 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("OcclusionQueryDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("39   /   Occlusion queries");
 
             ImGui::Checkbox("EnableQuery", &m_EnableQuery);
             ExerciseOption("EnableQuery", m_EnableQuery);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -309,7 +313,7 @@ private:
     {
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -324,6 +328,7 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
         vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+        m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 39);
     }
 
     void SetupCommandBuffers(int32 backBufferIndex)
@@ -367,7 +372,7 @@ private:
             VkClearAttachment clearAttachments[2] = {};
             clearAttachments[0].aspectMask       = VK_IMAGE_ASPECT_COLOR_BIT;
             clearAttachments[0].clearValue.color = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearAttachments[0].colorAttachment  = 0;
             clearAttachments[1].aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
@@ -413,11 +418,11 @@ private:
     void InitParmas()
     {
         m_ViewCamera.freeze.x = 1.0f;
-        m_ViewCamera.SetPosition(0, 19.73f, -800.0f);
+        m_ViewCamera.SetPosition(140, 142.0f, -530.0f);
         m_ViewCamera.LookAt(0, 19.73f, 0);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight() * 0.5f, 1.0f, 1500.0f);
 
-        m_TopCamera.SetPosition(-500, 1500, 0);
+        m_TopCamera.SetPosition(-165, 930, 0);
         m_TopCamera.LookAt(0, 0, 0);
         m_TopCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight() * 0.5f, 1.0f, 3000.0f);
 
@@ -428,6 +433,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

@@ -66,11 +66,13 @@ vec3 Uncharted2Tonemap(vec3 color)
 
 void main() 
 {
-    vec3 color = textureLod(diffuseMap, inUVW, 5.0).xyz;
+    // Reuse the GGX-filtered environment rather than sampling a coarse unfiltered HDR face.
+    vec3 color = textureLod(diffuseMap, inUVW, 4.0).xyz;
+
 
     color = Uncharted2Tonemap(color * uboParam.envParam.w);
 	color = color * (1.0f / Uncharted2Tonemap(vec3(11.2f)));	
 
     color = pow(color, vec3(1.0 / 2.2));
-	outColor = vec4(color, 1.0);
+	outColor = vec4(mix(vec3(0.045, 0.095, 0.165), color, 0.39), 1.0);
 }

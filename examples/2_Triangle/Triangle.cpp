@@ -222,6 +222,8 @@ private:
             vkCmdBindPipeline(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline);
             vkCmdBindVertexBuffers(m_CommandBuffers[i], 0, 1, &m_VertexBuffer.buffer, offsets);
             vkCmdBindIndexBuffer(m_CommandBuffers[i], m_IndicesBuffer.buffer, 0, VK_INDEX_TYPE_UINT16);
+            // Positive firstInstance selects the calibration grid behind the mesh.
+            vkCmdDraw(m_CommandBuffers[i], 3, 1, 0, 2);
             vkCmdDrawIndexed(m_CommandBuffers[i], m_IndicesCount, 1, 0, 0, 0);
             vkCmdEndRenderPass(m_CommandBuffers[i]);
 

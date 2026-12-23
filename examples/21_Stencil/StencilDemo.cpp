@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -12,6 +14,8 @@
 
 class StencilDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     StencilDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -33,6 +37,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         CreateGUI();
         LoadAssets();
@@ -44,6 +49,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
         DestroyAssets();
         DestroyGUI();
@@ -145,9 +151,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("StencilDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("21   /   Stencil silhouette");
 
             {
                 Vector3 position = m_ModelRole->rootNode->localMatrix.GetOrigin();
@@ -164,7 +168,7 @@ private:
                 ImGui::SliderFloat("Pow", &m_RayData.power, 1.0f, 10.0f);
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -385,6 +389,7 @@ private:
 
         VERIFYVULKANRESULT(vkBeginCommandBuffer(commandBuffer, &cmdBeginInfo));
         vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+        m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 21);
 
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
         vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -425,11 +430,11 @@ private:
     void InitParmas()
     {
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 10.0f, 5000.0f);
-        m_ViewCamera.SetPosition(0, 500.0f, -1500.0f);
-        m_ViewCamera.LookAt(0, 0, 0);
+        m_ViewCamera.SetPosition(295.0f, 455.0f, -1140.0f);
+        m_ViewCamera.LookAt(0, 60.0f, 0);
 
         m_RayData.viewDir = -m_ViewCamera.GetTransform().GetForward();
-        m_RayData.color   = Vector3(0.0f, 0.6f, 1.0f);
+        m_RayData.color   = Vector3(0.16f, 0.93f, 0.86f);
         m_RayData.power   = 5.0f;
         m_RayData.padding = 0;
     }
@@ -438,6 +443,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

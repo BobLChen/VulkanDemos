@@ -45,6 +45,6 @@ void main()
 
     vec4 background = texture(originTexture, inUV0);
 
-    outFragColor.xyz = retColor + background.xyz;
+    outFragColor.xyz = retColor / (1.0 + retColor * 0.47) + background.xyz + vec3(0.022, 0.039, 0.085);
     outFragColor.w   = 1.0;
 }

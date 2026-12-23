@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -95,9 +96,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("GodRayDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("57   /   Light shafts");
 
             ImGui::SliderFloat("Density",  &m_CombineParam.param.x, 0.0f, 5.0f);
             ImGui::SliderFloat("Decay",    &m_CombineParam.param.y, 0.0f, 1.0f);
@@ -108,7 +107,7 @@ private:
 
             ImGui::ColorEdit3("Color", (float*)&m_CombineParam.color);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -133,7 +132,7 @@ private:
 
         vk_demo::DVKRenderPassInfo rttInfo(
             m_TexLight,         VK_ATTACHMENT_LOAD_OP_CLEAR,     VK_ATTACHMENT_STORE_OP_STORE,
-            m_TexSourceDepth, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE
+            nullptr
         );
         m_RTLight = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
     }
@@ -236,7 +235,10 @@ private:
             m_PipelineCache,
             m_EmissiveShader
         );
+        m_EmissiveMaterial->pipelineInfo.depthStencilState.depthTestEnable = VK_FALSE;
+        m_EmissiveMaterial->pipelineInfo.depthStencilState.depthWriteEnable = VK_FALSE;
         m_EmissiveMaterial->PreparePipeline();
+        m_EmissiveMaterial->SetTexture("sceneDepth", m_TexSourceDepth);
 
         // combine
         m_CombineShader = vk_demo::DVKShader::Create(
@@ -315,7 +317,7 @@ private:
     {
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -406,7 +408,7 @@ private:
         Vector3 boundSize   = bounds.max - bounds.min;
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
 
-        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - 5.0f);
+        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - 4.25f);
         m_ViewCamera.LookAt(boundCenter);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 1.0f, 100.0f);
 
@@ -415,9 +417,9 @@ private:
         m_CombineParam.param.z = 0.75f;
         m_CombineParam.param.w = 1.25f;
 
-        m_CombineParam.color.x = 0.785f;
-        m_CombineParam.color.y = 1.0f;
-        m_CombineParam.color.z = 0.0f;
+        m_CombineParam.color.x = 1.0f;
+        m_CombineParam.color.y = 0.52f;
+        m_CombineParam.color.z = 0.13f;
         m_CombineParam.color.w = 1.0f;
     }
 
@@ -425,6 +427,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

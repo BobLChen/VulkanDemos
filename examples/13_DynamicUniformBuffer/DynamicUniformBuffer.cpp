@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -11,6 +13,8 @@
 
 class DynamicUniformBufferModule : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     DynamicUniformBufferModule(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -32,6 +36,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         LoadAssets();
         CreateGUI();
@@ -48,6 +53,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
 
         DestroyAssets();
@@ -107,9 +113,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("DynamicUniformBuffer", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("13   /   Dynamic offsets");
             ImGui::Text("Renderabls");
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
@@ -133,7 +137,7 @@ private:
             ColorBlock* selectedColorBlock = (ColorBlock*)(m_ColorDatas.data() + m_Selected * colorAlign);
             ImGui::ColorEdit4("Mesh Color", (float*)&(selectedColorBlock->color), ImGuiColorEditFlags_AlphaBar);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -175,7 +179,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            {0.2f, 0.2f, 0.2f, 1.0f}
+            {0.016f, 0.035f, 0.075f, 1.0f}
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -199,6 +203,7 @@ private:
 
             VERIFYVULKANRESULT(vkBeginCommandBuffer(m_CommandBuffers[i], &cmdBeginInfo));
             vkCmdBeginRenderPass(m_CommandBuffers[i], &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+            m_Backdrop.Draw(m_CommandBuffers[i], renderPassBeginInfo.renderArea, 13);
 
             VkViewport viewport = {};
             viewport.x        = 0;
@@ -393,7 +398,8 @@ private:
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
 
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 100.0f, 5000.0f);
-        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y + 1000, boundCenter.z - boundSize.Size() * 1.5f);
+        m_ViewCamera.SetPosition(boundCenter.x + 0.24f * boundSize.Size(), boundCenter.y + 0.38f * boundSize.Size(),
+            boundCenter.z - 0.89f * boundSize.Size());
         m_ViewCamera.LookAt(boundCenter);
 
         const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
@@ -469,6 +475,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

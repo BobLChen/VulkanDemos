@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DemoBase.h"
@@ -121,15 +122,13 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("UniformBuffer", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("07   /   Uniform wave");
 
             ImGui::SliderFloat("omega##01",  &(m_Params.omega),  0.0f, 5.0f);
             ImGui::SliderFloat("k##02",      &(m_Params.k),      0.0f, 20.0f);
             ImGui::SliderFloat("cutoff##03", &(m_Params.cutoff), 0.0f, 5.0f);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -152,7 +151,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            {0.2f, 0.2f, 0.2f, 1.0f}
+            {0.016f, 0.035f, 0.075f, 1.0f}
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -424,7 +423,7 @@ private:
     void CreateUniformBuffers()
     {
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1000.0f);
-        m_ViewCamera.SetPosition(0, 0, -5.0f);
+        m_ViewCamera.SetPosition(0, 0, -3.6f);
         m_ViewCamera.LookAt(0, 0, 0);
 
         m_MVPBuffer = vk_demo::DVKBuffer::CreateBuffer(
@@ -436,9 +435,9 @@ private:
         );
         m_MVPBuffer->Map();
 
-        m_Params.omega   = 0.25 * PI;
+        m_Params.omega   = 1.10f * PI;
         m_Params.k       = 10;
-        m_Params.cutoff  = 0.57f;
+        m_Params.cutoff  = 0.75f;
         m_Params.padding = 0.0f;
         m_ParamsBuffer = vk_demo::DVKBuffer::CreateBuffer(
             m_VulkanDevice,
@@ -463,6 +462,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

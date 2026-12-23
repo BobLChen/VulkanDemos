@@ -2,7 +2,7 @@
 
 layout (location = 0) in vec2 inUV;
 layout (location = 1) in vec3 inNormal;
-layout (location = 2) in vec3 inProj;
+layout (binding = 1) uniform sampler2D opaqueDepth;
 
 layout (binding = 2) uniform sampler2D peelMap;
 
@@ -13,27 +13,14 @@ layout (binding = 3) uniform ParamBlock
 
 layout (location = 0) out vec4 outFragColor;
 
-void main() 
+void main()
 {
-    if (uboParam.layer.x < 1)
-    {
-        if (inProj.z > texture(peelMap, inProj.xy).r) {
-            discard;
-        }
-    }
-    else
-    {
-        if (texture(peelMap, inProj.xy).r > inProj.z) {
-            discard;
-        }
-    }
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    float depth = gl_FragCoord.z;
+    if (depth >= texelFetch(opaqueDepth, pixel, 0).r) discard;
+    if (uboParam.layer.x >= 1.0 && depth <= texelFetch(peelMap, pixel, 0).r + uboParam.layer.y) discard;
 
-    vec3 N = normalize(inNormal);
-    vec3 L = normalize(vec3(0, 0, -1));
-    float NdotL = dot(N, L);
-
-    outFragColor = max(NdotL, 0.2) * vec4(1, 1, 1, 1.0);
-    outFragColor.a = 0.4;
-
-    gl_FragDepth = inProj.z + uboParam.layer.y;
+    float facing = abs(normalize(inNormal).z);
+    vec3 tint = mix(vec3(0.09, 0.93, 0.94), vec3(0.73, 0.38, 1.0), uboParam.layer.x / 4.0);
+    outFragColor = vec4(tint * (1.2 - 0.62 * facing) + 0.18 * pow(1.0 - facing, 3.0), 0.4);
 }

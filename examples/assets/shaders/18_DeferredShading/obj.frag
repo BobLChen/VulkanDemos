@@ -10,7 +10,7 @@ layout (location = 2) out vec4 outPosition;
 void main() 
 {
     vec3 normal = normalize(inNormal);
-    outNormal    = vec4(inNormal, 1.0);
+    outNormal    = vec4(normal, 1.0);
     outFragColor = vec4(1.0, 1.0, 1.0, 1.0);
     outPosition  = vec4(inPosition, 1.0);
 }

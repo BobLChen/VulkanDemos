@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -112,9 +113,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("SDFFontDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("70   /   Distance field text");
 
             int type = static_cast<int32>(m_SDFData.param2.x);
             ImGui::Combo("Type", &type, "Normal\0Outline\0Glow\0Shadow\0\0");
@@ -145,7 +144,7 @@ private:
 
             ImGui::Separator();
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -242,7 +241,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -279,12 +278,13 @@ private:
     {
         m_SDFData.param0 = Vector4(0.5f, 0.4f, 0.25f, 0.02f);
         m_SDFData.param1 = Vector4(0.1f, 0.1f, 0.01f, 0.01f);
-        m_SDFData.mainColor = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
-        m_SDFData.outlineColor = Vector4(1.0f, 0.0f, 0.0f, 1.0f);
-        m_SDFData.glowColor = Vector4(0.0f, 1.0f, 0.0f, 1.0f);
+        m_SDFData.param2 = Vector4(1, 0, 0, 0);
+        m_SDFData.mainColor = Vector4(0.94f, 1.0f, 0.98f, 1.0f);
+        m_SDFData.outlineColor = Vector4(0.012f, 0.65f, 0.79f, 1.0f);
+        m_SDFData.glowColor = Vector4(0.98f, 0.53f, 0.21f, 1.0f);
         m_SDFData.shadowColor = Vector4(0.0f, 0.0f, 0.0f, 1.0f);
 
-        m_ViewCamera.SetPosition(0, 0, -2.5f);
+        m_ViewCamera.SetPosition(-0.76f, 0, -4.23f);
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.10f, 3000.0f);
     }
 
@@ -292,6 +292,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

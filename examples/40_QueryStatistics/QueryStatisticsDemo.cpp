@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include "../common/ClassicBackdrop.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -12,6 +14,8 @@
 
 class QueryStatisticsDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     QueryStatisticsDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -33,6 +37,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         CreateGUI();
         InitParmas();
@@ -45,6 +50,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
 
         DestroyAssets();
@@ -104,16 +110,14 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("QueryStatisticsDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("40   /   Pipeline statistics");
 
             for (int32 i = 0; i < m_StatNames.size(); ++i)
             {
                 ImGui::Text("%s : %llu", m_StatNames[i], static_cast<unsigned long long>(m_QueryStats[i]));
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -218,7 +222,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -233,6 +237,7 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
         vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+        m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 40);
 
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
         vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -264,7 +269,7 @@ private:
 
     void InitParmas()
     {
-        m_ViewCamera.SetPosition(0, 500, -700.0f);
+        m_ViewCamera.SetPosition(265, 520, -650.0f);
         m_ViewCamera.LookAt(0, 250, 0);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 1.0f, 1500.0f);
 
@@ -275,6 +280,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

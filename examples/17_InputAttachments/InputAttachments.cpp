@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -352,9 +353,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("InputAttachmentsDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("17   /   Input attachments");
             ImGui::Text("Color Depth");
 
             ImGui::Combo("Attachment", &m_DebugParam.attachmentIndex, m_DebugNames.data(), demo::CheckedInt32(m_DebugNames.size()));
@@ -367,7 +366,7 @@ private:
                 m_DebugParam.zNear = m_DebugParam.zFar * 0.5f;
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -445,13 +444,13 @@ private:
 
         VkClearValue clearValues[4];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 0.0f }
+            { 0.018f, 0.044f, 0.09f, 0.0f }
         };
         clearValues[1].color        = {
-            { 0.2f, 0.2f, 0.2f, 0.0f }
+            { 0.018f, 0.044f, 0.09f, 0.0f }
         };
         clearValues[2].color        = {
-            { 0.2f, 0.2f, 0.2f, 0.0f }
+            { 0.018f, 0.044f, 0.09f, 0.0f }
         };
         clearValues[3].depthStencil = { 1.0f, 0 };
 
@@ -615,7 +614,7 @@ private:
         m_ModelBuffer->Map();
 
         // debug params
-        m_DebugParam.attachmentIndex = 0;
+        m_DebugParam.attachmentIndex = 2;
         m_DebugParam.zNear = 300.0f;
         m_DebugParam.zFar = 3000.0f;
         m_DebugBuffer = vk_demo::DVKBuffer::CreateBuffer(
@@ -645,7 +644,8 @@ private:
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
 
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), m_DebugParam.zNear, m_DebugParam.zFar);
-        m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y + 1000, boundCenter.z - boundSize.Size());
+        m_ViewCamera.SetPosition(boundCenter.x + 0.24f * boundSize.Size(), boundCenter.y + 0.38f * boundSize.Size(),
+            boundCenter.z - 0.89f * boundSize.Size());
         m_ViewCamera.LookAt(boundCenter);
     }
 
@@ -668,6 +668,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

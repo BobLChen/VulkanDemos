@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -124,9 +125,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("EdgeDetectDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("24   /   Edge detection");
 
             bool checkDebug = m_FilterParam.debug >= 1.0f;
             ImGui::Checkbox("Debug", &checkDebug);
@@ -140,7 +139,7 @@ private:
                 m_FilterParam.debug = 0.0f;
             }
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -359,7 +358,7 @@ private:
         {
             VkClearValue clearValues[2];
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -395,8 +394,8 @@ private:
     void InitParmas()
     {
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 10.0f, 5000.0f);
-        m_ViewCamera.SetPosition(0, 500.0f, -1500.0f);
-        m_ViewCamera.LookAt(0, 0, 0);
+        m_ViewCamera.SetPosition(295.0f, 455.0f, -1140.0f);
+        m_ViewCamera.LookAt(0, 60.0f, 0);
 
         m_FilterParam.width   = static_cast<float>(m_FrameWidth);
         m_FilterParam.height  = static_cast<float>(m_FrameHeight);
@@ -408,6 +407,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

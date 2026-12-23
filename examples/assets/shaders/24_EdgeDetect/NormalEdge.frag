@@ -42,6 +42,6 @@ void main()
     if (param.size.z > 1.0) {
         outFragColor = sum * diffuse;
     } else {
-        outFragColor = sum;
+        outFragColor = vec4(mix(vec3(0.01, 0.035, 0.085), vec3(0.15, 0.92, 0.83), sqrt(clamp(sum.r, 0.0, 1.0))), 1.0);
     }
 }

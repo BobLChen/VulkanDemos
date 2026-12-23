@@ -40,7 +40,7 @@ void main()
 	vec4 prevPosition;
 	
 	currPosition = uboMVP.projectionMatrix * uboMVP.viewMatrix * uboMVP.modelMatrix * vec4(inPosition.xyz, 1.0);
-	prevPosition = uboPrevMVP.projectionMatrix * uboPrevMVP.viewMatrix * uboMVP.modelMatrix * vec4(inPosition.xyz, 1.0);
+	prevPosition = uboPrevMVP.projectionMatrix * uboPrevMVP.viewMatrix * uboPrevMVP.modelMatrix * vec4(inPosition.xyz, 1.0);
 
 	gl_Position  = currPosition;
 

@@ -118,5 +118,5 @@ void main()
         hitValue = material.albedo.xyz;
     }
 
-    hitValue *= NdotL;
+    hitValue *= vec3(0.24, 0.31, 0.43) + NdotL * vec3(1.0, 0.87, 0.76);
 }

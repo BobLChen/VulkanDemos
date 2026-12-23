@@ -131,7 +131,7 @@ void main()
     ivec2 tileID = ivec2(screen.xy / TILE_SIZE);
     uint tileIndex = tileID.y * uint(uboCulling.tileNum.x) + tileID.x;
 
-    vec3 color = vec3(0.0, 0.0, 0.0);
+    vec3 color = vec3(0.014, 0.023, 0.046);
     vec3 diffuse = vec3(1.0, 1.0, 1.0);
 
     uint lightNum = lightsCullingBuffer.lightVisiblities[tileIndex].count;
@@ -184,7 +184,7 @@ void main()
 
         float att = clamp(1.0 - dist * dist / (light.radius * light.radius), 0.0, 1.0);
 
-        color += wi * att;
+        color += wi * att * 1.65;
 	}
 
     color.xyz = ACESFitted(color.xyz);

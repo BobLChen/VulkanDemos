@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -128,14 +129,12 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("BloomDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("25   /   Bloom");
 
             ImGui::SliderFloat("BlurStep", &m_FilterParam.step, 1.0f, 2.0f);
             ImGui::SliderFloat("Bright", &m_FilterParam.bright, 0.5f, 0.9f);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -497,7 +496,7 @@ private:
         {
             VkClearValue clearValues[2];
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -533,19 +532,20 @@ private:
     void InitParmas()
     {
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.10f, 3000.0f);
-        m_ViewCamera.SetPosition(0, 150.0f, -250.0f);
+        m_ViewCamera.SetPosition(30.0f, 81.0f, -138.0f);
         m_ViewCamera.LookAt(0, 0, 0);
 
         m_FilterParam.width   = m_FrameWidth / 4.0f;
         m_FilterParam.height  = m_FrameHeight / 4.0f;
         m_FilterParam.step    = 1.25f;
-        m_FilterParam.bright  = 0.75f;
+        m_FilterParam.bright  = 0.59f;
     }
 
     void CreateGUI()
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

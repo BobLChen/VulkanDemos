@@ -1,4 +1,7 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include <cmath>
+#include "../common/ClassicBackdrop.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -12,6 +15,8 @@
 
 class InstanceDrawDemo : public DemoBase
 {
+    classic::Backdrop m_Backdrop;
+
 public:
     InstanceDrawDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
@@ -33,6 +38,7 @@ public:
     {
         DemoBase::Setup();
         DemoBase::Prepare();
+        m_Backdrop.Init(m_VulkanDevice, m_RenderPass, m_PipelineCache);
 
         LoadAssets();
         InitParmas();
@@ -45,6 +51,7 @@ public:
 
     virtual void Exist() override
     {
+        m_Backdrop.Destroy();
         DemoBase::Release();
 
         DestroyAssets();
@@ -116,9 +123,7 @@ private:
         vk_demo::DVKPrimitive* primitive = m_RoleModel->meshes[0]->primitives[0];
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("InstanceDrawDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("33   /   Instance streams");
 
             ImGui::Checkbox("AutoSpin", &m_AutoSpin);
             ExerciseOption("AutoSpin", m_AutoSpin);
@@ -127,7 +132,7 @@ private:
 
             ImGui::Text("DrawCall:1");
             ImGui::Text("Triangle:%d", primitive->triangleNum * primitive->indexBuffer->instanceCount);
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -184,10 +189,12 @@ private:
 
         for (int32 i = 0; i < INSTANCE_COUNT; ++i)
         {
-            Vector3 translate;
-            translate.x = MMath::RandRange(-100.0f, 100.0f);
-            translate.y = MMath::RandRange(-100.0f, 100.0f);
-            translate.z = MMath::RandRange(-100.0f, 100.0f);
+            // Split the cloud into six helical arms. Instance zero stays at the origin.
+            float u = float(i) / float(INSTANCE_COUNT - 1);
+            float radius = 205.0f * std::sqrt(u);
+            float angle = (i % 6) * (PI / 3.0f) + 5.7f * u + 0.18f * std::sin(5.0f * i);
+            Vector3 translate(radius * std::cos(angle), radius * std::sin(angle) * 0.78f,
+                25.0f * std::sin(angle * 3.0f) + 15.0f * std::cos(i * 0.37f) - 15.0f);
 
             Matrix4x4 matrix = meshGlobal;
             matrix.AppendRotation(MMath::RandRange(0.0f, 360.0f), Vector3::UpVector);
@@ -251,7 +258,7 @@ private:
         {
             VkClearValue clearValues[2];
             clearValues[0].color        = {
-                { 0.2f, 0.2f, 0.2f, 1.0f }
+                { 0.016f, 0.035f, 0.075f, 1.0f }
             };
             clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -266,6 +273,7 @@ private:
             renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
             renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
             vkCmdBeginRenderPass(commandBuffer, &renderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+            m_Backdrop.Draw(commandBuffer, renderPassBeginInfo.renderArea, 33);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -290,7 +298,7 @@ private:
         vk_demo::DVKBoundingBox bounds = m_RoleModel->rootNode->GetBounds();
         Vector3 boundSize   = bounds.max - bounds.min;
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
-        boundCenter.z -= boundSize.Size() * 20.0f;
+        boundCenter.z -= boundSize.Size() * 66.0f;
 
         m_ViewCamera.SetPosition(boundCenter);
         m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1000.0f);
@@ -300,6 +308,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

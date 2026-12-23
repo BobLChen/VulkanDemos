@@ -38,7 +38,7 @@ void main()
 
 	float dx = param.data0.x - vPos.x;
 	float dy = param.data0.y - vPos.y;
-    float dist = -thickness / (dx * dx + dy * dy);
+    float dist = -thickness / max(dx * dx + dy * dy, 0.0005);
 	
     float t = atan(dy, dx);
 	vVel.x += dist * cos(t);

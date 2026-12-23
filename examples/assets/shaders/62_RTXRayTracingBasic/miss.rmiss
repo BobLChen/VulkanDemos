@@ -5,5 +5,5 @@ layout(location = 0) rayPayloadInNV vec3 hitValue;
 
 void main()
 {
-    hitValue = vec3(0.2, 0.2, 0.2);
+    hitValue = mix(vec3(0.022, 0.033, 0.091), vec3(0.084, 0.22, 0.33), smoothstep(-0.35, 0.38, gl_WorldRayDirectionNV.y));
 }

@@ -101,7 +101,10 @@ void main()
     }
     shadow /= 25;
 
-    diffuse.xyz *= shadow;
+    diffuse.rgb = mix(vec3(0.025, 0.13, 0.16), vec3(0.33, 0.57, 0.26),
+        clamp(diffuse.g, 0.0, 1.0)) * (0.46 + 0.54 * shadow);
+    float fog = 1.0 - exp(-0.000034 * (1.0 / gl_FragCoord.w));
+    diffuse.rgb = mix(diffuse.rgb, vec3(0.27, 0.56, 0.72), fog);
 
     if (lightMVP.debug.x > 0) {
         diffuse.xyz *= cascadeColor[cascadeIndex].xyz;

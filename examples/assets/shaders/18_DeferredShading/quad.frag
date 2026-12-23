@@ -32,11 +32,15 @@ void main()
 	vec4 normal   = subpassLoad(inputNormal);
 	vec4 position = subpassLoad(inputPosition);
 	
-	normal.xyz    = normalize(normal.xyz);
-	
-	vec4 ambient  = vec4(0.20);
-	
-	outFragColor  = vec4(0.0) + ambient;
+	if (albedo.a < 0.5) {
+	    vec2 q = inUV0 - 0.5;
+	    outFragColor = vec4(vec3(0.01, 0.025, 0.065) + vec3(0.06, 0.16, 0.24) * exp(-6.0 * dot(q, q)), 1);
+	    return;
+	}
+	normal.xyz = normalize(normal.xyz);
+    float sky = 0.5 + 0.5 * normal.y;
+	vec3 base = mix(vec3(0.009, 0.014, 0.042), vec3(0.065, 0.124, 0.18), sky);
+	outFragColor = vec4(base * (0.54 + 0.46 * albedo.rgb), 1.0);
 	for (int i = 0; i < NUM_LIGHTS; ++i)
 	{
 		vec3 lightDir = lightDatas.lights[i].position.xyz - position.xyz;
@@ -45,6 +49,7 @@ void main()
 		float ndotl   = max(0.0, dot(normal.xyz, normalize(lightDir)));
 		vec3 diffuse  = lightDatas.lights[i].colorAndRadius.xyz * albedo.xyz * ndotl * atten;
 
-		outFragColor.xyz += diffuse;
+		outFragColor.xyz += diffuse * 1.27;
 	}
+    outFragColor.rgb = sqrt(outFragColor.rgb / (1.0 + outFragColor.rgb));
 }

@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -42,6 +43,7 @@ public:
         InitParmas();
         CreateSourceRT();
         LoadAssets();
+        StorePreviousTransforms();
 
         m_Ready = true;
         return true;
@@ -92,12 +94,7 @@ private:
         SetupCommandBuffers(bufferIndex);
         DemoBase::Present(bufferIndex);
 
-        for (int32 i = 0; i < MESH_SIZE; ++i)
-        {
-            m_PreviousMVP[i].model = m_Model->meshes[i]->linkNode->GetGlobalMatrix();
-            m_PreviousMVP[i].view  = m_ViewCamera.GetView();
-            m_PreviousMVP[i].proj  = m_ViewCamera.GetProjection();
-        }
+        StorePreviousTransforms();
 
         #if PLATFORM_LINUX
         usleep(1400);
@@ -113,13 +110,12 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("MotionBlurDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("59   /   Motion blur");
 
+            ImGui::Checkbox("Motion Blur", &m_Enable);
             ImGui::SliderFloat("Speed", &m_Speed, 0.1f, 10.0f);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -309,7 +305,7 @@ private:
     {
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -389,12 +385,15 @@ private:
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 1.0f, 5000.0f);
         m_ViewCamera.speedFactor = 2.0f;
         m_ViewCamera.smooth = 0.5f;
+    }
 
+    void StorePreviousTransforms()
+    {
         for (int32 i = 0; i < MESH_SIZE; ++i)
         {
-            m_PreviousMVP[i].model.SetIdentity();
-            m_PreviousMVP[i].view = m_ViewCamera.GetView();
-            m_PreviousMVP[i].proj = m_ViewCamera.GetProjection();
+            m_PreviousMVP[i].model = m_Model->meshes[i]->linkNode->GetGlobalMatrix();
+            m_PreviousMVP[i].view  = m_ViewCamera.GetView();
+            m_PreviousMVP[i].proj  = m_ViewCamera.GetProjection();
         }
     }
 
@@ -402,6 +401,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

@@ -39,5 +39,7 @@ void main()
     float adaptedLumDest = 2 / (max(0.1, 1 + 10 * EyeAdaption(luminance.x)));
     finalColor.xyz = ACESFilm((adaptedLumDest * paramData.intensity.y * finalColor).xyz);
 
-    outFragColor = finalColor;
+    float vignette = smoothstep(0.14, 0.68, length(inUV0 - 0.5));
+    vec3 sky = mix(vec3(0.065, 0.075, 0.16), vec3(0.012, 0.023, 0.054), vignette);
+    outFragColor = vec4(finalColor.xyz + (1.0 - finalColor.xyz) * sky, 1.0);
 }

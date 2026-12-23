@@ -106,5 +106,7 @@ void main()
         diffuse.xyz *= cascadeColor[cascadeIndex].xyz;
     }
 
-    outFragColor = diffuse;
+    diffuse.rgb = vec3(0.08, 0.18, 0.24) + diffuse.rgb * vec3(0.81, 0.63, 0.36);
+    float fog = 1.0 - exp(-0.000034 / gl_FragCoord.w);
+    outFragColor = vec4(mix(diffuse.rgb, vec3(0.27, 0.56, 0.72), fog), 1.0);
 }

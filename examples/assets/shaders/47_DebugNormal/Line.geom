@@ -27,11 +27,11 @@ void main(void)
 		vec3 normal   = inNormal[i].xyz;
 
 		gl_Position = uboMVP.projectionMatrix * uboMVP.viewMatrix * uboMVP.modelMatrix * vec4(position, 1.0);
-		outColor = vec3(0.0, 1.0, 0.0);
+		outColor = vec3(0.05, 0.95, 0.87);
 		EmitVertex();
 
 		gl_Position = uboMVP.projectionMatrix * uboMVP.viewMatrix * uboMVP.modelMatrix * vec4(position + normalize(normal) * normalLength, 1.0);
-		outColor = vec3(0.0, 0.0, 1.0);
+		outColor = vec3(1.0, 0.55, 0.16);
 		EmitVertex();
 
 		EndPrimitive();

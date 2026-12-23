@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -95,9 +96,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("SSAODemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("53   /   Ambient occlusion");
 
             // debug
             int mode = static_cast<int32>(m_DebugParam.data.x);
@@ -115,7 +114,7 @@ private:
             ImGui::SliderFloat("Rejection Falloff",         &m_RejectionFalloff,        1.0f,   10.0f);
             ImGui::SliderFloat("Accentuation",              &m_Accentuation,            0.0f,   1.0f);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -172,7 +171,7 @@ private:
             2, rtColors, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
             m_TexSourceDepth, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE
         );
-        m_RTSource = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo);
+        m_RTSource = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, rttInfo, Vector4(0.04f, 0.08f, 0.14f, 1.0f));
         m_RTSource->colorLayout = ImageLayoutBarrier::ComputeGeneralRW;
 
         delete cmdBuffer;
@@ -465,7 +464,7 @@ private:
     {
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -655,7 +654,7 @@ private:
 
     void InitParmas()
     {
-        m_ViewCamera.SetPosition(0, 500.0f, -1500.0f);
+        m_ViewCamera.SetPosition(295.0f, 455.0f, -1140.0f);
         m_ViewCamera.LookAt(0, 100.0f, 0);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 10.0f, 3000.0f);
 
@@ -677,6 +676,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

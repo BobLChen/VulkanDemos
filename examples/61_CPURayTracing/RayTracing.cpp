@@ -113,6 +113,6 @@ Vector4 Raytracing::RayHitScene(const Ray& ray, int32 depth) const
     else
     {
         float t = (ray.direction.y + 1.0f) * 0.5f;
-        return (1.0f - t) * Vector4(1.0f, 1.0f, 1.0f, 1.0f) + t * Vector4(0.5f, 0.7f, 1.0f, 1.0f);
+        return (1.0f - t) * Vector4(1.0f, 0.80f, 0.65f, 1.0f) + t * Vector4(0.10f, 0.30f, 0.70f, 1.0f);
     }
 }

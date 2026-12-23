@@ -1,4 +1,6 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
+#include <cmath>
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -94,9 +96,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("ComputeParticlesDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("43   /   Particle field");
 
             ImGui::SliderInt("Count", &m_PointCount, PARTICLE_COUNT / 10, PARTICLE_COUNT);
             ExerciseOption("Count", m_PointCount, 2, PARTICLE_COUNT / 10, PARTICLE_COUNT - PARTICLE_COUNT / 10);
@@ -130,7 +130,7 @@ private:
 
             m_ComputeProcessor->SetUniform("param", &m_ParticleParams, sizeof(ParticleParam));
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -157,15 +157,20 @@ private:
             std::vector<ParticleVertex> vertices(PARTICLE_COUNT);
             for (int32 i = 0; i < PARTICLE_COUNT; ++i)
             {
-                vertices[i].position.x = MMath::FRandRange(-1.0f, 1.0f);
-                vertices[i].position.y = MMath::FRandRange(-1.0f, 1.0f);
+                // Four spiral arms, with denser cores and progressively wider dust lanes.
+                float t = MMath::FRandRange(0.0f, 1.0f);
+                float scatter = MMath::FRandRange(-1.0f, 1.0f);
+                float angle = (i % 4) * PI * 0.5f + 5.5f * t + 0.48f * scatter * scatter * scatter;
+                float radius = 0.06f + 0.84f * t + 0.047f * MMath::FRandRange(-1.0f, 1.0f);
+                vertices[i].position.x = radius * std::cos(angle) * (float(m_FrameHeight) / float(m_FrameWidth));
+                vertices[i].position.y = radius * std::sin(angle);
                 vertices[i].position.z = vertices[i].position.x;
                 vertices[i].position.w = vertices[i].position.y;
 
                 vertices[i].velocity.x = 0.0f;
                 vertices[i].velocity.y = 0.0f;
                 vertices[i].velocity.z = 0.0f;
-                vertices[i].velocity.w = (vertices[i].position.x + 1.0f) / 2.0f;
+                vertices[i].velocity.w = t;
             }
 
             vk_demo::DVKBuffer* stagingBuffer = vk_demo::DVKBuffer::CreateBuffer(
@@ -347,7 +352,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -393,8 +398,8 @@ private:
         m_ParticleParams.data0.z = 0.0001f;
         m_ParticleParams.data0.w = PARTICLE_COUNT;
 
-        m_ParticleParams.data1.x = 8.0f;
-        m_ParticleParams.data1.y = 0.5f;
+        m_ParticleParams.data1.x = 3.5f;
+        m_ParticleParams.data1.y = 0.24f;
         m_ParticleParams.data1.z = 0.95f;
         m_ParticleParams.data1.w = 0.25f;
 
@@ -405,6 +410,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

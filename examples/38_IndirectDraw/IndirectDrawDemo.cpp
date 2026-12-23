@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
@@ -122,9 +123,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("IndirectDrawDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("38   /   Indirect meadow");
             ImGui::Text("Supported:%s", m_VulkanDevice->GetPhysicalFeatures().multiDrawIndirect ? "True" : "False");
 
             // shadow bias
@@ -145,7 +144,7 @@ private:
 
             ImGui::Separator();
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -300,7 +299,7 @@ private:
         std::vector<float> instanceDatas;
         std::vector<uint32> indices;
         int32 objCount = 0;
-        int32 triFirst = 0;
+        uint64 vertexBase = 0;
         m_IndirectCommands.clear();
 
         std::vector<Vector4> instancePositions(INSTANCE_COUNT);
@@ -345,7 +344,7 @@ private:
                 // indices
                 for (int32 n = 0; n < primitive->indices.size(); ++n)
                 {
-                    indices.push_back(primitive->indices[n] + triFirst);
+                    indices.push_back(primitive->indices[n]);
                 }
 
                 // instance
@@ -371,12 +370,14 @@ private:
                 VkDrawIndexedIndirectCommand indirectCommand = {};
                 indirectCommand.instanceCount = INSTANCE_COUNT;
                 indirectCommand.firstInstance = INSTANCE_COUNT * objCount;
-                indirectCommand.firstIndex    = triFirst;
-                indirectCommand.indexCount    = primitive->triangleNum * 3;
+                // Index entries and unique vertices advance by different counts.
+                indirectCommand.firstIndex = demo::CheckedUint32(indices.size() - primitive->indices.size());
+                indirectCommand.indexCount = demo::CheckedUint32(primitive->indices.size());
+                indirectCommand.vertexOffset = demo::CheckedInt32(vertexBase);
                 m_IndirectCommands.push_back(indirectCommand);
 
                 objCount += 1;
-                triFirst += indirectCommand.indexCount;
+                vertexBase += primitive->vertexCount;
             }
         }
 
@@ -652,7 +653,7 @@ private:
     {
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.18f, 0.27f, 0.5f, 1.0f }
+            { 0.27f, 0.56f, 0.72f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -769,6 +770,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

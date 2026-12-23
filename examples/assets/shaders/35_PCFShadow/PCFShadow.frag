@@ -69,6 +69,9 @@ void main()
     }
     shadow /= 25;
     
-    diffuse.xyz *= shadow;
+    // Keep the indirect sky term in shadow. Only direct light is occluded.
+    float sky = clamp(0.5 + 0.5 * inNormal.y, 0.0, 1.0);
+    vec3 ambient = mix(vec3(0.035, 0.068, 0.14), vec3(0.18, 0.34, 0.46), sky);
+    diffuse.rgb = ambient + max(diffuse.rgb, vec3(0.0)) * shadow * vec3(0.91, 0.58, 0.27);
     outFragColor = diffuse;
 }

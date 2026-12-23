@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/ClassicPanel.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -96,9 +97,7 @@ private:
         m_GUI->StartFrame(delta);
 
         {
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
-            ImGui::Begin("HDRPipelineDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+            classic::Begin("52   /   HDR pipeline");
 
             ImGui::Checkbox("Debug", &m_Debug);
             ExerciseOption("Debug", m_Debug);
@@ -107,7 +106,7 @@ private:
             ImGui::SliderFloat("Exposure",      &m_ParamData.intensity.y, 0.0f, 5.0f);
             ImGui::SliderFloat("bias",          &m_ParamData.intensity.w, 0.0f, 5.0f);
 
-            ImageGUIContext::ShowFrameStats();
+            classic::Stats();
             ImGui::End();
         }
 
@@ -891,7 +890,7 @@ private:
     {
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            { 0.2f, 0.2f, 0.2f, 1.0f }
+            { 0.016f, 0.035f, 0.075f, 1.0f }
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -981,7 +980,7 @@ private:
         m_ParamData.intensity.z = 0.0f; // Not use
         m_ParamData.intensity.w = 1.5f; // Bias
 
-        m_ViewCamera.SetPosition(25.0f, 15.0f, -20.0f);
+        m_ViewCamera.SetPosition(17.5f, 12.0f, -14.0f);
         m_ViewCamera.LookAt(0, 5.0f, 0);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 1.0f, 1500.0f);
     }
@@ -990,6 +989,7 @@ private:
     {
         m_GUI = new ImageGUIContext();
         m_GUI->Init("assets/fonts/Ubuntu-Regular.ttf");
+        classic::Theme();
     }
 
     void DestroyGUI()

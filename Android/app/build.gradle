@@ -56,7 +56,7 @@ def sampleAssets = tasks.register('prepareSampleAssets', Sync) {
             number.isInteger() && number.toInteger() >= 73 && !androidSamples.contains(dir)
         }
         (62..68).each { number -> exclude number + '_*/**' }
-        exclude '44_*/Raytracing.comp.spv', '46_*/Point.vert.spv', '46_*/Point.geom.spv'
+        exclude '44_*/Raytracing.comp.spv'
         exclude '49_*/Simple.tesc.spv', '57_*/godray.vert.spv', '71_*/shuffle.frag.spv'
     }
     into layout.buildDirectory.dir('generated/sampleAssets')
