@@ -6,6 +6,7 @@
 #include "Math/Vector4.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Quat.h"
+#include "../common/SkinAnimation.h"
 
 #include "Loader/ImageLoader.h"
 
@@ -83,15 +84,8 @@ private:
         }
 
         // 计算出动画的索引
-        int32 index = 0;
-        for (int32 i = 0; i < m_Keys.size(); ++i)
-        {
-            if (m_AnimTime <= m_Keys[i])
-            {
-                index = i;
-                break;
-            }
-        }
+        const auto frame = std::lower_bound(m_Keys.begin(), m_Keys.end(), m_AnimTime);
+        const size_t index = frame == m_Keys.end() ? m_Keys.size() - 1 : static_cast<size_t>(frame - m_Keys.begin());
 
         // 有两个装备不是骨骼动画，是挂接到骨骼上的，为了更新它们的动画，调用了下面的函数。
         // 优化：挂接信息单独存储避免重复计算。骨骼的每一帧动画已经提前计算好存储到了Texture。
@@ -99,9 +93,9 @@ private:
 
         vk_demo::DVKMesh* mesh = m_RoleModel->meshes[0];
 
-        m_ParamData.animIndex.x = 64;
-        m_ParamData.animIndex.y = 32;
-        m_ParamData.animIndex.z = index * mesh->bones.size() * 2;
+        m_ParamData.animIndex.x = static_cast<float>(m_AnimTexture->width);
+        m_ParamData.animIndex.y = static_cast<float>(m_AnimTexture->height);
+        m_ParamData.animIndex.z = static_cast<float>(index * mesh->bones.size() * 2);
         m_ParamData.animIndex.w = 0;
     }
 
@@ -181,85 +175,7 @@ private:
 
     void CreateAnimTexture(vk_demo::DVKCommandBuffer* cmdBuffer)
     {
-        std::vector<float> animData(64 * 32 * 4); // 21个骨骼 * 30帧动画数据 * 8
-        vk_demo::DVKAnimation& animation = m_RoleModel->GetAnimation();
-
-        // 获取关键帧信息
-        m_Keys.push_back(0);
-        for (auto it = animation.clips.begin(); it != animation.clips.end(); ++it)
-        {
-            vk_demo::DVKAnimationClip& clip = it->second;
-            for (int32 i = 0; i < clip.positions.keys.size(); ++i)
-            {
-                if (m_Keys.back() < clip.positions.keys[i])
-                {
-                    m_Keys.push_back(clip.positions.keys[i]);
-                }
-            }
-            for (int32 i = 0; i < clip.rotations.keys.size(); ++i)
-            {
-                if (m_Keys.back() < clip.rotations.keys[i])
-                {
-                    m_Keys.push_back(clip.rotations.keys[i]);
-                }
-            }
-            for (int32 i = 0; i < clip.scales.keys.size(); ++i)
-            {
-                if (m_Keys.back() < clip.scales.keys[i])
-                {
-                    m_Keys.push_back(clip.scales.keys[i]);
-                }
-            }
-        }
-
-        vk_demo::DVKMesh* mesh = m_RoleModel->meshes[0];
-
-        // 存储每一帧所对应的动画数据
-        for (int32 i = 0; i < m_Keys.size(); ++i)
-        {
-            m_RoleModel->GotoAnimation(m_Keys[i]);
-            // 数据步长，一个节点的动画数据需要两个Vector存储。
-            int32 step = i * mesh->bones.size() * 8;
-
-            for (int32 j = 0; j < mesh->bones.size(); ++j)
-            {
-                int32 boneIndex = mesh->bones[j];
-                vk_demo::DVKBone* bone = m_RoleModel->bones[boneIndex];
-                // 获取骨骼的最终Transform矩阵
-                // 也可以使用对偶四元素来替换矩阵的计算
-                Matrix4x4 boneTransform = bone->finalTransform;
-                boneTransform.Append(mesh->linkNode->GetGlobalMatrix().Inverse());
-                // 从Transform矩阵中获取四元数以及位移信息
-                Quat quat   = boneTransform.ToQuat();
-                Vector3 pos = boneTransform.GetOrigin();
-                // 转为使用对偶四元数
-                float dx = (+0.5) * ( pos.x * quat.w + pos.y * quat.z - pos.z * quat.y);
-                float dy = (+0.5) * (-pos.x * quat.z + pos.y * quat.w + pos.z * quat.x);
-                float dz = (+0.5) * ( pos.x * quat.y - pos.y * quat.x + pos.z * quat.w);
-                float dw = (-0.5) * ( pos.x * quat.x + pos.y * quat.y + pos.z * quat.z);
-                // 计算出当前帧当前骨骼在Texture中的坐标
-                int32 index = step + j * 8;
-                animData[index + 0] = quat.x;
-                animData[index + 1] = quat.y;
-                animData[index + 2] = quat.z;
-                animData[index + 3] = quat.w;
-                animData[index + 4] = dx;
-                animData[index + 5] = dy;
-                animData[index + 6] = dz;
-                animData[index + 7] = dw;
-            }
-        }
-
-        // 创建Texture
-        m_AnimTexture = vk_demo::DVKTexture::Create2D(
-            (const uint8*)animData.data(),
-            animData.size() * sizeof(float),
-            VK_FORMAT_R32G32B32A32_SFLOAT,
-            64,
-            32,
-            m_VulkanDevice,
-            cmdBuffer
-        );
+        m_AnimTexture = skin_demo::BakeAnimation(*m_RoleModel, m_Keys, false, m_VulkanDevice, cmdBuffer);
         m_AnimTexture->UpdateSampler(
             VK_FILTER_NEAREST,
             VK_FILTER_NEAREST,

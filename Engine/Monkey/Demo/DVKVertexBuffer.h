@@ -113,7 +113,7 @@ namespace vk_demo
         }
         else if (attribute == VertexAttribute::VA_SkinPack)
         {
-            format = VK_FORMAT_R32G32B32_SFLOAT;
+            format = VK_FORMAT_R32G32B32_UINT;
         }
         else if (attribute == VertexAttribute::VA_SkinWeight)
         {

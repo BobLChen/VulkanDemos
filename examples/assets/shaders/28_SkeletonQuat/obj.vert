@@ -3,7 +3,7 @@
 layout (location = 0) in vec3  inPosition;
 layout (location = 1) in vec2  inUV0;
 layout (location = 2) in vec3  inNormal;
-layout (location = 3) in vec3  inSkinPack;
+layout (location = 3) in uvec3 inSkinPack;
 
 layout (binding = 0) uniform MVPBlock 
 {
@@ -78,7 +78,7 @@ mat4x4 DualQuat2Matrix(vec4 real, vec4 dual) {
 	matrix[2][3] = 0;
 	matrix[3][3] = len2;
 
-	matrix /= len2;
+	matrix /= max(len2, 1e-8);
 
 	return matrix;
 }
@@ -86,7 +86,7 @@ mat4x4 DualQuat2Matrix(vec4 real, vec4 dual) {
 vec3 DualQuatTransformPosition(mat2x4 dualQuat, vec3 position)
 {
 	float len = length(dualQuat[0]);
-	dualQuat /= len;
+	dualQuat /= max(len, 1e-8);
 	
 	vec3 result = position.xyz + 2.0 * cross(dualQuat[0].xyz, cross(dualQuat[0].xyz, position.xyz) + dualQuat[0].w * position.xyz);
 	vec3 trans  = 2.0 * (dualQuat[0].w * dualQuat[1].xyz - dualQuat[1].w * dualQuat[0].xyz + cross(dualQuat[0].xyz, dualQuat[1].xyz));
@@ -103,10 +103,11 @@ vec3 DualQuatTransformVector(mat2x4 dualQuat, vec3 vector)
 void main() 
 {
 	// skin info
-	ivec4 skinIndex   = UnPackUInt32To4Byte(uint(inSkinPack.x));
-	ivec2 skinWeight0 = UnPackUInt32To2Short(uint(inSkinPack.y));
-	ivec2 skinWeight1 = UnPackUInt32To2Short(uint(inSkinPack.z));
-	vec4  skinWeight  = vec4(skinWeight0 / 65535.0, skinWeight1 / 65535.0);
+	ivec4 skinIndex   = UnPackUInt32To4Byte(inSkinPack.x);
+	ivec2 skinWeight0 = UnPackUInt32To2Short(inSkinPack.y);
+	ivec2 skinWeight1 = UnPackUInt32To2Short(inSkinPack.z);
+	vec4 skinWeight = vec4(skinWeight0, skinWeight1);
+	skinWeight /= max(dot(skinWeight, vec4(1.0)), 1.0);
 
 	// dual quats
 	mat2x4 dualQuat0 = bonesData.dualQuats[skinIndex.x];
@@ -128,6 +129,7 @@ void main()
 	blendDualQuat += dualQuat1 * skinWeight.y;
 	blendDualQuat += dualQuat2 * skinWeight.z;
 	blendDualQuat += dualQuat3 * skinWeight.w;
+	blendDualQuat /= max(length(blendDualQuat[0]), 1e-8);
 
 	vec4 position;
 	vec3 normal;

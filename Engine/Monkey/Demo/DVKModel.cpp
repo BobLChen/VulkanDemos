@@ -3,6 +3,7 @@
 #include "FileManager.h"
 #include "Math/Matrix4x4.h"
 
+#include <cstring>
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
@@ -236,31 +237,42 @@ namespace vk_demo
             {
                 uint32 vertexID = boneInfo->mWeights[j].mVertexId;
                 float  weight   = boneInfo->mWeights[j].mWeight;
-                // 顶点->Bone
-                if (skinInfoMap.find(vertexID) == skinInfoMap.end())
+                if (!(weight > 0.0f && weight <= 1.0f) || vertexID >= aiMesh->mNumVertices)
                 {
-                    skinInfoMap.insert(std::make_pair(vertexID, DVKVertexSkin()));
+                    continue;
                 }
-                DVKVertexSkin* info = &(skinInfoMap[vertexID]);
-                info->indices[info->used] = meshBoneIndex;
-                info->weights[info->used] = weight;
-                info->used += 1;
-                // 只允许最多四个骨骼影响顶点
-                if (info->used >= 4)
+
+                // Keep the four strongest influences, with the largest as the quaternion reference.
+                DVKVertexSkin& skin = skinInfoMap[vertexID];
+                int32 slot = skin.used;
+                while (slot > 0 && weight > skin.weights[slot - 1])
                 {
-                    break;
+                    if (slot < 4)
+                    {
+                        skin.indices[slot] = skin.indices[slot - 1];
+                        skin.weights[slot] = skin.weights[slot - 1];
+                    }
+                    --slot;
+                }
+                if (slot < 4)
+                {
+                    skin.indices[slot] = meshBoneIndex;
+                    skin.weights[slot] = weight;
+                    if (skin.used < 4)
+                    {
+                        ++skin.used;
+                    }
                 }
             }
         }
 
-        // 再次处理一遍skinInfoMap，把未使用的补齐
-        for (auto it = skinInfoMap.begin(); it != skinInfoMap.end(); ++it)
+        for (auto& entry : skinInfoMap)
         {
-            DVKVertexSkin& info = it->second;
-            for (int32 i = info.used; i < 4; ++i)
+            DVKVertexSkin& skin = entry.second;
+            const float total = skin.weights[0] + skin.weights[1] + skin.weights[2] + skin.weights[3];
+            for (int32 i = 0; i < skin.used; ++i)
             {
-                info.indices[i] = 0;
-                info.weights[i] = 0.0f;
+                skin.weights[i] /= total;
             }
         }
 
@@ -352,33 +364,21 @@ namespace vk_demo
                 }
                 else if (attributes[j] == VertexAttribute::VA_SkinPack)
                 {
-                    if (mesh->isSkin)
+                    // Three UINT components share the byte stride of three floats.
+                    // Preserve the bits even for indices/weights above float's exact range.
+                    const DVKVertexSkin fallback;
+                    const DVKVertexSkin& skin = mesh->isSkin ? skinInfoMap[i] : fallback;
+                    uint32 packed[3] = {};
+                    for (int32 k = 0; k < 4; ++k)
                     {
-                        DVKVertexSkin& skin = skinInfoMap[i];
-
-                        int32 idx0 = skin.indices[0];
-                        int32 idx1 = skin.indices[1];
-                        int32 idx2 = skin.indices[2];
-                        int32 idx3 = skin.indices[3];
-                        uint32 packIndex = (idx0 << 24) + (idx1 << 16) + (idx2 << 8) + idx3;
-
-                        uint16 weight0 = uint16(skin.weights[0] * 65535);
-                        uint16 weight1 = uint16(skin.weights[1] * 65535);
-                        uint16 weight2 = uint16(skin.weights[2] * 65535);
-                        uint16 weight3 = uint16(skin.weights[3] * 65535);
-                        uint32 packWeight0 = (weight0 << 16) + weight1;
-                        uint32 packWeight1 = (weight2 << 16) + weight3;
-
-                        vertices.push_back((float)packIndex);
-                        vertices.push_back((float)packWeight0);
-                        vertices.push_back((float)packWeight1);
+                        packed[0] |= (static_cast<uint32>(skin.indices[k]) & 0xffu) << (24 - k * 8);
+                        const uint32 weight = static_cast<uint32>(skin.weights[k] * 65535.0f + 0.5f);
+                        packed[1 + k / 2] |= weight << (k % 2 == 0 ? 16 : 0);
                     }
-                    else
-                    {
-                        vertices.push_back(0);
-                        vertices.push_back(65535);
-                        vertices.push_back(0);
-                    }
+                    static_assert(sizeof(float) == sizeof(uint32), "Packed vertex stride");
+                    const size_t offset = vertices.size();
+                    vertices.resize(offset + 3);
+                    std::memcpy(vertices.data() + offset, packed, sizeof(packed));
                 }
                 else if (attributes[j] == VertexAttribute::VA_SkinIndex)
                 {

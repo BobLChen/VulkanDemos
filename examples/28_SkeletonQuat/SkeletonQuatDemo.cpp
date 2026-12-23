@@ -103,7 +103,7 @@ private:
             m_MVPData.model = mesh->linkNode->GetGlobalMatrix();
 
             // bones data
-            for (int32 j = 0; j < mesh->bones.size(); ++j)
+            for (int32 j = 0; j < MAX_BONES && j < mesh->bones.size(); ++j)
             {
                 int32 boneIndex = mesh->bones[j];
                 vk_demo::DVKBone* bone = m_RoleModel->bones[boneIndex];
@@ -168,7 +168,7 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("SkeletonQuatDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            if (ImGui::SliderInt("Anim", &m_AnimIndex, 0, m_RoleModel->animations.size() - 1))
+            if (ImGui::SliderInt("Anim", &m_AnimIndex, 0, static_cast<int32>(m_RoleModel->animations.size()) - 1))
             {
                 SetAnimation(m_AnimIndex);
             }

@@ -3,7 +3,7 @@
 layout (location = 0) in vec3  inPosition;
 layout (location = 1) in vec2  inUV0;
 layout (location = 2) in vec3  inNormal;
-layout (location = 3) in vec3  inSkinPack;
+layout (location = 3) in uvec3 inSkinPack;
 
 layout (binding = 0) uniform MVPBlock 
 {
@@ -74,7 +74,7 @@ mat4x4 DualQuat2Matrix(vec4 real, vec4 dual) {
 	matrix[2][3] = 0;
 	matrix[3][3] = len2;
 
-	matrix /= len2;
+	matrix /= max(len2, 1e-8);
 
 	return matrix;
 }
@@ -82,7 +82,7 @@ mat4x4 DualQuat2Matrix(vec4 real, vec4 dual) {
 vec3 DualQuatTransformPosition(mat2x4 dualQuat, vec3 position)
 {
 	float len = length(dualQuat[0]);
-	dualQuat /= len;
+	dualQuat /= max(len, 1e-8);
 	
 	vec3 result = position.xyz + 2.0 * cross(dualQuat[0].xyz, cross(dualQuat[0].xyz, position.xyz) + dualQuat[0].w * position.xyz);
 	vec3 trans  = 2.0 * (dualQuat[0].w * dualQuat[1].xyz - dualQuat[1].w * dualQuat[0].xyz + cross(dualQuat[0].xyz, dualQuat[1].xyz));
@@ -100,16 +100,11 @@ mat2x4 ReadBoneAnim(int boneIndex, int startIndex)
 {
 	// 计算出当前帧动画的骨骼的索引
 	int index = startIndex + boneIndex * 2;
-	int animY = index / int(paramData.animIndex.x);
-	int animX = index % int(paramData.animIndex.x);
-
-	vec2 index0 = vec2(animX + 0.0f, animY) / paramData.animIndex.xy;
-	vec2 index1 = vec2(animX + 1.0f, animY) / paramData.animIndex.xy;
-
+	int width = textureSize(animMap, 0).x;
 	mat2x4 animData;
-	animData[0] = texture(animMap, index0);
-	animData[1] = texture(animMap, index1);
-
+	animData[0] = texelFetch(animMap, ivec2(index % width, index / width), 0);
+	++index;
+	animData[1] = texelFetch(animMap, ivec2(index % width, index / width), 0);
 	return animData;
 }
 
@@ -134,6 +129,7 @@ mat2x4 CalcDualQuat(ivec4 skinIndex, vec4 skinWeight, int startIndex)
 	blendDualQuat += dualQuat1 * skinWeight.y;
 	blendDualQuat += dualQuat2 * skinWeight.z;
 	blendDualQuat += dualQuat3 * skinWeight.w;
+	blendDualQuat /= max(length(blendDualQuat[0]), 1e-8);
 
 	return blendDualQuat;
 }
@@ -146,10 +142,11 @@ void main()
 	if (paramData.animIndex.w > 0)
 	{
 		// skin info
-		ivec4 skinIndex   = UnPackUInt32To4Byte(uint(inSkinPack.x));
-		ivec2 skinWeight0 = UnPackUInt32To2Short(uint(inSkinPack.y));
-		ivec2 skinWeight1 = UnPackUInt32To2Short(uint(inSkinPack.z));
-		vec4  skinWeight  = vec4(skinWeight0 / 65535.0, skinWeight1 / 65535.0);
+		ivec4 skinIndex   = UnPackUInt32To4Byte(inSkinPack.x);
+		ivec2 skinWeight0 = UnPackUInt32To2Short(inSkinPack.y);
+		ivec2 skinWeight1 = UnPackUInt32To2Short(inSkinPack.z);
+		vec4 skinWeight = vec4(skinWeight0, skinWeight1);
+		skinWeight /= max(dot(skinWeight, vec4(1.0)), 1.0);
 
 		mat2x4 dualQuat = CalcDualQuat(skinIndex, skinWeight, int(paramData.animIndex.z));
 

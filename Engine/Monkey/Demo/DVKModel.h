@@ -179,8 +179,8 @@ namespace vk_demo
     struct DVKVertexSkin
     {
         int32  used = 0;
-        int32  indices[4];
-        float  weights[4];
+        int32  indices[4] = {};
+        float  weights[4] = { 1.0f, 0.0f, 0.0f, 0.0f };
     };
 
     template <class ValueType>
