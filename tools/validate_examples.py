@@ -19,6 +19,11 @@ def validate(name, args):
     command = [str(exe), f"--frames={args.frames}"]
     if not args.visible:
         command.append("--hidden")
+    image = args.logs / (name + ".png")
+    if args.capture:
+        command.append("--capture=" + image.name)
+    if args.rebuilt:
+        command.append("--shader-root=" + str(ROOT / "build/shader-audit"))
     start = time.monotonic()
     env = os.environ.copy()
     env["VK_LAYER_VALIDATE_SYNC"] = "1"
@@ -37,9 +42,12 @@ def validate(name, args):
     frames = int(presented.group(1)) if presented else 0
     active = "[Vulkan] active layer: VK_LAYER_KHRONOS_validation" in text
     clean = not messages and not re.search(r"^Validation (?:Error|Warning|Performance Warning):", text, re.MULTILINE)
-    passed = code == 0 and active and clean and frames == args.frames
+    capture = re.search(r"^\[Demo\] capture=(\d+x\d+) varied=1$", text, re.MULTILINE)
+    image_ok = bool(capture and image.is_file() and image.stat().st_size > 0)
+    passed = code == 0 and active and clean and frames == args.frames and (not args.capture or image_ok)
     return dict(sample=name, passed=passed, seconds=round(elapsed, 3), exit=code,
-                validation=active, presented=frames, messages=messages)
+                validation=active, presented=frames, messages=messages, rebuilt=args.rebuilt,
+                capture=image.name if image_ok else None, resolution=capture.group(1) if capture else None)
 
 
 def main():
@@ -50,7 +58,11 @@ def main():
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--only", type=int, nargs="+", help="Run the specified sample numbers")
     parser.add_argument("--visible", action="store_true", help="Show windows while testing")
+    parser.add_argument("--capture", action="store_true", help="Save the last frame and reject flat colors")
+    parser.add_argument("--rebuilt", action="store_true", help="Use SPIR-V produced by tools/compile_shaders.py")
     args = parser.parse_args()
+    if args.rebuilt and not (ROOT / "build/shader-audit").is_dir():
+        parser.error("run tools/compile_shaders.py first")
     if args.frames < 1 or args.timeout < 1:
         parser.error("frames and timeout must be positive")
     args.bin = args.bin.resolve()

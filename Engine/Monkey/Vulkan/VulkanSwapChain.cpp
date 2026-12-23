@@ -183,7 +183,8 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 	m_SwapChainInfo.imageColorSpace		= currFormat.colorSpace;
 	m_SwapChainInfo.imageExtent.width	= sizeX;
 	m_SwapChainInfo.imageExtent.height	= sizeY;
-	m_SwapChainInfo.imageUsage			= VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+	m_SwapChainInfo.imageUsage			= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+		(surfProperties.supportedUsageFlags & (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT));
 	m_SwapChainInfo.preTransform		= preTransform;
 	m_SwapChainInfo.imageArrayLayers	= 1;
 	m_SwapChainInfo.imageSharingMode	= VK_SHARING_MODE_EXCLUSIVE;

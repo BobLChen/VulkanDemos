@@ -1,4 +1,5 @@
 ﻿#include "DemoBase.h"
+#include "Demo/FrameCapture.h"
 #include "DVKDefaultRes.h"
 #include "DVKCommand.h"
 
@@ -56,6 +57,7 @@ void DemoBase::Present(int backBufferIndex)
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pCommandBuffers      = &(m_CommandBuffers[backBufferIndex]);
     submitInfo.commandBufferCount   = 1;
+    vk_demo::FrameCapture capture(submitInfo, m_CommandPool, backBufferIndex);
 
     VERIFYVULKANRESULT(vkResetFences(m_Device, 1, &(m_Fences[backBufferIndex])));
 
@@ -63,6 +65,7 @@ void DemoBase::Present(int backBufferIndex)
     VERIFYVULKANRESULT(vkWaitForFences(m_Device, 1, &(m_Fences[backBufferIndex]), true, MAX_uint64));
 
     // present
+    capture.Write();
     m_SwapChain->Present();
 }
 

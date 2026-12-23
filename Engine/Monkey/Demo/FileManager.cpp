@@ -15,8 +15,19 @@
     #include "Application/Android/AndroidWindow.h"
 #endif
 
+static std::string shaderRoot;
+
+void FileManager::SetShaderRoot(const std::string& root)
+{
+    shaderRoot = root;
+}
+
 std::string FileManager::GetFilePath(const std::string& filepath)
 {
+    static const std::string prefix = "assets/shaders/";
+    if (!shaderRoot.empty() && filepath.compare(0, prefix.size(), prefix) == 0) {
+        return shaderRoot + "/" + filepath.substr(prefix.size());
+    }
 #if defined (DEMO_RES_PATH)
     return DEMO_RES_PATH + filepath;
 #else

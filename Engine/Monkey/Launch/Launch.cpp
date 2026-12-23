@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include "Launch.h"
+#include "Demo/FrameCapture.h"
+#include "Demo/FileManager.h"
 
 #include <string>
 #include <vector>
@@ -109,6 +111,7 @@ int32 GuardedMain(const std::vector<std::string>& cmdLine)
 {
     uint32 frameLimit = 0;
     bool hidden = false;
+    std::string capture;
     for (const std::string& arg : cmdLine)
     {
         if (arg.compare(0, 9, "--frames=") == 0)
@@ -122,9 +125,20 @@ int32 GuardedMain(const std::vector<std::string>& cmdLine)
                 return 4;
             }
         }
+        if (arg.compare(0, 10, "--capture=") == 0) {
+            capture = arg.substr(10);
+            if (capture.size() <= 4 || capture.size() > 128 || capture.substr(capture.size() - 4) != ".png" ||
+                capture.substr(0, capture.size() - 4).find_first_not_of(
+                    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos) {
+                return 4;
+            }
+        }
+        if (arg.compare(0, 14, "--shader-root=") == 0 && arg.size() > 14) {
+            FileManager::SetShaderRoot(arg.substr(14));
+        }
         hidden |= arg == "--hidden";
     }
-    if (hidden && !frameLimit) {
+    if ((hidden || !capture.empty()) && !frameLimit) {
         return 4;
     }
     g_GameEngine = std::make_shared<Engine>();
@@ -151,6 +165,9 @@ int32 GuardedMain(const std::vector<std::string>& cmdLine)
     uint32 iterations = 0;
     while (!g_GameEngine->IsRequestingExit() && (!frameLimit || iterations < frameLimit))
     {
+        if (!capture.empty() && iterations + 1 == frameLimit) {
+            vk_demo::FrameCapture::Request(capture);
+        }
         EngineLoop();
         ++iterations;
     }

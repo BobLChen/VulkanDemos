@@ -17,6 +17,7 @@ set(Monkey_Demo_HDRS
 	Monkey/Demo/DVKCamera.h
 	Monkey/Demo/DVKCompute.h
 	Monkey/Demo/FileManager.h
+	Monkey/Demo/FrameCapture.h
 	Monkey/Demo/ImageGUIContext.h
 )
 set(Monkey_Demo_SRCS
@@ -35,6 +36,7 @@ set(Monkey_Demo_SRCS
 	Monkey/Demo/DVKCamera.cpp
 	Monkey/Demo/DVKCompute.cpp
 	Monkey/Demo/FileManager.cpp
+	Monkey/Demo/FrameCapture.cpp
 	Monkey/Demo/ImageGUIContext.cpp
 )
 
