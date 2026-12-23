@@ -7,7 +7,7 @@ layout(location = 0) rayPayloadInNV vec3 hitValue;
 
 struct Vertex
 {
-    float vertices[12];
+    float vertices[11];
 };
 
 struct Material
@@ -79,9 +79,9 @@ Triangle FetchTriangle(uint geometryIndex, uint faceIndex)
 
 vec3 FetchNormal(Triangle triangle, vec2 b)
 {
-    vec3 normal0 = vec3(triangle.v0.vertices[6], triangle.v0.vertices[7], triangle.v0.vertices[8]);
-    vec3 normal1 = vec3(triangle.v1.vertices[6], triangle.v1.vertices[7], triangle.v1.vertices[8]);
-    vec3 normal2 = vec3(triangle.v2.vertices[6], triangle.v2.vertices[7], triangle.v2.vertices[8]);
+    vec3 normal0 = vec3(triangle.v0.vertices[5], triangle.v0.vertices[6], triangle.v0.vertices[7]);
+    vec3 normal1 = vec3(triangle.v1.vertices[5], triangle.v1.vertices[6], triangle.v1.vertices[7]);
+    vec3 normal2 = vec3(triangle.v2.vertices[5], triangle.v2.vertices[6], triangle.v2.vertices[7]);
     vec3 normal = Blerp(b, normal0, normal1, normal2);
     return normalize(transpose(mat3(gl_WorldToObjectNV)) * normal);
 }

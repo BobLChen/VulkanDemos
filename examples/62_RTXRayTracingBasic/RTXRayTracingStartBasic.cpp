@@ -427,7 +427,7 @@ private:
         geometryNV.geometry.triangles.sType = VK_STRUCTURE_TYPE_GEOMETRY_TRIANGLES_NV;
         geometryNV.geometry.triangles.vertexData = m_VertexBuffer->dvkBuffer->buffer;
         geometryNV.geometry.triangles.vertexOffset = 0;
-        geometryNV.geometry.triangles.vertexCount = vertices.size();
+        geometryNV.geometry.triangles.vertexCount = static_cast<uint32>(vertices.size() / 3);
         geometryNV.geometry.triangles.vertexStride = sizeof(float) * 3;
         geometryNV.geometry.triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
         geometryNV.geometry.triangles.indexData = m_IndexBuffer->dvkBuffer->buffer;

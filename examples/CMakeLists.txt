@@ -14,6 +14,14 @@ endif()
 
 find_package(Threads REQUIRED)
 
+if (NOT APPLE)
+	add_library(demo_gltf STATIC
+		common/RayTracingScene.cpp common/RayTracingScene.h
+		common/tinygltf/tiny_gltf.h common/tinygltf/json.hpp)
+	target_link_libraries(demo_gltf PUBLIC Monkey)
+	set_target_properties(demo_gltf PROPERTIES FOLDER examples/common)
+endif()
+
 # Keep files and link dependencies local to each target. A few lessons share GLSL.
 function(add_demo name)
 	cmake_parse_arguments(DEMO "NO_APPLE;NO_SHADERS;THREADS;RAY_TRACING" "SHADERS" "" ${ARGN})
@@ -38,6 +46,9 @@ function(add_demo name)
 	add_executable(${name} ${MainLaunch} ${sources} ${resources})
 	set_target_properties(${name} PROPERTIES FOLDER examples)
 	target_link_libraries(${name} PRIVATE ${ALL_LIBS})
+	if (DEMO_RAY_TRACING AND NOT name STREQUAL "62_RTXRayTracingBasic")
+		target_link_libraries(${name} PRIVATE demo_gltf)
+	endif()
 	if (DEMO_THREADS)
 		target_link_libraries(${name} PRIVATE Threads::Threads)
 	endif()
@@ -139,12 +150,12 @@ add_demo(61_CPURayTracing THREADS
 	Material.cpp
 )
 add_demo(62_RTXRayTracingBasic RTXRayTracingStartBasic.cpp NO_APPLE RAY_TRACING)
-add_demo(63_RTXRayTracingMesh RTXRayTracingMeshDemo.cpp tiny_gltf.h json.hpp NO_APPLE RAY_TRACING)
-add_demo(64_RTXRayTracingSimple RTXRayTracingSimpleDemo.cpp tiny_gltf.h json.hpp NO_APPLE RAY_TRACING)
-add_demo(65_RTXRayTracingReflection RTXRayTracingReflectionDemo.cpp tiny_gltf.h json.hpp NO_APPLE RAY_TRACING)
-add_demo(66_RTXRayTracingHitGroup RTXRayTracingHitGroupDemo.cpp tiny_gltf.h json.hpp NO_APPLE RAY_TRACING)
-add_demo(67_RTXRayTracingMonteCarlo RTXRayTracingMonteCarloDemo.cpp tiny_gltf.h json.hpp NO_APPLE RAY_TRACING)
-add_demo(68_RTXPathTracing RTXPathTracingDemo.cpp tiny_gltf.h json.hpp LightData.h NO_APPLE RAY_TRACING)
+add_demo(63_RTXRayTracingMesh RTXRayTracingMeshDemo.cpp NO_APPLE RAY_TRACING)
+add_demo(64_RTXRayTracingSimple RTXRayTracingSimpleDemo.cpp NO_APPLE RAY_TRACING)
+add_demo(65_RTXRayTracingReflection RTXRayTracingReflectionDemo.cpp NO_APPLE RAY_TRACING)
+add_demo(66_RTXRayTracingHitGroup RTXRayTracingHitGroupDemo.cpp NO_APPLE RAY_TRACING)
+add_demo(67_RTXRayTracingMonteCarlo RTXRayTracingMonteCarloDemo.cpp NO_APPLE RAY_TRACING)
+add_demo(68_RTXPathTracing RTXPathTracingDemo.cpp LightData.h NO_APPLE RAY_TRACING)
 
 add_demo(69_TileBasedForwardRendering TileBasedForwardRenderingDemo.cpp)
 add_demo(70_SDFFont SDFFontDemo.cpp)

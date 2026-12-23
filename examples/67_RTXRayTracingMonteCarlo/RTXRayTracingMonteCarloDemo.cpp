@@ -7,15 +7,10 @@
 #include "Math/Vector4.h"
 #include "Math/Matrix4x4.h"
 
-#define TINYGLTF_IMPLEMENTATION
-#define TINYGLTF_NO_STB_IMAGE_WRITE
-#include "tiny_gltf.h"
+#include "../common/RayTracingScene.h"
 
 #include <vector>
 
-struct Node;
-struct Material;
-struct Mesh;
 
 // Geometry instance, with the layout expected by VK_NV_ray_tracing
 struct VkGeometryInstance
@@ -56,63 +51,6 @@ struct Material
     Vector4 albedo = Vector4(1.0f, 1.0f, 1.0f, 1.0f); // base color
     Vector4 params = Vector4(1.0f, 0.0f, 1.0f, 0.0f); // roughness, metallic, occlusion, padding
     IntVector4 textureIDs = IntVector4(-1, -1, -1, -1); // albedo, roughness, metallic, occlusion
-};
-
-struct BoundingBox
-{
-    Vector3 min;
-    Vector3 max;
-};
-
-struct Mesh
-{
-    uint32 vertexCount = 0;
-    uint32 vertexStride = 0;
-    vk_demo::DVKBuffer* vertexBuffer = nullptr;
-
-    uint32 indexCount = 0;
-    vk_demo::DVKBuffer* indexBuffer = nullptr;
-
-    int32 material = -1;
-
-    BoundingBox bounds;
-
-    ~Mesh()
-    {
-        if (vertexBuffer)
-        {
-            delete vertexBuffer;
-            vertexBuffer = nullptr;
-        }
-
-        if (indexBuffer)
-        {
-            delete indexBuffer;
-            indexBuffer = nullptr;
-        }
-    }
-};
-
-struct Node
-{
-    std::string name;
-
-    Matrix4x4 transform;
-
-    int32 mesh = -1;
-
-    Node* parent = nullptr;
-    std::vector<Node*> children;
-
-    Matrix4x4 GetWorldTransform()
-    {
-        Matrix4x4 worldTransform = transform;
-        if (parent)
-        {
-            worldTransform.Append(parent->GetWorldTransform());
-        }
-        return worldTransform;
-    }
 };
 
 struct ObjectInstance
@@ -187,12 +125,17 @@ public:
 
     virtual bool Init() override
     {
+        rt_demo::SceneData sceneData;
+        if (!sceneData.Load("assets/models/boy.glb")) {
+            return false;
+        }
+
         DemoBase::Setup();
         DemoBase::Prepare();
 
         CreateGUI();
         LoadExtensions();
-        LoadAssets();
+        LoadAssets(sceneData);
         PrepareUniformBuffers();
         PrepareRayTracingPipeline();
         PrepareShaderBindingTab();
@@ -703,264 +646,12 @@ private:
         }
     }
 
-    void LoadMeshes(vk_demo::DVKCommandBuffer* cmdBuffer, tinygltf::Model &gltfModel)
-    {
-        for (int32 i = 0; i < gltfModel.meshes.size(); ++i)
-        {
-            tinygltf::Mesh& gltfMesh = gltfModel.meshes[i];
-
-            for (int32 j = 0; j < gltfMesh.primitives.size(); ++j)
-            {
-                tinygltf::Primitive& primitive = gltfMesh.primitives[j];
-
-                std::vector<float> vertices;
-                std::vector<uint32> indices;
-                BoundingBox bounds;
-
-                // vertices
-                uint8* bufferPos = nullptr;
-                uint8* bufferNormals = nullptr;
-                uint8* bufferUV0 = nullptr;
-                uint8* bufferTangents = nullptr;
-
-                tinygltf::Accessor& posAccessor = gltfModel.accessors[primitive.attributes.find("POSITION")->second];
-                tinygltf::BufferView& posView = gltfModel.bufferViews[posAccessor.bufferView];
-                bufferPos = &(gltfModel.buffers[posView.buffer].data[posAccessor.byteOffset + posView.byteOffset]);
-
-                if (primitive.attributes.find("NORMAL") != primitive.attributes.end())
-                {
-                    tinygltf::Accessor& normAccessor = gltfModel.accessors[primitive.attributes.find("NORMAL")->second];
-                    tinygltf::BufferView& normView = gltfModel.bufferViews[normAccessor.bufferView];
-                    bufferNormals = &(gltfModel.buffers[normView.buffer].data[normAccessor.byteOffset + normView.byteOffset]);
-                }
-
-                if (primitive.attributes.find("TEXCOORD_0") != primitive.attributes.end())
-                {
-                    tinygltf::Accessor& uvAccessor = gltfModel.accessors[primitive.attributes.find("TEXCOORD_0")->second];
-                    tinygltf::BufferView& uvView = gltfModel.bufferViews[uvAccessor.bufferView];
-                    bufferUV0 = &(gltfModel.buffers[uvView.buffer].data[uvAccessor.byteOffset + uvView.byteOffset]);
-                }
-
-                if (primitive.attributes.find("TANGENT") != primitive.attributes.end())
-                {
-                    tinygltf::Accessor& tangentAccessor = gltfModel.accessors[primitive.attributes.find("TANGENT")->second];
-                    tinygltf::BufferView& tangentView = gltfModel.bufferViews[tangentAccessor.bufferView];
-                    bufferTangents = &(gltfModel.buffers[tangentView.buffer].data[tangentAccessor.byteOffset + tangentView.byteOffset]);
-                }
-
-                for (int32 v = 0; v < posAccessor.count; ++v)
-                {
-                    // pos
-                    {
-                        const float* buf = (const float*)(bufferPos);
-                        float px = buf[v * 3 + 0];
-                        float py = buf[v * 3 + 1];
-                        float pz = buf[v * 3 + 2];
-
-                        if (v == 0)
-                        {
-                            bounds.min.x = bounds.max.x = px;
-                            bounds.min.y = bounds.max.y = py;
-                            bounds.min.z = bounds.max.z = pz;
-                        }
-
-                        bounds.min.x = MMath::Min(bounds.min.x, px);
-                        bounds.min.y = MMath::Min(bounds.min.y, py);
-                        bounds.min.z = MMath::Min(bounds.min.z, pz);
-                        bounds.max.x = MMath::Max(bounds.max.x, px);
-                        bounds.max.y = MMath::Max(bounds.max.y, py);
-                        bounds.max.z = MMath::Max(bounds.max.z, pz);
-
-                        vertices.push_back(px);
-                        vertices.push_back(py);
-                        vertices.push_back(pz);
-                    }
-                    // uv
-                    {
-                        if (bufferUV0)
-                        {
-                            const float* buf = (const float*)(bufferUV0);
-                            vertices.push_back(buf[v * 2 + 0]);
-                            vertices.push_back(buf[v * 2 + 1]);
-                        }
-                        else
-                        {
-                            vertices.push_back(0);
-                            vertices.push_back(0);
-                        }
-                    }
-                    // normal
-                    {
-                        if (bufferNormals)
-                        {
-                            const float* buf = (const float*)(bufferNormals);
-                            vertices.push_back(buf[v * 3 + 0]);
-                            vertices.push_back(buf[v * 3 + 1]);
-                            vertices.push_back(buf[v * 3 + 2]);
-                        }
-                        else
-                        {
-                            vertices.push_back(0);
-                            vertices.push_back(0);
-                            vertices.push_back(0);
-                        }
-                    }
-                    // tangent
-                    {
-                        if (bufferTangents)
-                        {
-                            const float* buf = (const float*)(bufferTangents);
-                            vertices.push_back(buf[v * 3 + 0]);
-                            vertices.push_back(buf[v * 3 + 1]);
-                            vertices.push_back(buf[v * 3 + 2]);
-                        }
-                        else
-                        {
-                            vertices.push_back(0);
-                            vertices.push_back(0);
-                            vertices.push_back(0);
-                        }
-                    }
-                }
-
-                // indices
-                tinygltf::Accessor& indicesAccessor = gltfModel.accessors[primitive.indices];
-                tinygltf::BufferView& indicesBufferView = gltfModel.bufferViews[indicesAccessor.bufferView];
-                uint8* bufferIndices = &(gltfModel.buffers[indicesBufferView.buffer].data[indicesAccessor.byteOffset + indicesBufferView.byteOffset]);
-
-                for (int32 v = 0; v < indicesAccessor.count; ++v)
-                {
-                    if (indicesAccessor.componentType == TINYGLTF_PARAMETER_TYPE_UNSIGNED_INT)
-                    {
-                        const uint32* buf = (const uint32*)(bufferIndices);
-                        indices.push_back(buf[v]);
-                    }
-                    else if (indicesAccessor.componentType == TINYGLTF_PARAMETER_TYPE_UNSIGNED_SHORT)
-                    {
-                        const uint16* buf = (const uint16*)(bufferIndices);
-                        indices.push_back(buf[v]);
-                    }
-                    else if (indicesAccessor.componentType == TINYGLTF_PARAMETER_TYPE_UNSIGNED_SHORT)
-                    {
-                        const uint8* buf = (const uint8*)(bufferIndices);
-                        indices.push_back(buf[v]);
-                    }
-                }
-
-                Mesh* mesh = new Mesh();
-                mesh->bounds = bounds;
-                mesh->vertexStride = 11 * sizeof(float);
-                mesh->vertexCount  = vertices.size();
-                {
-                    vk_demo::DVKBuffer* vertexStaging = vk_demo::DVKBuffer::CreateBuffer(
-                        m_VulkanDevice,
-                        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                        vertices.size() * sizeof(float),
-                        vertices.data()
-                    );
-
-                    mesh->vertexBuffer = vk_demo::DVKBuffer::CreateBuffer(
-                        m_VulkanDevice,
-                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                        vertices.size() * sizeof(float)
-                    );
-
-                    cmdBuffer->Begin();
-
-                    VkBufferCopy copyRegion = {};
-                    copyRegion.size = vertices.size() * sizeof(float);
-                    vkCmdCopyBuffer(cmdBuffer->cmdBuffer, vertexStaging->buffer, mesh->vertexBuffer->buffer, 1, &copyRegion);
-
-                    cmdBuffer->End();
-                    cmdBuffer->Submit();
-
-                    delete vertexStaging;
-                }
-
-                mesh->indexCount = indices.size();
-                {
-                    vk_demo::DVKBuffer* indexStaging = vk_demo::DVKBuffer::CreateBuffer(
-                        m_VulkanDevice,
-                        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                        indices.size() * sizeof(uint32),
-                        indices.data()
-                    );
-
-                    mesh->indexBuffer = vk_demo::DVKBuffer::CreateBuffer(
-                        m_VulkanDevice,
-                        VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                        indices.size() * sizeof(uint32)
-                    );
-
-                    cmdBuffer->Begin();
-
-                    VkBufferCopy copyRegion = {};
-                    copyRegion.size = indices.size() * sizeof(uint32);
-
-                    vkCmdCopyBuffer(cmdBuffer->cmdBuffer, indexStaging->buffer, mesh->indexBuffer->buffer, 1, &copyRegion);
-
-                    cmdBuffer->End();
-                    cmdBuffer->Submit();
-
-                    delete indexStaging;
-                }
-
-                mesh->material = primitive.material;
-                m_Scene.meshes.push_back(mesh);
-            }
-        }
-    }
-
     void LoadNode(Node* parent, tinygltf::Node& gltfNode, tinygltf::Model &gltfModel)
     {
         Node* node = new Node();
         node->name = gltfNode.name;
-        node->transform.SetIdentity();
-
+        node->transform = rt_demo::NodeTransform(gltfNode);
         m_Scene.nodes.push_back(node);
-
-        if (gltfNode.rotation.size() == 4)
-        {
-            Quat quat(gltfNode.rotation[0], gltfNode.rotation[1], gltfNode.rotation[2], gltfNode.rotation[3]);
-            node->transform.Append(quat.ToMatrix());
-        }
-
-        if (gltfNode.scale.size() == 3)
-        {
-            node->transform.AppendScale(Vector3(gltfNode.scale[0], gltfNode.scale[1], gltfNode.scale[2]));
-        }
-
-        if (gltfNode.translation.size() == 3)
-        {
-            node->transform.AppendTranslation(Vector3(gltfNode.translation[0], gltfNode.translation[1], gltfNode.translation[2]));
-        }
-
-        if (gltfNode.matrix.size() == 16)
-        {
-            node->transform.m[0][0] = (float)gltfNode.matrix[0];
-            node->transform.m[0][1] = (float)gltfNode.matrix[1];
-            node->transform.m[0][2] = (float)gltfNode.matrix[2];
-            node->transform.m[0][3] = (float)gltfNode.matrix[3];
-
-            node->transform.m[1][0] = (float)gltfNode.matrix[4];
-            node->transform.m[1][1] = (float)gltfNode.matrix[5];
-            node->transform.m[1][2] = (float)gltfNode.matrix[6];
-            node->transform.m[1][3] = (float)gltfNode.matrix[7];
-
-            node->transform.m[2][0] = (float)gltfNode.matrix[8];
-            node->transform.m[2][1] = (float)gltfNode.matrix[9];
-            node->transform.m[2][2] = (float)gltfNode.matrix[10];
-            node->transform.m[2][3] = (float)gltfNode.matrix[11];
-
-            node->transform.m[3][0] = (float)gltfNode.matrix[12];
-            node->transform.m[3][1] = (float)gltfNode.matrix[13];
-            node->transform.m[3][2] = (float)gltfNode.matrix[14];
-            node->transform.m[3][3] = (float)gltfNode.matrix[15];
-        }
 
         node->parent = parent;
         if (parent)
@@ -986,6 +677,7 @@ private:
         tinygltf::Scene &scene = gltfModel.scenes[0];
 
         m_Scene.rootNode = new Node();
+        m_Scene.nodes.push_back(m_Scene.rootNode);
 
         for (int32 i = 0; i < scene.nodes.size(); ++i)
         {
@@ -994,30 +686,20 @@ private:
         }
     }
 
-    void LoadGLTFModel(vk_demo::DVKCommandBuffer* cmdBuffer)
+    void LoadGLTFModel(vk_demo::DVKCommandBuffer* cmdBuffer, rt_demo::SceneData& sceneData)
     {
-        tinygltf::Model gltfModel;
-        tinygltf::TinyGLTF gltfContext;
-        std::string error;
-        std::string warning;
-
-        uint32 dataSize = 0;
-        uint8* dataPtr  = nullptr;
-        FileManager::ReadFile("assets/models/boy.glb", dataPtr, dataSize);
-
-        gltfContext.LoadBinaryFromMemory(&gltfModel, &error, &warning, dataPtr, dataSize);
-
+        auto& gltfModel = sceneData.model;
         LoadTextures(cmdBuffer, gltfModel);
         LoadMaterials(cmdBuffer, gltfModel);
-        LoadMeshes(cmdBuffer, gltfModel);
+        sceneData.Upload(cmdBuffer, m_Scene.meshes);
         LoadNodes(cmdBuffer, gltfModel);
     }
 
-    void LoadAssets()
+    void LoadAssets(rt_demo::SceneData& sceneData)
     {
         vk_demo::DVKCommandBuffer* cmdBuffer = vk_demo::DVKCommandBuffer::Create(m_VulkanDevice, m_CommandPool);
 
-        LoadGLTFModel(cmdBuffer);
+        LoadGLTFModel(cmdBuffer, sceneData);
 
         // prepare material buffer
         m_MaterialsBuffer = vk_demo::DVKBuffer::CreateBuffer(
