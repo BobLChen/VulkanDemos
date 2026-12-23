@@ -1,5 +1,7 @@
 # Vulkan 示例导航
 
+本页列出 1–72 号。继续阅读 [73–155 号现代 Vulkan 示例](common/modern/README.md)，或按 [扩展名与核心版本](../document/VULKAN_FEATURES.md) 查找对应程序。
+
 按编号阅读可以看到从手动创建 Vulkan 对象到使用引擎封装的变化。每个条目都链接到对应目录的运行方法、关键代码和画面检查步骤。
 
 [Windows 构建与验证](../document/BUILD_Windows.md) · [CMake 目标](CMakeLists.txt) · [公共渲染流程](../Engine/Monkey/Demo/DemoBase.cpp) · [着色器目录](assets/shaders/)
@@ -18,7 +20,7 @@
 ```powershell
 cmake --build build --config Release --parallel 12
 python tools/compile_shaders.py
-python tools/validate_examples.py --rebuilt --gpu-assisted --capture --frames 12
+python tools/validate_examples.py --only (1..72) --rebuilt --gpu-assisted --capture --frames 12
 python tools/validate_examples.py --exercise --frames 36 --logs build/validation/options
 ```
 
@@ -26,7 +28,7 @@ python tools/validate_examples.py --exercise --frames 36 --logs build/validation
 - 36 号需要多视图，39 至 40 号使用查询，46 至 48 号使用几何着色器，49 至 50 号使用曲面细分。实际可用功能由设备决定。
 - 目录中的 `compile.py` 重建本组二进制文件。若多个示例共用着色器，需使用文档链接指向的目录。1 号的着色器内嵌在 ImGui 渲染代码中。
 - 校验脚本记录每个进程的退出状态、成功呈现次数、警告与错误，并可回读末帧。单色检查不能判断艺术效果，也不能覆盖面板的全部参数组合。
-- 46 个示例支持 `--exercise`。脚本可切换 63 个控件，单例文档列出具体取值。测试按帧改变选项，未遍历所有参数组合。
+- 原有示例中 46 个支持 `--exercise`。脚本可切换 63 个控件，单例文档列出具体取值。测试按帧改变选项，未遍历所有参数组合。
 - [骨骼动画纹理](common/SkinAnimation.h)、[级联阴影](common/ShadowCascades.h)、[光追场景加载](common/RayTracingScene.cpp) 和 [光追同步](common/RayTracingSync.h) 由多个示例共享。
 
 ## 窗口、三角形与基础资源

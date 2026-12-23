@@ -27,6 +27,8 @@ target_sources(Monkey PRIVATE "${ENGINE}/Vulkan/Android/AndroidPresentation.cpp"
 add_library(vulkan_demos SHARED
     "${ENGINE}/Launch/LaunchAndroid.cpp"
     "${EXAMPLES}/common/RayTracingScene.cpp"
+    "${EXAMPLES}/common/modern/Lab.cpp"
+    "${EXAMPLES}/common/modern/Resources.cpp"
     src/main/cpp/DeviceCaps.cpp
     src/main/cpp/RayQueryDemo.cpp
     src/main/cpp/RayScene.cpp
@@ -44,6 +46,7 @@ set(catalog "${CMAKE_CURRENT_SOURCE_DIR}/src/main/assets/samples.tsv")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${catalog}")
 file(STRINGS "${catalog}" samples ENCODING UTF-8)
 set(registry "")
+set(modern_registry "")
 foreach(row IN LISTS samples)
     string(REGEX MATCH "^[0-9]+_[a-zA-Z0-9_]+" name "${row}")
     string(REGEX MATCH "^[0-9]+" id "${name}")
@@ -53,6 +56,9 @@ foreach(row IN LISTS samples)
     endif()
     set(registered_${id} TRUE)
     string(APPEND registry "DEMO(${id}, ${name})\n")
+    if(id GREATER_EQUAL 73)
+        string(APPEND modern_registry "DEMO(${id}, ${name})\n")
+    endif()
     if(id GREATER_EQUAL 62 AND id LESS_EQUAL 68)
         # These factories share an Android ray-query backend instead of the desktop NV pipeline.
         continue()
@@ -63,3 +69,4 @@ foreach(row IN LISTS samples)
     target_sources(vulkan_demos PRIVATE ${sources})
 endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/DemoRegistry.inc" CONTENT "${registry}")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ModernRegistry.inc" CONTENT "${modern_registry}")

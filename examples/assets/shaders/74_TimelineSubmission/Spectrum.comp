@@ -1,0 +1,18 @@
+#version 460
+layout(local_size_x=64) in;
+layout(binding=0, std430) writeonly buffer Bins { vec4 bins[]; };
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+void main()
+{
+    uint id = gl_GlobalInvocationID.x;
+    float x = float(id) / 128.;
+    float wave = sin(x*25.133 + pc.time*2.0) + sin(43.98*x - pc.time*3.4)*.55;
+    float high = sin(157.08*x - 4.*pc.time);
+    bins[id] = vec4(abs(wave + high*.32)*.44, wave*.46, high*.23, x);
+}

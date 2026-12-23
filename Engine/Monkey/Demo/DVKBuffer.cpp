@@ -27,7 +27,7 @@ namespace vk_demo
         vulkanDevice->GetMemoryManager().GetMemoryTypeFromProperties(memReqs.memoryTypeBits, memoryPropertyFlags, &memoryTypeIndex);
         memAlloc.allocationSize  = memReqs.size;
         memAlloc.memoryTypeIndex = memoryTypeIndex;
-#if PLATFORM_ANDROID
+#if defined(VK_KHR_buffer_device_address)
         VkMemoryAllocateFlagsInfo flags = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO };
         if (usageFlags & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT_KHR) {
             flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT_KHR;

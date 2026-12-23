@@ -1,0 +1,29 @@
+#version 460
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(binding=1,std430) readonly buffer MatrixData { layout(offset=1024) float products[256]; };
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    vec3 rgb=vec3(.014,.028,.071);
+    vec2 q=p*20.+vec2(8.);
+    if (all(greaterThanEqual(q,vec2(0))) && all(lessThan(q,vec2(16)))) {
+        int idx=int(q.y)*16+int(q.x);
+        float v=products[idx]/(pc.mode==2?3.:1.);
+        vec2 edge=abs(fract(q)-.5);
+        float cell=1.-smoothstep(.38,.445,max(edge.x,edge.y));
+        vec3 hue=mix(vec3(.15,.85,.73),vec3(1,.57,.17),q.y*.06);
+        rgb+=cell*mix(vec3(.055,.099,.16),hue,v)*(.65+.5*pc.value);
+    }
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

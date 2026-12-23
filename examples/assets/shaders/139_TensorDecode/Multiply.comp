@@ -1,0 +1,43 @@
+#version 460
+#extension GL_KHR_cooperative_matrix : require
+#extension GL_KHR_memory_scope_semantics : require
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#extension GL_EXT_shader_16bit_storage : require
+#extension GL_NV_cooperative_matrix2 : require
+#extension GL_NV_cooperative_matrix_decode_vector : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types : require
+#pragma use_vulkan_memory_model
+layout(local_size_x=32) in;
+layout(std430,binding=1) buffer Matrices { uint packed[128]; float16_t b[256]; float result[256]; };
+layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer Pair { uint bits; };
+float16_t scalar(const in Pair block,const in uint cell[2],const in uint lane[2]) {
+    return float16_t(unpackHalf2x16(block.bits)[lane[1]]);
+}
+f16vec2 pair(const in Pair block,const in uint cell[2],const in uint lane[2]) {
+    return f16vec2(unpackHalf2x16(block.bits));
+}
+float add(const in float left,const in float right) { return left+right; }
+float accent(const in uint i,const in uint j,const in float v) { return i==j ? v*2. : v; }
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+void main() {
+    coopmat<float16_t,gl_ScopeSubgroup,16,16,gl_MatrixUseA> A;
+    coopmat<float16_t,gl_ScopeSubgroup,16,16,gl_MatrixUseB> B;
+    coopmat<float,gl_ScopeSubgroup,16,16,gl_MatrixUseAccumulator> C=
+        coopmat<float,gl_ScopeSubgroup,16,16,gl_MatrixUseAccumulator>(0.);
+    tensorLayoutNV<2> tile=createTensorLayoutNV(2);
+    tile=setTensorLayoutBlockSizeNV(tile,1,2);
+    tile=setTensorLayoutDimensionNV(tile,16,16);
+    coopMatLoadTensorNV(A,packed,0,tile,scalar,pair);
+    coopMatLoad(B,b,0,16,gl_CooperativeMatrixLayoutRowMajor);
+    C=coopMatMulAdd(A,B,C);
+    if (pc.mode==1) coopMatReduceNV(C,C,gl_CooperativeMatrixReduceRowNV,add);
+    if (pc.mode==2) coopMatPerElementNV(C,C,accent);
+    coopMatStore(C,result,0,16,gl_CooperativeMatrixLayoutRowMajor);
+}

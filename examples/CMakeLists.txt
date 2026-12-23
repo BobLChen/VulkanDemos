@@ -179,3 +179,11 @@ add_demo(72_MeshLOD
 	vfetchanalyzer.cpp
 	vfetchoptimizer.cpp
 )
+
+# Keep the legacy projects on their vendored headers. Only modern lessons use the SDK headers.
+if(NOT APPLE)
+    option(VULKAN_MODERN "Build the Vulkan 1.3/1.4 feature lessons" ON)
+    if(VULKAN_MODERN)
+        include(common/modern/Projects.cmake)
+    endif()
+endif()

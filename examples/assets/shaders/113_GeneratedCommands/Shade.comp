@@ -1,0 +1,26 @@
+#version 460
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+void main(){
+    ivec2 size=imageSize(result);
+    int stripe=int(floatBitsToUint(pc.data.x));
+    int w=(size.x+31)/32;
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if (p.x>=w) return;
+    p.x+=w*stripe;
+    if (any(greaterThanEqual(p,size))) return;
+    float y=float(p.y)/size.y-.5;
+    float t=float(stripe)*.41+pc.time;
+    float h=.16+.24*sin(t)*pc.value+.09*cos(3.*t);
+    float d=abs(y-h);
+    vec3 hue=.52+.44*cos(vec3(.23,2.4,4.6)+t*.37+y);
+    float k=pc.mode==0?smoothstep(.008,.01,d):pc.mode==1?1.-smoothstep(.04,.13,d):.5+.5*cos(d*112.);
+    imageStore(result,p,vec4(hue*(.22+.78*k),1));
+}

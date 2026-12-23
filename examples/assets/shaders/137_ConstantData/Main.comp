@@ -1,0 +1,25 @@
+#version 460
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(binding=1,std430) readonly buffer Palette { uint colors[]; };
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    float f=uv.x;
+    if (pc.mode==1) f=(floor(uv.x*16.)+floor(uv.y*9.)*3.)/8.;
+    if (pc.mode==2) f+=.15*sin(13.*p.y+pc.time)+.13*cos(8.*p.x-pc.time);
+    uint packed=colors[uint(fract(f)*8.)];
+    vec3 rgb=unpackUnorm4x8(packed).bgr;
+    rgb*=.82+.18*cos(12.*p.y+pc.time);
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

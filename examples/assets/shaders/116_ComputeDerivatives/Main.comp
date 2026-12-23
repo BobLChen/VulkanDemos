@@ -1,0 +1,26 @@
+#version 460
+#extension GL_KHR_compute_shader_derivatives : require
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(derivative_group_quadsKHR) in;
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    float v=length(p)*(.35+pc.value)*178.+sin(p.x*24.+pc.time)*3.;
+    float d=abs(fract(v)-.5);
+    vec2 slope=vec2(dFdx(v),dFdy(v));
+    float w=max(.001,fwidth(v));
+    float a=pc.mode==0?step(.35,d):smoothstep(.35-w*.5,.35+w*.5,d);
+    vec3 rgb=mix(vec3(.01,.034,.09),vec3(.15,.84,.86),a);
+    if (pc.mode==1) rgb=.5+vec3(slope*1.9,w*.63);
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

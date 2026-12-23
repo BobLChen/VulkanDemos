@@ -1,0 +1,21 @@
+#version 460
+#extension GL_EXT_uniform_buffer_unsized_array : require
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(binding=1,std140) uniform Table { vec4 colors[]; };
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    int idx=clamp(int((.5+.49*sin(length(p)*46.-pc.time))*64.),0,63);
+    vec3 rgb=colors[idx].rgb;
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

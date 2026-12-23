@@ -75,9 +75,12 @@ def check_sample(adb, options, name):
     pid = re.search(rf"BEGIN {prefix} pid=(\d+)", text)
     query = re.search(r"rayQuery=on triangles=(\d+) materials=(\d+) textures=(\d+)", text)
     ray_ok = not (62 <= sample <= 68) or (query and int(query[1]) > 0)
-    passed = bool(ray_ok and code == 0 and presented == options.frames and layer and sync and device and image_ok
+    proof = re.findall(r"\[Modern\] scene frame=(\d+) mode=(\d+) changed=(\d+) rgb=(\d+)", text)
+    verified = sample <= 72 or ("[Modern] feature=" in text and "[Modern] ERROR" not in text and
+                                bool(proof) and all(int(p[2]) > 16 and int(p[3]) > 0 for p in proof))
+    passed = bool(verified and ray_ok and code == 0 and presented == options.frames and layer and sync and device and image_ok
                   and not messages and "[Vulkan " not in text and "ERROR " not in text and (not options.exercise or covered))
-    return dict(sample=name, passed=passed, run=run, seconds=round(time.monotonic() - started, 3),
+    return dict(sample=name, passed=passed, scene=proof, run=run, seconds=round(time.monotonic() - started, 3),
                 status=code, presented=presented, device=device[1] if device else None,
                 validation=layer, sync=sync, messages=messages, controls=controls,
                 triangles=int(query[1]) if query else None, pid=int(pid[1]) if pid else None,
@@ -105,7 +108,7 @@ def main():
     adb = [args.adb] + (["-s", args.serial] if args.serial else [])
     names = [x.split("\t")[0] for x in CATALOG.read_text(encoding="utf-8").splitlines()]
     samples = {int(x.split("_")[0]): x for x in names}
-    supported = {i for i, name in samples.items() if not args.exercise or
+    supported = {i for i, name in samples.items() if not args.exercise or i >= 73 or
                  any("ExerciseOption(" in p.read_text(encoding="utf-8") for p in (ROOT.parent / "examples" / name).glob("*.cpp"))}
     ids = sorted(set(args.only) if args.only else supported)
     if not ids or not set(ids) <= supported:

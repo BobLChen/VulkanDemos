@@ -1,6 +1,6 @@
 # Android 构建与真机校验
 
-在 Android Studio 中打开仓库的 [Android](../Android) 目录，选择 `app`，连接真机并运行。应用内可以按编号、中文主题或工程名查找 [72 个示例](../examples/README.md)。点击条目后进入横屏，按系统返回键回到列表。
+在 Android Studio 中打开仓库的 [Android](../Android) 目录，选择 `app`，连接真机并运行。应用内可以按编号、中文主题或工程名查找 96 个示例，包括 [原有 72 个](../examples/README.md) 和 [新增 24 个](../examples/common/modern/README.md)。点击条目后进入横屏，按系统返回键回到列表。
 
 ## 环境
 
@@ -29,6 +29,8 @@ adb shell am start -n org.boblchen.vulkandemos/.MainActivity
 
 ## 运行与能力差异
 
+- 73 号起需要 Vulkan 1.3、动态渲染、同步 2、maintenance4 和相应示例的扩展及功能位。目录收录 73–78、81、87、88、90–94、97、100、103、105–109、149、150。编号与 Windows 工程一致。
+- [105 号](../examples/105_FeatureAtlas/README.md) 可搜索或点选 279 个扩展，显示手机驱动的枚举结果。功能位查询受 NDK 头文件限制。97 号演示 ASTC HDR，109 号使用 QCOM 图像处理和图块属性，150 号移动片元密度图的高精度区域。
 - 单指拖动和双指捏合分别映射到鼠标拖动及滚轮。具体操作取决于示例的相机和 ImGui 控件。
 - 应用启动时探测 GPU 的多视图、几何、细分、管线统计、子组和光线查询功能。缺少对应能力的条目会置灰。不同驱动支持的格式、采样数和扩展组合可能有差异。
 - 横屏场景按屏幕长宽比渲染，长边最多 1600 像素。最后一遍渲染按 [Android 表面预旋转](https://developer.android.com/games/optimize/vulkan-prerotation) 写入交换链。截图在预旋转前回读，保持横向。
@@ -51,12 +53,13 @@ adb shell am start -n org.boblchen.vulkandemos/.MainActivity
 ```powershell
 python tools/validate.py --frames 12 --logs build/validation/default
 python tools/validate.py --exercise --frames 36 --logs build/validation/options
+python tools/validate.py --only 73 74 105 109 149 150 --exercise --frames 7 --logs build/validation/modern
 python tools/validate.py --cold --only 1 2 44 62 71 --logs build/validation/cold
 ```
 
 默认连续切换示例，结果中保留渲染进程 PID 便于排查生命周期问题。`--cold` 在每例之前停止应用。`--exercise` 对支持自动切换的控件逐项切换，检查每个选项的覆盖记录。一次测试产生 `results.json`、逐例日志和末帧 PNG。失败时脚本返回非零退出码。
 
-通过要求包括对应的运行标记、规定的成功呈现帧数、Khronos 验证层与同步校验开启、零验证告警和错误、可回读且包含颜色变化的图像。62–68 号还检查加速结构构建记录。截图可辅助人工检查场景、着色和布局。
+通过要求包括对应的运行标记、规定的成功呈现帧数、Khronos 验证层与同步校验开启、零验证告警和错误、可回读且包含颜色变化的图像。62–68 号还检查加速结构构建记录。73 号起额外检查叠加面板前的场景像素和示例结果。截图可辅助人工检查场景、着色和布局。
 
 ## 工程结构
 

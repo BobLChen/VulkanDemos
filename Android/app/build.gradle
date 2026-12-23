@@ -39,6 +39,8 @@ android {
 }
 
 def sampleRoot = rootProject.file('../examples')
+def catalogue = file('src/main/assets/samples.tsv')
+def androidSamples = catalogue.readLines('UTF-8').collect { it.split('\t')[0] }.toSet()
 def sampleAssets = tasks.register('prepareSampleAssets', Sync) {
     from(new File(sampleRoot, 'assets')) {
         into 'assets'
@@ -48,6 +50,11 @@ def sampleAssets = tasks.register('prepareSampleAssets', Sync) {
     from(new File(sampleRoot, 'assets/shaders')) {
         into 'shaders'
         include '**/*.spv'
+        exclude { entry ->
+            def dir = entry.relativePath.segments[0]
+            def number = dir.tokenize('_').first()
+            number.isInteger() && number.toInteger() >= 73 && !androidSamples.contains(dir)
+        }
         (62..68).each { number -> exclude number + '_*/**' }
         exclude '44_*/Raytracing.comp.spv', '46_*/Point.vert.spv', '46_*/Point.geom.spv'
         exclude '49_*/Simple.tesc.spv', '57_*/godray.vert.spv', '71_*/shuffle.frag.spv'

@@ -1,0 +1,27 @@
+#version 460
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    vec2 q=p*vec2(45,28);
+    vec2 id=floor(q);
+    float b=fract(sin(dot(id,vec2(3.412,8.87)))*1357.);
+    float phase=sin(id.x*.14+pc.time+id.y*.28);
+    float amp=smoothstep(.2,.93,b*.7+.32+.32*phase);
+    vec3 rgb=mix(vec3(.025,.035,.08),vec3(.15,.95,.74),amp);
+    rgb=mix(rgb,vec3(1.,.72,.33),step(.82,b)*pc.value);
+    rgb*=.29+.71*step(.12,fract(q.x))*step(.13,fract(q.y));
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

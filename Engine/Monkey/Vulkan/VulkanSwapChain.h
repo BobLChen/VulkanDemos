@@ -12,6 +12,7 @@ class AndroidPresentation;
 class VulkanQueue;
 class VulkanFence;
 class VulkanDevice;
+struct VulkanProfile;
 
 class VulkanSwapChain
 {
@@ -24,11 +25,14 @@ public:
 		SurfaceLost = -2,
 	};
 
-	VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevice> device, PixelFormat& outPixelFormat, uint32 width, uint32 height, uint32* outDesiredNumBackBuffers, std::vector<VkImage>& outImages, int8 lockToVsync);
+	VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevice> device, PixelFormat& outPixelFormat, uint32 width, uint32 height, uint32* outDesiredNumBackBuffers, std::vector<VkImage>& outImages, int8 lockToVsync, VulkanProfile* profile = nullptr);
 
 	virtual ~VulkanSwapChain();
 
 	SwapStatus Present();
+
+    // The caller owns this optional chain until the next Present returns.
+    void SetPresentInfo(const void* next) { m_PresentInfo = next; }
 
 #if PLATFORM_ANDROID
     static constexpr VkImageLayout RenderLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -101,6 +105,7 @@ protected:
     VkExtent2D m_RenderExtent = {};
     std::unique_ptr<AndroidPresentation> m_Presentation;
 #endif
+    const void* m_PresentInfo = nullptr;
 	uint32                          m_QueueFamilies[2] = {};
 	VkInstance						m_Instance;
 	VkSwapchainKHR					m_SwapChain;

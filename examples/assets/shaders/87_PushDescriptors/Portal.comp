@@ -1,0 +1,26 @@
+#version 460
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(binding=1) uniform Style { vec4 theme; };
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    float r=length(p);
+    float a=atan(p.y,p.x);
+    vec2 q=vec2(a*theme.w/6.283185+pc.time*.17,log(max(.001,r))*3.2-pc.time);
+    vec2 g=abs(fract(q)-.5);
+    float mark=smoothstep(.35,.49,max(g.x,g.y));
+    vec3 rgb=vec3(.012,.025,.075)+theme.rgb*(.07+mark)*smoothstep(.01,.36,r)
+        *(.7+.3*sin(r*(12.+30.*pc.value)));
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

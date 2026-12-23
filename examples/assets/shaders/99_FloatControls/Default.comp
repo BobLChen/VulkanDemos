@@ -1,0 +1,33 @@
+#version 460
+#extension GL_EXT_expect_assume : require
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    int limit=clamp(48+int(pc.value*48.),48,96);
+    assumeEXT(limit>0);
+    vec2 c=vec2(-.745,.119)+p*exp2(1.5-5.*pc.value);
+    vec2 z=vec2(0.);
+    int i=0;
+    while (i<limit) {
+        vec2 z2=z*z;
+        if (expectEXT(z2.x+z2.y>4.,false)) break;
+        z=vec2(z2.x-z2.y,2.*z.x*z.y)+c;
+        ++i;
+    }
+    vec3 rgb=.51+.45*cos(vec3(.25,2.7,4.2)+float(i)*.128+pc.time*.36);
+    if (i==limit) rgb=vec3(.012,.018,.056);
+    if (pc.mode==2 && i%4==1) rgb*=.38;
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

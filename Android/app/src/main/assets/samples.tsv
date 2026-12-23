@@ -70,3 +70,27 @@
 70_SDFFont	有符号距离场字体
 71_ShuffleIntrinsics	子组内调用与选举可视化
 72_MeshLOD	网格简化与细节层级
+73_DynamicRendering	动态渲染与多视口构图
+74_TimelineSubmission	时间线信号量与同步 2
+75_BufferDeviceAddress	按设备地址遍历 GPU 粒子链
+76_BindlessMaterials	可变长度描述符数组与非一致索引
+77_IndirectCount	GPU 剔除与间接绘制计数
+78_DynamicVertex	动态顶点输入与光栅状态
+81_ShadingRate	可变片元着色率
+87_PushDescriptors	推送描述符和维护扩展 6
+88_InlineUniform	内联常量块与模板更新
+90_IntegerDot	整数点积与四通道打包运算
+91_WorkgroupMemory	工作组共享内存清零与子组归约
+92_HelperInvocations	片元降级与终止
+93_IndexedLines	八位索引、实例分频与线段光栅化
+94_PipelineFeedback	管线编译反馈、工具及私有数据
+97_TextureFormats	低位宽纹理与 HDR 块压缩
+100_RayQueries	光线查询与实例级阴影
+103_TexelAlignment	纹素缓冲区对齐和非语义调试信息
+105_FeatureAtlas	Vulkan 版本差异与实时能力地图
+106_ClipVolumes	深度裁剪空间和独立钳制
+107_MinimumLod	最小纹理层级与边框分量映射
+108_SubgroupFlow	子组内统一控制流与活跃线程
+109_BoxFilter	高通图像滤波与实际图块尺寸
+149_SurfaceQuery	窗口与无窗口呈现能力
+150_DensityOffset	移动片段密度图的高精度区域

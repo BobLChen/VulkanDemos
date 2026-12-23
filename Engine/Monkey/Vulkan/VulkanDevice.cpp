@@ -71,7 +71,7 @@ namespace
 }
 #endif
 
-void VulkanDevice::CreateDevice(bool gpuAssisted)
+void VulkanDevice::CreateDevice(bool gpuAssisted, VkQueueFlags extraQueues)
 {
 	std::vector<const char*> deviceExtensions;
 	GetDeviceExtensions(deviceExtensions);
@@ -112,7 +112,7 @@ void VulkanDevice::CreateDevice(bool gpuAssisted)
 	for (int32 familyIndex = 0; familyIndex < m_QueueFamilyProps.size(); ++familyIndex)
 	{
 		const VkQueueFamilyProperties& currProps = m_QueueFamilyProps[familyIndex];
-		bool isValidQueue = false;
+		bool isValidQueue = (currProps.queueFlags & extraQueues) != 0;
 
 		if ((currProps.queueFlags & VK_QUEUE_GRAPHICS_BIT) == VK_QUEUE_GRAPHICS_BIT)
 		{
@@ -456,12 +456,12 @@ bool VulkanDevice::QueryGPU(int32 deviceIndex)
     return discrete;
 }
 
-void VulkanDevice::InitGPU(int32 deviceIndex, bool gpuAssisted)
+void VulkanDevice::InitGPU(int32 deviceIndex, bool gpuAssisted, VkQueueFlags extraQueues)
 {
 	vkGetPhysicalDeviceFeatures(m_PhysicalDevice, &m_PhysicalDeviceFeatures);
 	MLOG("Using Device %d: Geometry %d Tessellation %d", deviceIndex, m_PhysicalDeviceFeatures.geometryShader, m_PhysicalDeviceFeatures.tessellationShader);
 
-	CreateDevice(gpuAssisted);
+	CreateDevice(gpuAssisted, extraQueues);
 	if (m_Device == VK_NULL_HANDLE) {
 		return;
 	}

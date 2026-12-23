@@ -2,13 +2,14 @@
 #include "VulkanQueue.h"
 #include "VulkanMemory.h"
 #include "VulkanSwapChain.h"
+#include "VulkanRHI.h"
 #include "Math/Math.h"
 #if PLATFORM_ANDROID
 #include "Android/AndroidPresentation.h"
 #endif
 
 VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevice> device, PixelFormat& outPixelFormat, uint32 width, uint32 height,
-	uint32* outDesiredNumBackBuffers, std::vector<VkImage>& outImages, int8 lockToVsync)
+	uint32* outDesiredNumBackBuffers, std::vector<VkImage>& outImages, int8 lockToVsync, VulkanProfile* profile)
 	: m_Instance(instance)
 	, m_SwapChain(VK_NULL_HANDLE)
     , m_Surface(VK_NULL_HANDLE)
@@ -233,6 +234,9 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 	}
 
 	// 创建SwapChain
+    if (profile && profile->configureSwapchain) {
+        profile->configureSwapchain(instance, m_Device->GetPhysicalHandle(), m_SwapChainInfo);
+    }
 	VERIFYVULKANRESULT(vkCreateSwapchainKHR(m_Device->GetInstanceHandle(), &m_SwapChainInfo, VULKAN_CPU_ALLOCATOR, &m_SwapChain));
 
 	// 获取Backbuffer数量
@@ -329,6 +333,8 @@ VulkanSwapChain::SwapStatus VulkanSwapChain::Present()
 	const uint32 index = static_cast<uint32>(m_CurrentImageIndex);
 	VkPresentInfoKHR createInfo;
 	ZeroVulkanStruct(createInfo, VK_STRUCTURE_TYPE_PRESENT_INFO_KHR);
+    createInfo.pNext = m_PresentInfo;
+    m_PresentInfo = nullptr;
 	createInfo.waitSemaphoreCount = 1;
 	createInfo.pWaitSemaphores    = &m_RenderFinished[index];
 	createInfo.swapchainCount     = 1;

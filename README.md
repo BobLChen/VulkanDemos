@@ -1,12 +1,14 @@
 # VulkanDemos
 
-[72 个示例的学习路线与运行说明](examples/README.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [Android 构建与真机校验](document/BUILD_Android.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
+[原有 1–72 号](examples/README.md) · [新增 73–155 号](examples/common/modern/README.md) · [Vulkan 特性逐项对照](document/VULKAN_FEATURES.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [Android 构建与真机校验](document/BUILD_Android.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
 
 第一次运行可以从 [1 号 ImGui 窗口](examples/1_HelloIMGUI/README.md) 和 [2 号三角形](examples/2_Triangle/README.md) 开始。3 至 8 号逐步引入公共框架。后续示例按主题覆盖模型与材质、离屏渲染、阴影、动画、计算、光线追踪和网格简化。
 
+Windows 共 155 个示例。新增的 83 个项目覆盖 Vulkan 1.3、1.4 和多种厂商扩展。推荐从 [73 号动态渲染](examples/73_DynamicRendering/README.md) 开始。可在 [105 号能力地图](examples/105_FeatureAtlas/README.md) 中按扩展名搜索 279 条版本差异，区分核心版本、设备枚举和可查询的功能位。39 项 Vulkan 1.3 与 1.4 核心提升均有相关示例。181 项链接使用相关接口的代码，另 98 项提供能力查询与离线依赖实验。
+
 ## 快速开始
 
-下面的命令适用于安装了 Visual Studio 2022、CMake 和 Vulkan SDK 的 Windows x64 环境。在 Android Studio 中打开 [Android](Android) 目录即可构建包含全部 72 个示例的应用。其他系统可参考 [Ubuntu](document/BUILD_Ubuntu.md)、[macOS](document/BUILD_MacOS.md) 和 [iOS](document/BUILD_IOS.md) 说明。
+下面的命令适用于安装了 Visual Studio 2022、CMake 和 Vulkan SDK 的 Windows x64 环境。在 Android Studio 中打开 [Android](Android) 目录即可构建包含 96 个示例的应用，其中 24 个来自新增项目。其他系统可参考 [Ubuntu](document/BUILD_Ubuntu.md)、[macOS](document/BUILD_MacOS.md) 和 [iOS](document/BUILD_IOS.md) 说明。
 
 ```powershell
 git clone https://github.com/BobLChen/VulkanDemos.git
@@ -16,17 +18,17 @@ cmake --build build --config Release --parallel 12
 .\build\examples\Release\2_Triangle.exe
 ```
 
-工程使用 C++11 和 CMake 3.14 或更高版本。Windows 版常规示例使用 Vulkan 1.1。62 至 68 号依赖 `VK_NV_ray_tracing`，71 号需要 NVIDIA 的 SM 内建变量扩展。使用验证脚本前请确认 SDK 的 `Bin` 目录已加入当前终端的 `PATH`。
+工程要求 CMake 3.14 或更高版本。Windows 原有示例使用 C++11，常规示例使用 Vulkan 1.1。73 号起使用 C++17 和 Vulkan SDK 1.4.370 或更新的头文件，运行需要 Vulkan 1.3 或 1.4 及各例要求的功能。只编译原有项目可在配置时加 `-DVULKAN_MODERN=OFF`。62 至 68 号依赖 `VK_NV_ray_tracing`，71 号需要 NVIDIA 的 SM 内建变量扩展。使用验证脚本前请确认 SDK 的 `Bin` 目录已加入当前终端的 `PATH`。
 
 ```powershell
 python tools/validate_examples.py --only 1 2 --frames 12 --capture
 python tools/compile_shaders.py
-python tools/validate_examples.py --rebuilt --gpu-assisted --capture --frames 12
+python tools/validate_examples.py --only 73 74 105 --rebuilt --exercise --capture --frames 7
 ```
 
 ## English
 
-The [sample index](examples/README.md) links all 72 examples, their shader sources and individual run instructions. The commands above configure a Visual Studio 2022 x64 build and start the triangle. Run the validation scripts from the repository root. GPU-assisted validation requires Vulkan 1.2 and the corresponding validation layer features. Samples 62–68 and 71 require NVIDIA-specific extensions.
+The [original 72 examples](examples/README.md) and [83 modern lessons](examples/common/modern/README.md) cover 155 Windows targets. Android includes 96 of them. Modern targets require C++17, Vulkan SDK headers 1.4.370 or newer and a device with the required Vulkan 1.3 or 1.4 features. Use `-DVULKAN_MODERN=OFF` to build only the original targets. The commands above configure a Visual Studio 2022 x64 build and start the triangle. Run the validation scripts from the repository root. GPU-assisted validation requires Vulkan 1.2 and the corresponding validation layer features. Samples 62–68 and 71 require NVIDIA-specific extensions.
 
 ## 示例与原始预览 / Examples
 

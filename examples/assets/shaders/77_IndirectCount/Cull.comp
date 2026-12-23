@@ -1,0 +1,17 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "Orbit.glsl"
+layout(local_size_x=64) in;
+layout(binding=0, std430) buffer Stream { uint count; uvec4 draws[]; };
+void main()
+{
+    uint id=gl_GlobalInvocationID.x;
+    vec2 p=positionOf(id);
+    bool keep=length(p)<.25+.52*pc.value;
+    if(pc.mode==1) keep=cos(7.*atan(p.y,p.x)+pc.time)>pc.value*1.6-.8;
+    if(pc.mode==2) keep=p.x<pc.value*1.35-.68;
+    if(keep) {
+        uint slot=atomicAdd(count,1u);
+        draws[slot]=uvec4(3,1,0,id);
+    }
+}

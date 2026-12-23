@@ -43,7 +43,7 @@ int32 EnginePreInit(const std::vector<std::string>& cmdLine)
         g_GameEngine->AddAppDeviceExtensions(extension);
     }
 
-    g_GameEngine->SetPhysicalDeviceFeatures(g_AppModule->physicalDeviceFeatures);
+    g_GameEngine->SetPhysicalDeviceFeatures(g_AppModule->physicalDeviceFeatures, g_AppModule->vulkanProfile);
 
     int32 errorLevel = g_GameEngine->PreInit(cmdLine, width, height, title);
     if (errorLevel)
@@ -74,6 +74,12 @@ int32 EngineInit()
 
     if (!g_AppModule->Init())
     {
+        // A failed modern Init() already released its partially built lesson.
+        // The engine still owns the swapchain views and native window.
+        if (g_AppModule->vulkanProfile) {
+            g_AppModule.reset();
+            g_GameEngine->Exist();
+        }
         return FailedInitAppModule;
     }
 

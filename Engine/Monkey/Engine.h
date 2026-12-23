@@ -72,9 +72,10 @@ public:
         m_AppInstanceExtensions.push_back(name);
     }
 
-    FORCE_INLINE void SetPhysicalDeviceFeatures(VkPhysicalDeviceFeatures2* deviceFeatures)
+    FORCE_INLINE void SetPhysicalDeviceFeatures(VkPhysicalDeviceFeatures2* deviceFeatures, VulkanProfile* profile = nullptr)
     {
         m_PhysicalDeviceFeatures2 = deviceFeatures;
+        m_Profile = profile;
     }
 
 protected:
@@ -95,5 +96,6 @@ protected:
     std::vector<const char*>            m_AppDeviceExtensions;
     std::vector<const char*>            m_AppInstanceExtensions;
     VkPhysicalDeviceFeatures2*          m_PhysicalDeviceFeatures2;
+    VulkanProfile*                      m_Profile = nullptr;
 
 };

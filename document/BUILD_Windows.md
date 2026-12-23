@@ -2,6 +2,8 @@
 
 [示例索引](../examples/README.md) · [项目首页](../README.md)
 
+[现代 Vulkan 项目](../examples/common/modern/README.md) 合计 83 个，原有项目 72 个。使用 SDK 1.4.370 或更新的头文件编译现代项目。CMake 将其分组为 `examples/Modern Vulkan`，并为它们启用 C++17。旧头文件会跳过这组目标，配置时加 `-DVULKAN_MODERN=OFF` 也可主动关闭。运行现代项目需要 Vulkan 1.3 或 1.4 及对应功能，部分依赖指定厂商的设备。
+
 ## 准备环境
 
 - 安装带有 C++ 桌面开发工作负载和 Windows SDK 的 Visual Studio 2022。
@@ -39,6 +41,7 @@ cmake --build build --config Release --parallel 12
 
 ```powershell
 cmake --build build --config Release --target 31_MSAA
+cmake --build build --config Release --parallel 8 --target modern_demos
 .\build\examples\Release\31_MSAA.exe --frames=120
 ```
 
@@ -46,14 +49,14 @@ cmake --build build --config Release --target 31_MSAA
 
 ## 着色器
 
-[编译脚本](../tools/compile_shaders.py) 按实际着色器目录编号选择文件。默认重编所有阶段，目标环境为 Vulkan 1.1，并逐个调用 `spirv-val`。输出写入 `build/shader-audit`。只有显式传入 `--write` 才会把通过检查的结果写回源码旁边的 `.spv`。各着色器目录中的 `compile.py` 使用写回模式。
+[编译脚本](../tools/compile_shaders.py) 按实际着色器目录编号选择文件。默认重编所有阶段，1–72 号使用 Vulkan 1.1，73 号起使用 Vulkan 1.3。部分示例还需要 `spirv-as` 或 `spirv-dis`。脚本逐个调用 `spirv-val`。输出写入 `build/shader-audit`。只有显式传入 `--write` 才会把通过检查的结果写回源码旁边的 `.spv`。原有着色器目录中的 `compile.py` 使用写回模式。
 
 ```powershell
 python tools/compile_shaders.py
 python tools/compile_shaders.py --only 22 27
 ```
 
-3 至 6、8 号共享 2 号着色器，23 号共享 22 号。1 号使用内嵌的 ImGui 着色器。运行 `--rebuilt` 前先编译测试所需的全部目录。
+3 至 6、8 号共享 2 号着色器，23 号共享 22 号。1 号使用内嵌的 ImGui 着色器。现代示例也共用着色器，例如 73 号的全屏顶点着色器。运行 `--rebuilt` 前先编译测试所需的全部目录。
 
 ## 验证运行结果
 
@@ -63,13 +66,17 @@ python tools/compile_shaders.py --only 22 27
 python tools/validate_examples.py --only 2 7 31 --frames 12 --capture
 python tools/validate_examples.py --frames 24 --capture --logs build/validation/default
 python tools/compile_shaders.py
-python tools/validate_examples.py --frames 12 --gpu-assisted --rebuilt --capture --logs build/validation/gpu
-python tools/validate_examples.py --exercise --frames 36 --gpu-assisted --logs build/validation/options
+python tools/validate_examples.py --only (1..72) --frames 12 --gpu-assisted --rebuilt --capture --logs build/validation/gpu
+python tools/validate_examples.py --only (73..155) --exercise --frames 7 --rebuilt --capture --logs build/validation/modern
+python tools/validate_examples.py --predecessor --exercise --frames 7 --rebuilt --capture --logs build/validation/earlier
+python tools/validate_examples.py --exercise --frames 36 --logs build/validation/options
 ```
 
+- 上述批量命令会检查所有选中项。缺少二进制、扩展或所需设备时记录失败。只编译旧项目时加 `--only (1..72)`，测试现代项目时可按实际设备缩小编号范围。`--predecessor` 只检查 102、111、142 号的早期接口。
 - 常规测试使用校验层和同步校验，启用对着色器访问的检查。每例必须成功启用 `VK_LAYER_KHRONOS_validation`、呈现指定帧数、正常退出且日志没有 Vulkan 报错或警告。
-- `--gpu-assisted` 需要支持对应特性的 Vulkan 1.2 设备。脚本启用 GPU 辅助校验，关闭本项目没有使用的 EXT 网格着色器和 KHR 光追命令检查。62 至 68 号使用 NV 光追接口。
+- `--gpu-assisted` 需要支持对应特性的 Vulkan 1.2 设备。脚本只在使用对应阶段的示例中请求 EXT 网格着色和 KHR 光追命令检查。部分 GPU 辅助检查会受着色器二进制、描述符预留等限制，和常规同步验证分开记录。62 至 68 号使用 NV 光追接口。
 - `--exercise` 按帧修改已接入的界面选项，可与 `--only 22 31 72` 等参数组合。大范围滑块使用代表值。`results.json` 的 `controls` 字段列出实际选中的值。帧数不足以走完计划中的取值时，脚本会报告失败。该模式不模拟系统鼠标和键盘。
+- 现代示例在界面绘制前检查场景像素，记录每次检查的模式和像素统计，并执行示例自己的结果检查。
 - `--capture` 回读最后一帧，检查尺寸、文件和像素变化。渲染是否符合预期仍需参考每个示例的观察步骤。脚本只验证实际经过的运行路径。
 - 默认结果位于 `build/validation`。`results.json` 记录退出码、设备、实际呈现帧数及校验消息。同名 `.log` 保留完整输出，启用截图时还会生成 `.png`。可以用 `--bin` 指定其他配置的二进制目录，用 `--logs` 分开保存不同轮次。
 

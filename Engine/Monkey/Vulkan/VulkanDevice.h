@@ -23,9 +23,9 @@ public:
     
     bool QueryGPU(int32 deviceIndex);
     
-    void InitGPU(int32 deviceIndex, bool gpuAssisted);
+    void InitGPU(int32 deviceIndex, bool gpuAssisted, VkQueueFlags extraQueues = 0);
     
-    void CreateDevice(bool gpuAssisted);
+    void CreateDevice(bool gpuAssisted, VkQueueFlags extraQueues = 0);
     
     void Destroy();
     

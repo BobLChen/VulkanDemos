@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Vulkan · 逐项实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152535;background:#f3f5f6;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+header{color:white;background:#11293a;padding:24px max(4vw,calc((100vw - 1420px)/2))}
+h1,h2,h3,p{margin:0}h1{font-size:26px}h2{overflow-wrap:anywhere;line-height:1.32;font:600 clamp(18px,2vw,27px)/1.32 Consolas,monospace}
+h3{font-size:16px;margin:24px 0 7px}header small,#number{letter-spacing:2px;color:#72e3ce;font-weight:600}
+header p{color:#bed3e0;margin-top:4px}main{max-width:1460px;margin:22px auto;display:grid;grid-template-columns:minmax(320px,32%) 1fr;gap:20px;padding:0 20px}
+aside,article{background:white;border:1px solid #dae1e5;border-radius:12px;min-width:0}
+aside{position:sticky;top:12px;max-height:calc(100vh - 24px);align-self:start;display:flex;flex-direction:column;overflow:hidden}
+article{padding:28px}#number{color:#006e66;letter-spacing:1px;font-size:13px;margin-bottom:8px}
+input,button,select{font:inherit;color:inherit;accent-color:#007568}input[type=search],select,button{border:1px solid #cbd7dd;border-radius:7px;padding:7px 11px;background:white}
+input[type=search]{width:100%}button,select,label{cursor:pointer}button:hover{background:#eaf6f3}button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #22998d}
+form{padding:16px;border-bottom:1px solid #dae1e5;display:grid;gap:9px}#found{color:#537084;font-size:13px}
+#list{overflow:auto;min-height:80px}#list button{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid #edf1f2;border-radius:0;padding:13px 17px}
+#list button b{font:600 14px/1.3 Consolas,monospace;display:block;overflow-wrap:anywhere;margin:3px 0}
+#list button span{display:block;color:#516975;font-size:13px}#list [aria-current=true]{background:#def4ef;box-shadow:inset 4px 0 #00847a}
+a{color:#007368;text-underline-offset:3px}small,.note{color:#50687b;font-size:13px}
+#description{margin:8px 0 14px;font-size:17px}#demos div,pre{background:#142e41;color:#dcfcf5;font:14px/1.65 Consolas,monospace;border-radius:8px;margin:7px 0;padding:12px 15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.device{padding:13px;background:#f1f6f8;border-radius:8px;overflow-wrap:anywhere}.device strong,.device span{display:block}
+.device ul{list-style:none;padding:0;margin:8px 0 0;font:13px/1.6 Consolas,monospace}.yes{color:#007365}.no{color:#9c4716}
+#experiment{background:#f3f7fa;padding:16px;border-radius:9px;margin-top:10px}#switches{display:grid;gap:5px;margin-top:10px}
+#switches label{font:14px/1.5 Consolas,monospace;overflow-wrap:anywhere}#expression{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere;display:block;margin:10px 0;color:#19394c}
+#result{font-weight:650;margin-top:13px}#declarations div{margin:12px 0}#declarations code{display:block;overflow-wrap:anywhere;font:14px/1.75 Consolas,monospace}
+#source{margin:20px 0 0;padding-top:12px;border-top:1px solid #dde3e7}select{max-width:100%}
+@media(max-width:830px){main{display:block;margin:12px auto;padding:0 10px}aside{position:static;max-height:340px;margin-bottom:12px}form{padding:10px;gap:6px}article{padding:18px}#list button{padding:9px 12px}header{padding:18px}h1{font-size:21px}}
+</style>
+<header><small>105　/　FEATURE ATLAS　　 1.2.176 → 1.4.372</small>
+<h1>逐项查看 Vulkan 特性</h1><p>查找接口、对比设备，再切换版本和依赖，观察启用条件如何变化。</p></header>
+<main>
+<aside>
+<form id="filters" role="search">
+<input type="search" id="query" aria-label="搜索条目" placeholder="搜索编号、中文用途、API 或功能位">
+<div class="flex">
+<select id="kind" aria-label="对照类型">
+<option value="all">全部条目</option><option value="1.3">1.3 入核</option><option value="1.4">1.4 入核</option>
+<option value="added">新增扩展</option><option value="updated">新增命令</option>
+<option value="linked">有对应代码</option><option value="probe">仅能力查询</option>
+</select>
+<select id="group" aria-label="分类"><option value="">全部分类</option></select>
+</div>
+<div id="found" role="status"></div></form>
+<div id="list"></div>
+</aside>
+<article id="item">
+<div id="number"></div><h2 id="name"></h2><p id="description"></p>
+<div class="flex"><a id="spec" target="_blank" rel="noopener noreferrer">查看 Khronos 规范 ↗</a><span id="successor" class="note"></span></div>
+<h3>本地运行</h3><div id="demos"></div><p id="scope" class="note"></p>
+<h3>设备报告</h3><div id="compare"></div>
+<p class="note">修订号来自实例全局列表或设备扩展列表，单独由层提供的扩展可能未列出。入核仅表示 API 版本达到提升版本，仍需检查可选功能位。空白功能位表示没有本次查询数据。</p>
+<h3>依赖实验</h3><p>改变下方假设条件，查看注册表的直接依赖表达式是否成立。加号表示同时需要，逗号表示任选其一。</p>
+<div id="experiment">
+<div class="flex"><select id="device" aria-label="设备"></select>
+<select id="api" aria-label="假定核心版本"><option>1.0</option><option>1.1</option><option>1.2</option><option>1.3</option><option selected>1.4</option></select>
+<button id="reset">重置条件</button></div>
+<code id="expression"></code>
+<div id="switches"></div><div id="result" aria-live="polite"></div>
+<p class="note">实验只计算当前行的扩展名与直接依赖，表外依赖默认未选中。不会修改上方实测结果。创建实际设备还需检查间接依赖、特性位、队列和格式。</p>
+</div>
+<h3>注册表声明</h3><div id="declarations"></div>
+<p class="note" id="source">数据来自 Khronos 的 <a href="https://github.com/KhronosGroup/Vulkan-Docs/blob/v1.2.176/xml/vk.xml">1.2.176</a> 与
+<a href="https://github.com/KhronosGroup/Vulkan-Docs/blob/v1.4.372/xml/vk.xml">1.4.372</a> 注册表。253 个新增名称、6 个增加命令的旧扩展、39 项核心提升合并去重。仅列出与 Vulkan 有关的变更，部分扩展仍在试行。</p>
+</article>
+</main>
+<script id="data" type="application/json">%%DATA%%</script>
+<script>
+"use strict";
+const {rows,devices}=JSON.parse(document.getElementById("data").textContent);
+const $=id=>document.getElementById(id);
+const lookup=new Map(rows.map(r=>[r.name,r]));
+const names=new Map();
+for(const row of rows) {
+  const paths=[...row.links.matchAll(/examples\/(\d+_\w+)\//g)];
+  paths.forEach(m=>names.set(m[1].split("_")[0],m[1]));
+}
+function add(parent,tag,text,cls=""){
+  const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el;
+}
+for(const group of new Set(rows.map(r=>r.category)))add($("group"),"option",group);
+devices.forEach((gpu,i)=>{add($("device"),"option",gpu.name).value=String(i)});
+add($("device"),"option","自定义条件").value="-1";
+let active=null;
+const selected=new Set();
+function flags(tree,terms){
+  if(typeof tree==="string"){if(!tree.startsWith("VK_VERSION_"))terms.add(tree);return;}
+  tree.slice(1).forEach(t=>flags(t,terms));
+}
+function check(t,version){
+  if(typeof t==="string")return t.startsWith("VK_VERSION_")?version>=Number(t.split("_").at(-1)):selected.has(t);
+  if(!t.length)return true;
+  const children=t.slice(1).map(x=>check(x,version));
+  return t[0]==="+" ? children.every(Boolean):children.some(Boolean);
+}
+function update(){
+  const version=Number($("api").value.split(".")[1]);
+  const ready=check(active.tree,version);
+  const core=active.core && version>=Number(active.core.slice(-1));
+  $("result").textContent=(selected.has(active.name)?"已选扩展名":"未选扩展名")+" · "+
+    (ready?"直接依赖满足":"缺少直接依赖")+(core?" · 另有核心提升路径":"");
+  $("result").className=ready&&selected.has(active.name)?"yes":"no";
+}
+function reset(){
+  const gpu=devices[Number($("device").value)];
+  $("api").value="1."+(gpu?gpu.minor:4);
+  selected.clear();
+  const terms=new Set([active.name]);
+  flags(active.tree,terms);
+  $("switches").replaceChildren();
+  for(const term of terms){
+    const r=lookup.get(term);
+    const label=add($("switches"),"label","");
+    const box=add(label,"input","");box.type="checkbox";
+    box.checked=Boolean(gpu&&r&&gpu.values[r.index-1][0]);
+    if(box.checked)selected.add(term);
+    label.append(document.createTextNode(" "+term+(r?"":"   (表外)")));
+    box.onchange=()=>{if(box.checked)selected.add(term);else selected.delete(term);update()};
+  }
+  update();
+}
+function display(r){
+  active=r;
+  for(const btn of $("list").children)btn.setAttribute("aria-current",String(Number(btn.value)===r.index));
+  $("number").textContent=[String(r.index).padStart(3,"0"),r.category,r.status,r.scope==="instance"?"实例扩展":"设备扩展",r.platform,r.core?"核心 "+r.core:""].filter(Boolean).join("　/　");
+  $("name").textContent=r.name;
+  $("description").textContent=r.description;
+  $("spec").href="https://docs.vulkan.org/refpages/latest/refpages/source/"+encodeURIComponent(r.name)+".html";
+  $("successor").textContent=r.successor?"后续标准 "+r.successor:"";
+  $("demos").replaceChildren();
+  const commands=["105_FeatureAtlas.exe --entry="+r.name,...r.demos.map(n=>names.get(n)+".exe")];
+  add($("demos"),"div",commands.map(line=>".\\build\\examples\\Release\\"+line).join("\n"));
+  $("scope").textContent="在工程根目录执行。105 号支持 --api13。"+(r.demos.length?
+    "后续命令运行对应示例，具体路径和限制见各自 README。":"此项只有能力查询与依赖实验，没有单独运行原生功能。");
+  $("compare").replaceChildren();
+  if(!devices.length)add($("compare"),"p","生成时加 --log 指定 105 号的完整运行日志。");
+  for(const gpu of devices){
+    const [rev,core,n,mask]=gpu.values[r.index-1];
+    const card=add($("compare"),"div","","device");
+    add(card,"strong",gpu.name);
+    add(card,"span",(rev?"已枚举 · 修订 "+rev:"未列出")+(core?" · 已入核":""),rev||core?"yes":"no");
+    const ul=add(card,"ul","");
+    for(let i=0;i<n;i++){
+      const bit=(BigInt(mask)>>BigInt(i))&1n;
+      add(ul,"li",(bit?"✓ ":"× ")+r.bits[i],bit?"yes":"no");
+    }
+  }
+  $("expression").textContent=r.depends||"没有扩展级直接依赖";
+  reset();
+  $("declarations").replaceChildren();
+  for(const [title,values] of [[r.status==="新增命令"?"本次新增的命令":"命令",r.api],["功能位",r.bits],["数据类型",r.structs],["枚举与标志",r.tokens]]){
+    if(!values.length)continue;
+    const group=add($("declarations"),"div","");
+    add(group,"strong",title);
+    values.forEach(x=>add(group,"code",x));
+  }
+  if(!$("declarations").childElementCount)add($("declarations"),"p","此扩展没有新增以上声明，具体行为参考规范。");
+}
+function render(){
+  const query=$("query").value.trim().toLowerCase(),kind=$("kind").value,category=$("group").value;
+  const subset=rows.filter(r=>{
+    if(category && r.category!==category)return false;
+    if(kind==="linked"&&!r.demos.length || kind==="probe"&&r.demos.length)return false;
+    if(kind.startsWith("1.")&&r.core!==kind)return false;
+    if(kind==="added"&&r.status!=="新增" || kind==="updated"&&r.status!=="新增命令")return false;
+    if(!query)return true;
+    if(/^\d+$/.test(query))return r.index===Number(query)||r.demos.includes(query);
+    return [r.name,r.description,...r.api,...r.structs,...r.tokens,...r.bits].join(" ").toLowerCase().includes(query);
+  });
+  $("list").replaceChildren();
+  $("found").textContent=subset.length+" / "+rows.length+" 项　·　"+subset.filter(r=>r.demos.length).length+" 项有对应代码";
+  $("item").hidden=!subset.length;
+  if(!subset.length)return;
+  for(const r of subset){
+    const btn=add($("list"),"button","");
+    btn.value=r.index;
+    add(btn,"span",String(r.index).padStart(3,"0")+"　"+(r.core?r.core+"　":"")+(r.demos.length?"示例 "+r.demos.join("、"):"仅查询"));
+    add(btn,"b",r.name);add(btn,"span",r.description);
+    btn.onclick=()=>{display(r);location.hash=r.name;$("item").scrollIntoView({block:"start"})};
+  }
+  display(subset.includes(active)?active:subset[0]);
+}
+$("device").onchange=reset;$("api").onchange=update;$("reset").onclick=reset;
+$("filters").onsubmit=e=>e.preventDefault();
+$("query").oninput=render;$("kind").onchange=render;$("group").onchange=render;
+active=lookup.get(location.hash.slice(1))||lookup.get("VK_KHR_dynamic_rendering");
+render();
+$("list").scrollTop=$("list").querySelector('[aria-current="true"]').offsetTop-$("filters").offsetHeight;
+</script>
+</html>

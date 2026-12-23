@@ -1,0 +1,28 @@
+file(STRINGS "${Vulkan_INCLUDE_DIR}/vulkan/vulkan_core.h" header_version
+     REGEX "^#define VK_HEADER_VERSION +[0-9]+$")
+string(REGEX MATCH "[0-9]+$" revision "${header_version}")
+if(NOT revision OR revision LESS 370)
+    message(WARNING "Modern lessons need Vulkan SDK headers 1.4.370 or newer. Set Vulkan_INCLUDE_DIR or disable VULKAN_MODERN.")
+    return()
+endif()
+
+add_library(modern_common STATIC
+    common/modern/Lab.cpp common/modern/Resources.cpp common/modern/Lab.h common/modern/Profile.h)
+target_link_libraries(modern_common PUBLIC Monkey)
+target_include_directories(modern_common BEFORE PRIVATE "${Vulkan_INCLUDE_DIR}")
+target_compile_features(modern_common PUBLIC cxx_std_17)
+set_target_properties(modern_common PROPERTIES FOLDER examples/common)
+
+add_custom_target(modern_demos)
+file(GLOB lessons CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "[0-9]*_*/Demo.cpp")
+foreach(source IN LISTS lessons)
+    get_filename_component(name "${source}" DIRECTORY)
+    string(REGEX MATCH "^[0-9]+" number "${name}")
+    if(number GREATER_EQUAL 73)
+        add_demo(${name} Demo.cpp)
+        add_dependencies(modern_demos ${name})
+        target_include_directories(${name} BEFORE PRIVATE "${Vulkan_INCLUDE_DIR}")
+        target_link_libraries(${name} PRIVATE modern_common)
+        set_target_properties(${name} PROPERTIES FOLDER "examples/Modern Vulkan")
+    endif()
+endforeach()

@@ -285,6 +285,7 @@ public:
     std::vector<const char*>    deviceExtensions;
     std::vector<const char*>    instanceExtensions;
     VkPhysicalDeviceFeatures2*  physicalDeviceFeatures = nullptr;
+    VulkanProfile*              vulkanProfile = nullptr;
 
 protected:
 

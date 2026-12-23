@@ -7,10 +7,22 @@
 #include "RHIDefinitions.h"
 
 #include <string>
+#include <functional>
 
 class VulkanDevice;
 class VulkanQueue;
 class VulkanSwapChain;
+
+// Optional per-example requirements. Legacy examples keep their original API and feature chain.
+struct VulkanProfile
+{
+    virtual ~VulkanProfile() = default;
+    virtual const char* Check(VkInstance instance, VkPhysicalDevice gpu, bool gpuAssisted) = 0;
+    uint32 apiVersion = VK_API_VERSION_1_1;
+    VkInstanceCreateFlags instanceFlags = 0;
+    VkQueueFlags extraQueues = 0;
+    std::function<void(VkInstance, VkPhysicalDevice, VkSwapchainCreateInfoKHR&)> configureSwapchain;
+};
 
 class VulkanRHI
 {
@@ -80,9 +92,10 @@ public:
 		m_AppInstanceExtensions.push_back(name);
 	}
 
-	FORCE_INLINE void SetPhysicalDeviceFeatures(VkPhysicalDeviceFeatures2* deviceFeatures)
+	FORCE_INLINE void SetPhysicalDeviceFeatures(VkPhysicalDeviceFeatures2* deviceFeatures, VulkanProfile* profile = nullptr)
 	{
 		m_PhysicalDeviceFeatures2 = deviceFeatures;
+		m_Profile = profile;
 	}
 
 protected:
@@ -119,6 +132,7 @@ protected:
 	std::vector<const char*>			m_AppDeviceExtensions;
 	std::vector<const char*>			m_AppInstanceExtensions;
 	VkPhysicalDeviceFeatures2*			m_PhysicalDeviceFeatures2 = nullptr;
+    VulkanProfile*                      m_Profile = nullptr;
 
     bool                                m_GPUAssisted = false;
     std::shared_ptr<VulkanDevice>		m_Device;

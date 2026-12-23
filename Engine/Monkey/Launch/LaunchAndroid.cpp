@@ -109,6 +109,7 @@ namespace
 #endif
         android_demo::Log(ANDROID_LOG_INFO, "BEGIN run=%d sample=%d pid=%d", state.run, state.sample, getpid());
         std::vector<std::string> args = {"VulkanDemos"};
+        if (state.frames > 0) args.emplace_back("--verify");
         if (state.exercise) {
             args.emplace_back("--exercise");
         }

@@ -1,0 +1,33 @@
+#version 460
+#extension GL_EXT_subgroup_uniform_control_flow : require
+#extension GL_KHR_shader_subgroup_ballot : require
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+
+void main() [[subgroup_uniform_control_flow]] {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    float field=sin(p.x*45.+pc.time)+sin(p.y*71.)+cos(length(p)*61.);
+    bool activePixel=field>.5-pc.value;
+    uvec4 ballot=subgroupBallot(activePixel);
+    uint votes=subgroupBallotBitCount(ballot);
+    uint size=subgroupBallotBitCount(subgroupBallot(true));
+    vec3 rgb=vec3(.016,.042,.091);
+    if (votes!=0u) {
+        uint first=subgroupBallotFindLSB(ballot);
+        vec3 tint=.53+.42*cos(float(first)*.45+vec3(0,2,4));
+        if (activePixel) rgb=tint;
+        if (pc.mode==0) rgb=mix(rgb,vec3(.25,.96,.83),float(votes)/float(size));
+        if (pc.mode==2) rgb=first==gl_SubgroupInvocationID ? vec3(1,.82,.35) : rgb*.23;
+    }
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

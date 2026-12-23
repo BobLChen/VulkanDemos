@@ -1,4 +1,9 @@
 #include "RayFeatures.h"
+#include "Application/AppModuleBase.h"
+
+#define DEMO(id, name) extern std::shared_ptr<AppModuleBase> CreateDemo##id(const std::vector<std::string>&);
+#include "ModernRegistry.inc"
+#undef DEMO
 
 #include <algorithm>
 #include <cstring>
@@ -55,6 +60,37 @@ namespace
         }
         if (!(subgroup.supportedStages & VK_SHADER_STAGE_FRAGMENT_BIT) ||
             !(subgroup.supportedOperations & VK_SUBGROUP_FEATURE_BASIC_BIT)) missing.push_back(71);
+        // Construct only the declarations here. No pipelines, windows or devices are created.
+        if (vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr) != VK_SUCCESS) return {-1};
+        std::vector<VkExtensionProperties> instanceExtensions(count);
+        if (vkEnumerateInstanceExtensionProperties(nullptr, &count, instanceExtensions.data()) != VK_SUCCESS) return {-1};
+        auto check = [&](int id, std::shared_ptr<AppModuleBase> lesson) {
+            auto* profile = lesson->vulkanProfile;
+            if (!profile || props.properties.apiVersion < profile->apiVersion) {
+                missing.push_back(id);
+                return;
+            }
+            for (const auto* required : lesson->instanceExtensions) {
+                if (!std::any_of(instanceExtensions.begin(), instanceExtensions.end(), [required](const auto& item) {
+                    return std::strcmp(required, item.extensionName) == 0;
+                })) {
+                    missing.push_back(id);
+                    return;
+                }
+            }
+            for (const auto* required : lesson->deviceExtensions) {
+                if (!std::any_of(available.begin(), available.end(), [required](const auto& item) {
+                    return std::strcmp(required, item.extensionName) == 0;
+                })) {
+                    missing.push_back(id);
+                    return;
+                }
+            }
+            if (profile->Check(instance, gpu, false)) missing.push_back(id);
+        };
+#define DEMO(id, name) check(id, CreateDemo##id({}));
+#include "ModernRegistry.inc"
+#undef DEMO
         return missing;
     }
 }
@@ -65,7 +101,11 @@ Java_org_boblchen_vulkandemos_MainActivity_unsupportedSamples(JNIEnv* env, jclas
     std::vector<jint> missing = {-1};
     if (VulkanAndroidPlatform::LoadVulkanLibrary()) {
         VkApplicationInfo app = { VK_STRUCTURE_TYPE_APPLICATION_INFO };
-        app.apiVersion = VK_API_VERSION_1_1;
+        auto enumerateVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
+            vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion"));
+        uint32_t version = VK_API_VERSION_1_1;
+        if (enumerateVersion) enumerateVersion(&version);
+        app.apiVersion = std::min(version, uint32_t(VK_API_VERSION_1_3));
         VkInstanceCreateInfo create = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
         create.pApplicationInfo = &app;
         VkInstance instance = VK_NULL_HANDLE;

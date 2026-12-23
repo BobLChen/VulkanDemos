@@ -87,7 +87,7 @@ void VulkanRHI::RecreateSwapChain()
     uint32 desiredNumBackBuffers = 3;
     int32 width  = Engine::Get()->GetPlatformWindow()->GetWidth();
     int32 height = Engine::Get()->GetPlatformWindow()->GetHeight();
-    m_SwapChain  = std::shared_ptr<VulkanSwapChain>(new VulkanSwapChain(m_Instance, m_Device, m_PixelFormat, width, height, &desiredNumBackBuffers, m_BackbufferImages, 1));
+    m_SwapChain  = std::shared_ptr<VulkanSwapChain>(new VulkanSwapChain(m_Instance, m_Device, m_PixelFormat, width, height, &desiredNumBackBuffers, m_BackbufferImages, 1, m_Profile));
 	
 	m_BackbufferViews.resize(m_BackbufferImages.size());
 	for (int32 i = 0; i < m_BackbufferViews.size(); ++i)
@@ -150,8 +150,13 @@ void VulkanRHI::CreateInstance()
 #endif
 #endif
 	
+    if (m_Profile) {
+        appInfo.apiVersion = m_Profile->apiVersion;
+    }
+
 	VkInstanceCreateInfo instanceCreateInfo;
 	ZeroVulkanStruct(instanceCreateInfo, VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO);
+    if (m_Profile) instanceCreateInfo.flags = m_Profile->instanceFlags;
 	instanceCreateInfo.pApplicationInfo        = &appInfo;
 	instanceCreateInfo.enabledExtensionCount   = uint32_t(m_InstanceExtensions.size());
 	instanceCreateInfo.ppEnabledExtensionNames = m_InstanceExtensions.size() > 0 ? m_InstanceExtensions.data() : nullptr;
@@ -245,6 +250,7 @@ void VulkanRHI::SelectAndInitDevice()
 
     // Prefer a discrete GPU, but only among devices that support this example's extensions.
     int32 deviceIndex = -1;
+    std::string unsupported;
     for (uint32 index = 0; index < gpuCount; ++index)
     {
         uint32 count = 0;
@@ -260,8 +266,10 @@ void VulkanRHI::SelectAndInitDevice()
                 return std::strcmp(name, ext.extensionName) == 0;
             });
         };
-        if (!supports(VK_KHR_SWAPCHAIN_EXTENSION_NAME) ||
-            !std::all_of(m_AppDeviceExtensions.begin(), m_AppDeviceExtensions.end(), supports)) {
+        const auto missing = std::find_if(m_AppDeviceExtensions.begin(), m_AppDeviceExtensions.end(),
+            [&supports](const char* name) { return !supports(name); });
+        if (missing != m_AppDeviceExtensions.end() || !supports(VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
+            unsupported = missing == m_AppDeviceExtensions.end() ? VK_KHR_SWAPCHAIN_EXTENSION_NAME : *missing;
             continue;
         }
 
@@ -269,6 +277,17 @@ void VulkanRHI::SelectAndInitDevice()
         const bool discrete = candidate->QueryGPU(index);
         if (m_GPUAssisted && candidate->GetDeviceProperties().apiVersion < VK_MAKE_VERSION(1, 2, 0)) {
             continue;
+        }
+        if (m_Profile) {
+            if (candidate->GetDeviceProperties().apiVersion < m_Profile->apiVersion) {
+                unsupported = "Vulkan API version";
+                continue;
+            }
+            const char* reason = m_Profile->Check(m_Instance, physicalDevices[index], m_GPUAssisted);
+            if (reason) {
+                unsupported = reason;
+                continue;
+            }
         }
         if (!m_Device || discrete) {
             m_Device = candidate;
@@ -279,6 +298,9 @@ void VulkanRHI::SelectAndInitDevice()
         }
     }
     if (!m_Device) {
+        if (m_Profile) {
+            std::fprintf(stderr, "[Demo] unsupported=%s\n", unsupported.empty() ? "swapchain" : unsupported.c_str());
+        }
         std::fprintf(stderr, "[Demo] No compatible Vulkan device. Required extensions:");
         for (const char* name : m_AppDeviceExtensions) {
             std::fprintf(stderr, " %s", name);
@@ -291,5 +313,6 @@ void VulkanRHI::SelectAndInitDevice()
         m_Device->AddAppDeviceExtensions(name);
     }
     m_Device->SetPhysicalDeviceFeatures(m_PhysicalDeviceFeatures2);
-    m_Device->InitGPU(deviceIndex, m_GPUAssisted);
+    // Profiles request the validation features in their own chain, avoiding duplicate pNext entries.
+    m_Device->InitGPU(deviceIndex, m_GPUAssisted && !m_Profile, m_Profile ? m_Profile->extraQueues : 0);
 }

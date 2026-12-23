@@ -1,0 +1,24 @@
+#version 460
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(binding=1) readonly buffer Resident { vec4 resident; };
+layout(binding=2) readonly buffer Missing { vec4 optional; };
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    bool present=pc.mode==0 || (pc.mode==2 && uv.x<.5);
+    vec4 light=present ? resident : optional;
+    float beam=exp(-abs(p.y-.16*sin(p.x*7.+pc.time))*(6.+pc.value*17.));
+    vec3 rgb=vec3(.03,.09,.21)*(.5+.44*cos(p.y*22.))+(vec3(.11,.24,.48)+light.rgb)*beam;
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

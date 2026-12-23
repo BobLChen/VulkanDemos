@@ -1,0 +1,33 @@
+#version 460
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#extension GL_NV_shader_atomic_fp16_vector : require
+#extension GL_EXT_spirv_intrinsics : require
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba8) uniform writeonly image2D result;
+spirv_decorate(extensions=["SPV_NV_push_constant_bank"],capabilities=[5423],5397,0)
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+shared f16vec2 sum;
+void main() {
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims=imageSize(result);
+    vec2 uv=(vec2(xy)+.5)/vec2(dims);
+    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
+    if (gl_LocalInvocationIndex==0) sum=f16vec2(pc.mode==1?1.:0.);
+    barrier();
+    vec2 origin=vec2(cos(pc.time),sin(pc.time))*.18;
+    vec2 wave=.5+.5*sin(68.*vec2(length(p-origin),length(p+origin))+pc.time*3.);
+    f16vec2 pair=f16vec2(wave);
+    if (pc.mode==0) atomicAdd(sum,pair);
+    if (pc.mode==1) atomicMin(sum,pair);
+    if (pc.mode==2) atomicMax(sum,pair);
+    barrier();
+    vec2 v=vec2(sum)*(pc.mode==0?1./64.:1.);
+    vec3 rgb=vec3(v.x,.13+.7*v.y,.35+.6*(1.-v.x));
+    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+}

@@ -1,0 +1,53 @@
+; Use a small, readable SPIR-V kernel for instructions that have no GLSL spelling.
+OpCapability Shader
+OpCapability ConstantDataKHR
+OpCapability RawAccessChainsNV
+OpExtension "SPV_KHR_constant_data"
+OpExtension "SPV_NV_raw_access_chains"
+OpExtension "SPV_KHR_relaxed_extended_instruction"
+OpExtension "SPV_KHR_non_semantic_info"
+%debug = OpExtInstImport "NonSemantic.Shader.DebugInfo.100"
+OpMemoryModel Logical GLSL450
+OpEntryPoint GLCompute %main "main" %buffer %invocation
+OpExecutionMode %main LocalSize 8 1 1
+%file = OpString "Palette.comp.spvasm"
+OpDecorate %buffer DescriptorSet 0
+OpDecorate %buffer Binding 1
+OpDecorate %words ArrayStride 4
+OpMemberDecorate %block 0 Offset 0
+OpDecorate %block Block
+OpDecorate %invocation BuiltIn GlobalInvocationId
+%void = OpTypeVoid
+%uint = OpTypeInt 32 0
+%v3uint = OpTypeVector %uint 3
+%zero = OpConstant %uint 0
+%one = OpConstant %uint 1
+%two = OpConstant %uint 2
+%four = OpConstant %uint 4
+%eight = OpConstant %uint 8
+; The debug compilation unit refers to the following source record.
+%cu = OpExtInstWithForwardRefsKHR %void %debug DebugCompilationUnit %one %four %source %two
+%source = OpExtInst %void %debug DebugSource %file
+%palette = OpTypeArray %uint %eight
+%colors = OpConstantDataKHR %palette 0x00163252 0x00225479 0x001898a7 0x004bd6bc 0x00f2df89 0x00fc9a54 0x00dc4774 0x007347ad
+%words = OpTypeRuntimeArray %uint
+%block = OpTypeStruct %words
+%ptr = OpTypePointer StorageBuffer %block
+%buffer = OpVariable %ptr StorageBuffer
+%input = OpTypePointer Input %v3uint
+%invocation = OpVariable %input Input
+%word = OpTypePointer StorageBuffer %uint
+%local = OpTypePointer Function %palette
+%element = OpTypePointer Function %uint
+%fn = OpTypeFunction %void
+%main = OpFunction %void None %fn
+%entry = OpLabel
+%table = OpVariable %local Function %colors
+%id = OpLoad %v3uint %invocation
+%i = OpCompositeExtract %uint %id 0
+%address = OpAccessChain %element %table %i
+%rgb = OpLoad %uint %address
+%output = OpRawAccessChainNV %word %buffer %four %i %zero RobustnessPerElementNV
+OpStore %output %rgb Aligned 4
+OpReturn
+OpFunctionEnd

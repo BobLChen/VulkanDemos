@@ -1,0 +1,31 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+#extension GL_NV_ray_tracing_motion_blur : require
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(binding=0,rgba8) uniform writeonly image2D image;
+layout(binding=1) uniform accelerationStructureEXT scene;
+layout(location=0) rayPayloadEXT vec4 payload;
+void main() {
+    ivec2 xy=ivec2(gl_LaunchIDEXT.xy);
+    vec2 p=((vec2(xy)+.5)/vec2(gl_LaunchSizeEXT.xy)-.5)*vec2(pc.aspect,1.);
+    float a=pc.time*.22+.73;
+    vec3 eye=vec3(5.7*sin(a),2.6+pc.value*2.,5.7*cos(a));
+    vec3 f=normalize(vec3(0,.91,0)-eye);
+    vec3 r=normalize(cross(f,vec3(0,1,0))), u=cross(r,f);
+    vec3 dir=normalize(f*1.3+p.x*r*1.65-p.y*u*1.65);
+    vec3 sum=vec3(0.);
+    int samples=pc.mode==2?8:1;
+    for(int i=0;i<samples;++i) {
+        float t=pc.mode==2?(float(i)+.5)/8.:float(pc.mode);
+        vec3 origin=eye+r*(t-.5)*.92;
+        traceRayMotionNV(scene,gl_RayFlagsOpaqueEXT,255,0,0,0,origin,.001,dir,90.,t,0);
+        sum+=payload.rgb;
+    }
+    imageStore(image,xy,vec4(sum/float(samples),1));
+}

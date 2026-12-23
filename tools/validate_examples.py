@@ -19,6 +19,8 @@ def validate(name, args):
     exe = args.bin / (name + (".exe" if os.name == "nt" else ""))
     log = args.logs / (name + ".log")
     command = [str(exe), f"--frames={args.frames}"]
+    if args.predecessor:
+        command.append("--predecessor")
     if args.exercise:
         command.append("--exercise")
     if not args.visible:
@@ -35,9 +37,13 @@ def validate(name, args):
     if args.gpu_assisted:
         command.append("--gpu-assisted")
         env["VK_LAYER_GPUAV_ENABLE"] = "1"
-        # None of the examples uses EXT_mesh_shader or KHR_ray_tracing_pipeline (62-68 use NV).
-        env["VK_LAYER_GPUAV_MESH_SHADING"] = "0"
-        env["VK_LAYER_GPUAV_VALIDATE_TRACE_RAY"] = "0"
+        # Only request the two stage-specific instruments when the device was
+        # actually created with meshShader or KHR ray tracing enabled.
+        number = int(name.split("_")[0])
+        if number not in {79}:
+            env["VK_LAYER_GPUAV_MESH_SHADING"] = "0"
+        if number not in {100, 101, 102, 140, 141, 142}:
+            env["VK_LAYER_GPUAV_VALIDATE_TRACE_RAY"] = "0"
     with log.open("wb") as output:
         try:
             code = subprocess.run(command, cwd=args.logs, stdout=output, stderr=subprocess.STDOUT,
@@ -63,9 +69,13 @@ def validate(name, args):
         if int(index) == len(control["values"]):
             control["values"].append(int(value))
     exercised = bool(controls) and all(len(set(c["values"])) == c["expected"] for c in controls.values())
-    passed = (code == 0 and active and clean and frames == args.frames
+    modern = int(name.split("_")[0]) >= 73
+    proof = re.findall(r"\[Modern\] scene frame=(\d+) mode=(\d+) changed=(\d+) rgb=(\d+)", text)
+    verified = not modern or ("[Modern] feature=" in text and "[Modern] ERROR" not in text and
+                              bool(proof) and all(int(p[2]) > 16 and int(p[3]) > 0 for p in proof))
+    passed = (verified and code == 0 and active and clean and frames == args.frames
               and (not args.capture or image_ok) and (not args.exercise or exercised))
-    return dict(sample=name, passed=passed, seconds=round(elapsed, 3), exit=code,
+    return dict(sample=name, predecessor=args.predecessor, passed=passed, scene=proof, seconds=round(elapsed, 3), exit=code,
                 gpu_assisted=args.gpu_assisted, device=hardware.group(1) if hardware else None,
                 validation=active, presented=frames, messages=messages, rebuilt=args.rebuilt,
                 exercise=args.exercise, controls=controls,
@@ -79,6 +89,7 @@ def main():
     parser.add_argument("--frames", type=int, help="Defaults to 8, or 36 with --exercise")
     parser.add_argument("--exercise", action="store_true", help="Cycle supported controls and require coverage")
     parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--predecessor", action="store_true", help="Use earlier NV / EXT interfaces in 102, 111 and 142")
     parser.add_argument("--only", type=int, nargs="+", help="Run the specified sample numbers")
     parser.add_argument("--visible", action="store_true", help="Show windows while testing")
     parser.add_argument("--capture", action="store_true", help="Save the last frame and reject flat colors")
@@ -98,7 +109,11 @@ def main():
     # Discover source directories, not executables. Missing build targets must fail.
     samples = {int(p.name.split("_")[0]): p.name for p in (ROOT / "examples").iterdir()
                if p.is_dir() and re.fullmatch(r"\d+_\w+", p.name)}
-    ids = sorted(set(args.only or (EXERCISE if args.exercise else samples)))
+    EXERCISE.update(n for n in samples if n >= 73)
+    selected = {102, 111, 142} if args.predecessor else EXERCISE if args.exercise else samples
+    ids = sorted(set(args.only or selected))
+    if args.predecessor and not set(ids) <= selected:
+        parser.error("no predecessor implementation for the selected sample")
     if args.exercise and not set(ids) <= EXERCISE:
         parser.error("selected sample does not have an exercise sequence")
     if not ids or set(ids) - samples.keys():

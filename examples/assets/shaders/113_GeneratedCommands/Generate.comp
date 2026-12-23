@@ -1,0 +1,16 @@
+#version 460
+layout(local_size_x=32) in;
+layout(push_constant) uniform Settings {
+    float time;
+    float aspect;
+    int mode;
+    float value;
+    vec4 data;
+} pc;
+layout(binding=0) buffer Jobs { uvec4 jobs[]; };
+void main(){
+    uint i=gl_LocalInvocationID.x;
+    uint stripe=(i*13u+uint(pc.time*8.))%32u;
+    uint w=(uint(pc.data.x)+31)/32;
+    jobs[i]=uvec4(stripe,(w+7)/8,(uint(pc.data.y)+7)/8,1);
+}
