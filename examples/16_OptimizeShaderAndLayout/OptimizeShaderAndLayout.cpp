@@ -6,7 +6,7 @@
 #include "Math/Vector4.h"
 #include "Math/Matrix4x4.h"
 
-#include "Loader/ImageLoader.h"
+#include "../common/SepiaLut.h"
 
 #include <vector>
 
@@ -170,36 +170,10 @@ private:
             m_ShaderTexture->perVertexAttributes
         );
 
-        // 生成LUT 3D图数据
         // 64mb
         // map image0 -> image1
-        int32 lutSize  = 256;
-        uint8* lutRGBA = new uint8[lutSize * lutSize * 4 * lutSize];
-        for (int32 x = 0; x < lutSize; ++x)
-        {
-            for (int32 y = 0; y < lutSize; ++y)
-            {
-                for (int32 z = 0; z < lutSize; ++z)
-                {
-                    int idx = (x + y * lutSize + z * lutSize * lutSize) * 4;
-                    int32 r = x * 1.0f / (lutSize - 1) * 255;
-                    int32 g = y * 1.0f / (lutSize - 1) * 255;
-                    int32 b = z * 1.0f / (lutSize - 1) * 255;
-                    // 怀旧PS滤镜，色调映射。
-                    r = 0.393f * r + 0.769f * g + 0.189f * b;
-                    g = 0.349f * r + 0.686f * g + 0.168f * b;
-                    b = 0.272f * r + 0.534f * g + 0.131f * b;
-                    lutRGBA[idx + 0] = MMath::Min(r, 255);
-                    lutRGBA[idx + 1] = MMath::Min(g, 255);
-                    lutRGBA[idx + 2] = MMath::Min(b, 255);
-                    lutRGBA[idx + 3] = 255;
-                }
-            }
-        }
-
-        // 创建Texture
         m_TexOrigin = vk_demo::DVKTexture::Create2D("assets/textures/game0.jpg", m_VulkanDevice, cmdBuffer);
-        m_Tex3DLut  = vk_demo::DVKTexture::Create3D(VK_FORMAT_R8G8B8A8_UNORM, lutRGBA, lutSize * lutSize * 4 * lutSize, lutSize, lutSize, lutSize, m_VulkanDevice, cmdBuffer);
+        m_Tex3DLut  = demo::CreateSepiaLut(m_VulkanDevice, cmdBuffer);
 
         delete cmdBuffer;
     }

@@ -246,11 +246,11 @@ private:
 
             for (int32 i = 0; i < m_TileCount; ++i)
             {
-                float tiltAngle = 90 - i * (maxTileAngle / (m_TileCount - 1)) - 180 / (m_TileCount * 2);
+                const float tiltAngle = 90.0f - (i + 0.5f) * maxTileAngle / m_TileCount;
 
                 for (int32 j = 0; j < m_TileCount; ++j)
                 {
-                    float panAngle = 0 - j * (360 / m_TileCount) - 360 / (m_TileCount * 2);
+                    const float panAngle = -(j + 0.5f) * 360.0f / m_TileCount;
 
                     Vector3 target;
                     target.x = lookAt.x + distance * MMath::Sin(panAngle * DEGREES_TO_RADIANS) * MMath::Cos(tiltAngle * DEGREES_TO_RADIANS);
@@ -305,11 +305,11 @@ private:
 
             for (int32 i = 0; i < m_TileCount; ++i)
             {
-                float tiltAngle = 90 - i * (maxTileAngle / (m_TileCount - 1)) - 180 / (m_TileCount * 2);
+                const float tiltAngle = 90.0f - (i + 0.5f) * maxTileAngle / m_TileCount;
 
                 for (int32 j = 0; j < m_TileCount; ++j)
                 {
-                    float panAngle = 0 - j * (360 / m_TileCount) - 360 / (m_TileCount * 2);
+                    const float panAngle = -(j + 0.5f) * 360.0f / m_TileCount;
 
                     Vector3 target;
                     target.x = lookAt.x + distance * MMath::Sin(panAngle * DEGREES_TO_RADIANS) * MMath::Cos(tiltAngle * DEGREES_TO_RADIANS);
@@ -479,27 +479,19 @@ private:
             xzZ = xzZ / xzL;
         }
 
-        float rotX = MMath::Acos(-xzZ) * 0.5;
+        float rotX = MMath::Acos(MMath::Clamp(-xzZ, -1.0f, 1.0f)) * 0.5f;
         if (xzX >= 0)
         {
             rotX = PI - rotX;
         }
-        rotX = 1.0 - rotX / PI;
+        rotX = 1.0f - rotX / PI;
+        const float rotY = 1.0f - MMath::Acos(MMath::Clamp(viewDir.y, -1.0f, 1.0f)) / PI;
 
-        if (viewDir.y <= -1)
-        {
-            viewDir.y = -1;
-        }
-        else if (viewDir.y >= 1)
-        {
-            viewDir.y = 1;
-        }
-        float rotY = 1.0 - MMath::Acos(viewDir.y) / PI;
-
-        float uScale = 1.0f / m_TileCount;
-        float vScale = 1.0f / m_TileCount;
-        float uStep  = int32(rotX * m_TileCount) * uScale;
-        float vStep  = int32(rotY * m_TileCount) * vScale;
+        const float uScale = 1.0f / m_TileCount;
+        const float vScale = 1.0f / m_TileCount;
+        // Azimuth wraps at the seam. The poles belong to the first and last rows.
+        const float uStep = (static_cast<int32>(rotX * m_TileCount) % m_TileCount) * uScale;
+        const float vStep = MMath::Clamp(static_cast<int32>(rotY * m_TileCount), 0, m_TileCount - 1) * vScale;
 
         Vector4 uvScale  = Vector4(uScale, vScale, uStep, vStep);
         Vector4 lightDir = -viewDir;

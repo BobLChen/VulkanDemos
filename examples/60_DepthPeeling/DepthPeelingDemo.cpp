@@ -96,9 +96,9 @@ private:
             ImGui::SliderFloat("Bias", &bias, 0, 100);
             m_PeelParam.y = bias / 100000;
 
-            int32 layer = m_PeelParam.z;
-            ImGui::SliderInt("Debug", &layer, 0, 5);
-            m_PeelParam.z = layer;
+            int32 layer = static_cast<int32>(m_PeelParam.z);
+            ImGui::SliderInt("Debug", &layer, 0, 6);
+            m_PeelParam.z = static_cast<float>(layer);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();
@@ -530,7 +530,7 @@ private:
         m_MVPParam.view  = m_ViewCamera.GetView();
         m_MVPParam.proj  = m_ViewCamera.GetProjection();
 
-        m_PeelParam.x = layer;
+        m_PeelParam.x = static_cast<float>(layer);
 
         material->BeginFrame();
         material->BeginObject();

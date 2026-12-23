@@ -89,7 +89,7 @@ namespace vk_demo
         descriptor.range  = size;
     }
 
-    void DVKBuffer::CopyFrom(void* data, VkDeviceSize size)
+    void DVKBuffer::CopyFrom(const void* data, VkDeviceSize size)
     {
         if (!mapped || !data || size > mappedSize)
         {

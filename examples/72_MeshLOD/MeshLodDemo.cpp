@@ -7,6 +7,7 @@
 #include "Math/Matrix4x4.h"
 
 #include "meshoptimizer.h"
+#include "../common/DemoLimits.h"
 
 #include <vector>
 
@@ -108,7 +109,7 @@ private:
             int32 totalCount = m_IndexBuffer->indexCount;
 
             ImGui::SliderInt("LOD", &m_LodIndex, 0, LOD_GROUP_SIZE - 1);
-            ImGui::Text("Tri:%d\n", m_LodGroups[m_LodIndex].count / 3);
+            ImGui::Text("Tri:%u\n", m_LodGroups[m_LodIndex].count / 3);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();
@@ -135,7 +136,7 @@ private:
             for (int32 p = 0; p < mesh->primitives.size(); ++p)
             {
                 vk_demo::DVKPrimitive* primitive = mesh->primitives[p];
-                uint32 indexStart = tempVertices.size() / VertexStride;
+                const uint32 indexStart = demo::CheckedUint32(tempVertices.size() / VertexStride);
 
                 for (int32 i = 0; i < primitive->vertices.size(); ++i)
                 {
@@ -210,21 +211,15 @@ private:
         );
 
         // Simplification
-        uint32 indexCount = indices.size();
-
+        const uint32 indexCount = demo::CheckedUint32(indices.size());
         m_LodGroups[0].start = 0;
-        m_LodGroups[0].count = indices.size();
-
-        float bias = 1.0f / LOD_GROUP_SIZE;
+        m_LodGroups[0].count = indexCount;
         for (int lodIdx = 1; lodIdx < LOD_GROUP_SIZE; ++lodIdx)
         {
-            float threshold = 1.0f - lodIdx * bias;
-            uint32 lodIndexCount = indexCount * threshold / 3 * 3;
-
-            std::vector<uint32> lodIndices;
-            lodIndices.resize(lodIndexCount);
-
-            uint32 realCount = meshopt_simplifySloppy(
+            const size_t targetTriangles = (indexCount / 3ull) * (LOD_GROUP_SIZE - lodIdx) / LOD_GROUP_SIZE;
+            const size_t lodIndexCount = targetTriangles * 3;
+            std::vector<uint32> lodIndices(lodIndexCount);
+            const size_t realCount = meshopt_simplifySloppy(
                 lodIndices.data(),
                 indices.data(),
                 indexCount,
@@ -233,15 +228,14 @@ private:
                 sizeof(float) * VertexStride,
                 lodIndexCount
             );
-            lodIndices.resize(realCount);
-
-            m_LodGroups[lodIdx].start = indices.size();
-            m_LodGroups[lodIdx].count = lodIndices.size();
-
-            for (int32 i = 0; i < lodIndices.size(); ++i)
+            if (realCount == 0)
             {
-                indices.push_back(lodIndices[i]);
+                m_LodGroups[lodIdx] = m_LodGroups[lodIdx - 1];
+                continue;
             }
+            m_LodGroups[lodIdx].start = demo::CheckedUint32(indices.size());
+            m_LodGroups[lodIdx].count = demo::CheckedUint32(realCount);
+            indices.insert(indices.end(), lodIndices.begin(), lodIndices.begin() + realCount);
         }
 
         m_VertexBuffer = vk_demo::DVKVertexBuffer::Create(m_VulkanDevice, cmdBuffer, vertices, { VertexAttribute::VA_Position, VertexAttribute::VA_Normal });
@@ -350,8 +344,8 @@ private:
 
         m_Material->BindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, 0);
 
-        int32 indexCount = m_LodGroups[m_LodIndex].count;
-        int32 indexStart = m_LodGroups[m_LodIndex].start;
+        const uint32 indexCount = m_LodGroups[m_LodIndex].count;
+        const uint32 indexStart = m_LodGroups[m_LodIndex].start;
 
         vkCmdBindVertexBuffers(commandBuffer, 0, 1, &(m_VertexBuffer->dvkBuffer->buffer), &(m_VertexBuffer->offset));
         vkCmdBindIndexBuffer(commandBuffer, m_IndexBuffer->dvkBuffer->buffer, 0, m_IndexBuffer->indexType);

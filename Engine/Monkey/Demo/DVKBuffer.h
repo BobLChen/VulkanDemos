@@ -67,7 +67,7 @@ namespace vk_demo
 
         void SetupDescriptor(VkDeviceSize size = VK_WHOLE_SIZE, VkDeviceSize offset = 0);
 
-        void CopyFrom(void* data, VkDeviceSize size);
+        void CopyFrom(const void* data, VkDeviceSize size);
 
         VkResult Flush(VkDeviceSize size = VK_WHOLE_SIZE, VkDeviceSize offset = 0);
 
