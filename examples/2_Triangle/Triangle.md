@@ -1,5 +1,7 @@
 # 绘制三角形
 
+> 本文保留早期实现的教学过程。当前构建方式、同步逻辑和检查步骤见[当前示例说明](README.md)。
+
 使用Vulkan绘制出一个三角形实属不易，由于Vulkan较底层，需要应用程序处理的事情较多。整个代码量估计可能在1200行左右，对于OpenGL、Directx11、WebGL等来讲，这个代码量还是比较庞大。本文只是简单阐述了整个流程，具体某个参数的含义未详细解释。建议可以阅读https://www.cnblogs.com/heitao/tag/Vulkan/或者https://vulkan-tutorial.com/文章。
 
 ## 潜规则
