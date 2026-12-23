@@ -2,7 +2,19 @@
 
 本页列出 1–72 号。继续阅读 [73–155 号现代 Vulkan 示例](common/modern/README.md)，或按 [扩展名与核心版本](../document/VULKAN_FEATURES.md) 查找对应程序。
 
-按编号阅读可以看到从手动创建 Vulkan 对象到使用引擎封装的变化。每个条目都链接到对应目录的运行方法、关键代码和画面检查步骤。
+按编号阅读可以看到从手动创建 Vulkan 对象到使用引擎封装的变化。每个条目都有原理、分步源码、对照实验与排查方法。点击教程里的源码行号可以跳到对应实现。
+
+| [![10_Pipelines](../preview/10_Pipelines.png)](10_Pipelines/README.md) | [![57_GodRay](../preview/57_GodRay.png)](57_GodRay/README.md) | [![72_MeshLOD](../preview/72_MeshLOD.png)](72_MeshLOD/README.md) |
+| :---: | :---: | :---: |
+| [10 · 同一网格的三条图形管线](10_Pipelines/README.md) | [57 · 径向散射光束](57_GodRay/README.md) | [72 · 网格简化与细节层级](72_MeshLOD/README.md) |
+
+## 怎样对照两端画面
+
+教程先展示 Windows 主图，展开下方的 Android 区域可查看手机截图。两端都使用验证程序回读的渲染图像。主图来自 GeForce RTX 4080，手机图来自 Adreno 740。相机宽高比、动画时刻和随机样本会影响画面。带有早期动画链接的示例还保留旧版操作记录。
+
+[57 号](57_GodRay/README.md) 和 [59 号](59_MotionBlur/README.md) 的手机图分别拍摄于最后的光源遮挡和运动矢量修正之前。两个示例的 Windows 图均已更新。
+
+[基础示例图集](../README.md#基础示例图集) · [Android 安装与验证](../document/BUILD_Android.md) · [截图目录](../preview) · [公共面板](common/ClassicPanel.h) · [背景绘制](common/ClassicBackdrop.h)
 
 [Windows 构建与验证](../document/BUILD_Windows.md) · [CMake 目标](CMakeLists.txt) · [公共渲染流程](../Engine/Monkey/Demo/DemoBase.cpp) · [着色器目录](assets/shaders/)
 
@@ -21,10 +33,10 @@
 cmake --build build --config Release --parallel 12
 python tools/compile_shaders.py
 python tools/validate_examples.py --only (1..72) --rebuilt --gpu-assisted --capture --frames 12
-python tools/validate_examples.py --exercise --frames 36 --logs build/validation/options
+python tools/validate_examples.py --only 1 6 8 9 10 12 13 14 17 19 20 22 24 26 27 28 29 30 31 32 33 34 35 36 37 38 39 41 42 43 45 48 52 53 55 56 60 64 65 66 67 68 69 70 71 72 --exercise --frames 36 --logs build/validation/options
 ```
 
-- 62 至 68 号需要 `VK_NV_ray_tracing`。63 至 68 号还使用描述符索引。71 号需要 NVIDIA SM 内建变量等扩展。
+- Windows 版 62 至 68 号需要 `VK_NV_ray_tracing`。63 至 68 号还使用描述符索引。71 号需要 NVIDIA SM 内建变量等扩展。Android 版使用 [KHR 光线查询](../Android/app/src/main/shaders/rayquery/query.comp) 和 [子组操作](../Android/app/src/main/shaders/71_ShuffleIntrinsics/shuffle.frag)。
 - 36 号需要多视图，39 至 40 号使用查询，46 至 48 号使用几何着色器，49 至 50 号使用曲面细分。实际可用功能由设备决定。
 - 目录中的 `compile.py` 重建本组二进制文件。若多个示例共用着色器，需使用文档链接指向的目录。1 号的着色器内嵌在 ImGui 渲染代码中。
 - 校验脚本记录每个进程的退出状态、成功呈现次数、警告与错误，并可回读末帧。单色检查不能判断艺术效果，也不能覆盖面板的全部参数组合。
@@ -35,7 +47,7 @@ python tools/validate_examples.py --exercise --frames 36 --logs build/validation
 
 | 示例 | 主题 | 观察重点 |
 | --- | --- | --- |
-| [1_HelloIMGUI](1_HelloIMGUI/README.md) | ImGui 窗口与 Vulkan 呈现 | 从空窗口开始，观察一帧中的控件状态怎样变成 Vulkan 绘制命令。 |
+| [1_HelloIMGUI](1_HelloIMGUI/README.md) | ImGui 窗口与 Vulkan 呈现 | 拖动进度滑块，追踪刻度、指针与绘制列表怎样一起更新。 |
 | [2_Triangle](2_Triangle/README.md) | 旋转的彩色三角形 | 直接使用 Vulkan 创建一个可持续旋转的索引三角形，认识交换链与渲染通道的关系。 |
 | [3_DemoBase](3_DemoBase/README.md) | 提取公共渲染流程 | 用 DemoBase 重现 2 号的画面，找出示例代码和引擎之间的职责边界。 |
 | [4_OptimizeBuffer](4_OptimizeBuffer/README.md) | 统一缓冲区管理 | 把三角形的内存分配、绑定和映射交给 DVKBuffer。 |
@@ -131,7 +143,7 @@ python tools/validate_examples.py --exercise --frames 36 --logs build/validation
 | [59_MotionBlur](59_MotionBlur/README.md) | 速度缓冲与运动模糊 | 通过相邻帧的变换估计屏幕速度，让风车叶片沿运动方向产生模糊。 |
 | [60_DepthPeeling](60_DepthPeeling/README.md) | 深度剥离透明合成 | 分层捕获透明模型的前后表面，观察重叠几何的合成顺序。 |
 
-## CPU 与 NVIDIA 光线追踪
+## CPU 与硬件光线追踪
 
 | 示例 | 主题 | 观察重点 |
 | --- | --- | --- |
@@ -150,5 +162,5 @@ python tools/validate_examples.py --exercise --frames 36 --logs build/validation
 | --- | --- | --- |
 | [69_TileBasedForwardRendering](69_TileBasedForwardRendering/README.md) | 分块前向光照 | 在屏幕分块内筛选可见灯光，让片元阶段只遍历本块的灯光列表。 |
 | [70_SDFFont](70_SDFFont/README.md) | 有符号距离场字体 | 用距离纹理绘制可调边缘、描边、发光和阴影的字符。 |
-| [71_ShuffleIntrinsics](71_ShuffleIntrinsics/README.md) | 子组与硬件执行单元可视化 | 把片元执行时的子组调用号、Warp 和 SM 编号映射到屏幕颜色。 |
+| [71_ShuffleIntrinsics](71_ShuffleIntrinsics/README.md) | 子组与硬件执行单元可视化 | 按实际子组大小绘制色标，区分通道号、执行单元与首个活动调用。 |
 | [72_MeshLOD](72_MeshLOD/README.md) | 网格简化与细节层级 | 为同一个猴头模型准备多组索引，比较三角形预算与轮廓保真度。 |

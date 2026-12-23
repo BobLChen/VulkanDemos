@@ -1,6 +1,10 @@
 # VulkanDemos
 
-[原有 1–72 号](examples/README.md) · [73–155 号图文教程](examples/common/modern/README.md) · [现代示例图集](#现代示例图集) · [Vulkan 特性逐项对照](document/VULKAN_FEATURES.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [Android 构建与真机校验](document/BUILD_Android.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
+[1–72 号图文教程](examples/README.md) · [基础示例图集](#基础示例图集) · [73–155 号图文教程](examples/common/modern/README.md) · [现代示例图集](#现代示例图集) · [Vulkan 特性逐项对照](document/VULKAN_FEATURES.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [Android 构建与真机校验](document/BUILD_Android.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
+
+| [![43_ComputeParticles](preview/43_ComputeParticles.png)](examples/43_ComputeParticles/README.md) | [![46_GeometryHouse](preview/46_GeometryHouse.png)](examples/46_GeometryHouse/README.md) | [![67_RTXRayTracingMonteCarlo](preview/67_RTXRayTracingMonteCarlo.png)](examples/67_RTXRayTracingMonteCarlo/README.md) |
+| :---: | :---: | :---: |
+| [43 · 计算粒子与顶点缓冲共享](examples/43_ComputeParticles/README.md) | [46 · 几何着色器生成小屋](examples/46_GeometryHouse/README.md) | [67 · 蒙特卡洛逐帧累积](examples/67_RTXRayTracingMonteCarlo/README.md) |
 
 第一次运行可以从 [1 号 ImGui 窗口](examples/1_HelloIMGUI/README.md) 和 [2 号三角形](examples/2_Triangle/README.md) 开始。3 至 8 号逐步引入公共框架。后续示例按主题覆盖模型与材质、离屏渲染、阴影、动画、计算、光线追踪和网格简化。
 
@@ -18,7 +22,7 @@ cmake --build build --config Release --parallel 12
 .\build\examples\Release\2_Triangle.exe
 ```
 
-工程要求 CMake 3.14 或更高版本。Windows 原有示例使用 C++11，常规示例使用 Vulkan 1.1。73 号起使用 C++17 和 Vulkan SDK 1.4.370 或更新的头文件，运行需要 Vulkan 1.3 或 1.4 及各例要求的功能。只编译原有项目可在配置时加 `-DVULKAN_MODERN=OFF`。62 至 68 号依赖 `VK_NV_ray_tracing`，71 号需要 NVIDIA 的 SM 内建变量扩展。使用验证脚本前请确认 SDK 的 `Bin` 目录已加入当前终端的 `PATH`。
+工程要求 CMake 3.14 或更高版本。Windows 原有示例使用 C++11，常规示例使用 Vulkan 1.1。73 号起使用 C++17 和 Vulkan SDK 1.4.370 或更新的头文件，运行需要 Vulkan 1.3 或 1.4 及各例要求的功能。只编译原有项目可在配置时加 `-DVULKAN_MODERN=OFF`。Windows 版 62 至 68 号依赖 `VK_NV_ray_tracing`，71 号需要 NVIDIA 的 SM 内建变量扩展。Android 版 62–68 号使用 KHR 光线查询，71 号使用子组基本操作。使用验证脚本前请确认 SDK 的 `Bin` 目录已加入当前终端的 `PATH`。
 
 ```powershell
 python tools/validate_examples.py --only 1 2 --frames 12 --capture
@@ -28,254 +32,109 @@ python tools/validate_examples.py --only 73 74 105 --rebuilt --exercise --captur
 
 ## English
 
-The [original 72 examples](examples/README.md) and [83 modern lessons](examples/common/modern/README.md) cover 155 Windows targets. Android includes 96 of them. Modern targets require C++17, Vulkan SDK headers 1.4.370 or newer and a device with the required Vulkan 1.3 or 1.4 features. Use `-DVULKAN_MODERN=OFF` to build only the original targets. The commands above configure a Visual Studio 2022 x64 build and start the triangle. Run the validation scripts from the repository root. GPU-assisted validation requires Vulkan 1.2 and the corresponding validation layer features. Samples 62–68 and 71 require NVIDIA-specific extensions.
+The [original 72 examples](examples/README.md) and [83 modern lessons](examples/common/modern/README.md) cover 155 Windows targets. Android includes 96 of them. Modern targets require C++17, Vulkan SDK headers 1.4.370 or newer and a device with the required Vulkan 1.3 or 1.4 features. Use `-DVULKAN_MODERN=OFF` to build only the original targets. The commands above configure a Visual Studio 2022 x64 build and start the triangle. Run the validation scripts from the repository root. GPU-assisted validation requires Vulkan 1.2 and the corresponding validation layer features. On Windows, samples 62–68 and 71 require NVIDIA-specific extensions. On Android these lessons use KHR ray queries and subgroup operations. Each of the first 72 tutorials includes both desktop and device captures.
 
-## 示例与原始预览 / Examples
+## 基础示例图集
 
-点击标题即可查看当前代码导读和检查步骤。下方保留项目原有的预览与博客链接。
+从下面的主题进入 1–72 号教程。点击主图查看分步实现，点击「Android 真机」查看手机原图。也可以[按问题选例](examples/README.md#按问题选例)，或[浏览全部截图](preview)。
 
-### [1_HelloIMGUI](examples/1_HelloIMGUI/README.md)
+<details>
+<summary>1–8　窗口、三角形与基础资源（8 篇）</summary>
 
-### [2_Triangle](examples/2_Triangle/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/07/28/2_Triangle/)
-![2_Triangle](preview/2_Triangle.jpg)
+| [![1_HelloIMGUI](preview/1_HelloIMGUI.png)](examples/1_HelloIMGUI/README.md)<br>[1 · ImGui 窗口与 Vulkan 呈现](examples/1_HelloIMGUI/README.md)<br>[Android 真机](preview/1_HelloIMGUI_Android.png) | [![2_Triangle](preview/2_Triangle.png)](examples/2_Triangle/README.md)<br>[2 · 旋转的彩色三角形](examples/2_Triangle/README.md)<br>[Android 真机](preview/2_Triangle_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/07/28/2_Triangle/) | [![3_DemoBase](preview/3_DemoBase.png)](examples/3_DemoBase/README.md)<br>[3 · 提取公共渲染流程](examples/3_DemoBase/README.md)<br>[Android 真机](preview/3_DemoBase_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/01/3_DemoBase/) |
+| :---: | :---: | :---: |
+| [![4_OptimizeBuffer](preview/4_OptimizeBuffer.png)](examples/4_OptimizeBuffer/README.md)<br>[4 · 统一缓冲区管理](examples/4_OptimizeBuffer/README.md)<br>[Android 真机](preview/4_OptimizeBuffer_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/01/4_OptimizeBuffer/) | [![5_OptimizeCommandBuffer](preview/5_OptimizeCommandBuffer.png)](examples/5_OptimizeCommandBuffer/README.md)<br>[5 · 封装一次性传输命令](examples/5_OptimizeCommandBuffer/README.md)<br>[Android 真机](preview/5_OptimizeCommandBuffer_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/01/5_OptimizeCommandBuffer/) | [![6_ImageGUI](preview/6_ImageGUI.png)](examples/6_ImageGUI/README.md)<br>[6 · 用界面控制三角形](examples/6_ImageGUI/README.md)<br>[Android 真机](preview/6_ImageGUI_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/01/6_ImageGUI/) |
+| [![7_UniformBuffer](preview/7_UniformBuffer.png)](examples/7_UniformBuffer/README.md)<br>[7 · 片元着色器的数值参数](examples/7_UniformBuffer/README.md)<br>[Android 真机](preview/7_UniformBuffer_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/02/7_UniformBuffer/) | [![8_OptimizeVertexIndexBuffer](preview/8_OptimizeVertexIndexBuffer.png)](examples/8_OptimizeVertexIndexBuffer/README.md)<br>[8 · 封装顶点与索引缓冲](examples/8_OptimizeVertexIndexBuffer/README.md)<br>[Android 真机](preview/8_OptimizeVertexIndexBuffer_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/02/8_OptimizeVertexIndexBuffer/) |  |
 
-### [3_DemoBase](examples/3_DemoBase/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/01/3_DemoBase/)
+</details>
 
-### [4_OptimizeBuffer](examples/4_OptimizeBuffer/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/01/4_OptimizeBuffer/)
+<details>
+<summary>9–16　网格、管线与纹理（8 篇）</summary>
 
-### [5_OptimizeCommandBuffer](examples/5_OptimizeCommandBuffer/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/01/5_OptimizeCommandBuffer/)
+| [![9_LoadMesh](preview/9_LoadMesh.png)](examples/9_LoadMesh/README.md)<br>[9 · 从 OBJ 载入网格](examples/9_LoadMesh/README.md)<br>[Android 真机](preview/9_LoadMesh_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/02/9_LoadMesh/) | [![10_Pipelines](preview/10_Pipelines.png)](examples/10_Pipelines/README.md)<br>[10 · 同一网格的三条图形管线](examples/10_Pipelines/README.md)<br>[Android 真机](preview/10_Pipelines_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/02/10_Pipelines/) | [![11_Texture](preview/11_Texture.png)](examples/11_Texture/README.md)<br>[11 · 皮肤纹理和预积分光照](examples/11_Texture/README.md)<br>[Android 真机](preview/11_Texture_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/02/11_Texture/) |
+| :---: | :---: | :---: |
+| [![12_PushConstants](preview/12_PushConstants.png)](examples/12_PushConstants/README.md)<br>[12 · 逐网格推送常量](examples/12_PushConstants/README.md)<br>[Android 真机](preview/12_PushConstants_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/12/12_PushConstants/#more) | [![13_DynamicUniformBuffer](preview/13_DynamicUniformBuffer.png)](examples/13_DynamicUniformBuffer/README.md)<br>[13 · 动态统一缓冲偏移](examples/13_DynamicUniformBuffer/README.md)<br>[Android 真机](preview/13_DynamicUniformBuffer_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/15/13_DynamicUniformBuffer/#more) | [![14_TextureArray](preview/14_TextureArray.png)](examples/14_TextureArray/README.md)<br>[14 · 纹理数组与地形混合](examples/14_TextureArray/README.md)<br>[Android 真机](preview/14_TextureArray_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/19/14_TextureArray/#more) |
+| [![15_Texture3D](preview/15_Texture3D.png)](examples/15_Texture3D/README.md)<br>[15 · 三维颜色查找表](examples/15_Texture3D/README.md)<br>[Android 真机](preview/15_Texture3D_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/23/15_Texture3D/#more) | [![16_OptimizeShaderAndLayout](preview/16_OptimizeShaderAndLayout.png)](examples/16_OptimizeShaderAndLayout/README.md)<br>[16 · 着色器反射与管线布局](examples/16_OptimizeShaderAndLayout/README.md)<br>[Android 真机](preview/16_OptimizeShaderAndLayout_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/08/27/16_OptimizeShaderAndLayout/#more) |  |
 
-### [6_ImageGUI](examples/6_ImageGUI/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/01/6_ImageGUI/)
-![6_ImageGUI](preview/6_ImageGUI.jpg)
+</details>
 
-### [7_UniformBuffer](examples/7_UniformBuffer/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/02/7_UniformBuffer/)
-![7_UniformBuffer](preview/7_UniformBuffer.jpg)
+<details>
+<summary>17–25　附件、材质与后处理（9 篇）</summary>
 
-### [8_OptimizeVertexIndexBuffer](examples/8_OptimizeVertexIndexBuffer/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/02/8_OptimizeVertexIndexBuffer/)
+| [![17_InputAttachments](preview/17_InputAttachments.png)](examples/17_InputAttachments/README.md)<br>[17 · 输入附件与子通道](examples/17_InputAttachments/README.md)<br>[Android 真机](preview/17_InputAttachments_Android.png) | [![18_DeferredShading](preview/18_DeferredShading.png)](examples/18_DeferredShading/README.md)<br>[18 · 延迟着色与位置附件](examples/18_DeferredShading/README.md)<br>[Android 真机](preview/18_DeferredShading_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/09/09/18_DeferredShading/#more) | [![19_OptimizeDeferredShading](preview/19_OptimizeDeferredShading.png)](examples/19_OptimizeDeferredShading/README.md)<br>[19 · 由深度重建位置](examples/19_OptimizeDeferredShading/README.md)<br>[Android 真机](preview/19_OptimizeDeferredShading_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/09/14/19_OptimizeDeferredShading/#more) |
+| :---: | :---: | :---: |
+| [![20_Material](preview/20_Material.png)](examples/20_Material/README.md)<br>[20 · 用材质管理延迟着色](examples/20_Material/README.md)<br>[Android 真机](preview/20_Material_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/09/20/20_Material/#more) | [![21_Stencil](preview/21_Stencil.png)](examples/21_Stencil/README.md)<br>[21 · 模板缓冲与遮罩](examples/21_Stencil/README.md)<br>[Android 真机](preview/21_Stencil_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/09/27/21_Stencil/#more) | [![22_RenderTarget](preview/22_RenderTarget.png)](examples/22_RenderTarget/README.md)<br>[22 · 离屏渲染与滤镜库](examples/22_RenderTarget/README.md)<br>[Android 真机](preview/22_RenderTarget_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/10/05/22_RenderTarget/#more) |
+| [![23_OptimizeRenderTarget](preview/23_OptimizeRenderTarget.png)](examples/23_OptimizeRenderTarget/README.md)<br>[23 · 封装离屏目标与四色滤镜](examples/23_OptimizeRenderTarget/README.md)<br>[Android 真机](preview/23_OptimizeRenderTarget_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/10/13/23_OptimizeRenderTarget/#more) | [![24_EdgeDetect](preview/24_EdgeDetect.png)](examples/24_EdgeDetect/README.md)<br>[24 · 基于法线的边缘检测](examples/24_EdgeDetect/README.md)<br>[Android 真机](preview/24_EdgeDetect_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/10/19/24_NormalEdge/#more) | [![25_Bloom](preview/25_Bloom.png)](examples/25_Bloom/README.md)<br>[25 · 亮区提取和泛光](examples/25_Bloom/README.md)<br>[Android 真机](preview/25_Bloom_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/10/26/25_Bloom/#more) |
 
-### [9_LoadMesh](examples/9_LoadMesh/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/02/9_LoadMesh/)
-![9_LoadMesh](preview/9_LoadMesh.jpg)
+</details>
 
-### [10_Pipelines](examples/10_Pipelines/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/02/10_Pipelines/)
-![10_Pipelines](preview/10_Pipelines.jpg)
+<details>
+<summary>26–30　骨骼动画与实例（5 篇）</summary>
 
-### [11_Texture](examples/11_Texture/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/02/11_Texture/)
-![11_Texture](preview/11_Texture.jpg)
+| [![26_SkeletonMatrix4x4](preview/26_SkeletonMatrix4x4.png)](examples/26_SkeletonMatrix4x4/README.md)<br>[26 · 矩阵骨骼蒙皮](examples/26_SkeletonMatrix4x4/README.md)<br>[Android 真机](preview/26_SkeletonMatrix4x4_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/11/06/26_Skeleton/#more) | [![27_SkeletonPackIndexWeight](preview/27_SkeletonPackIndexWeight.png)](examples/27_SkeletonPackIndexWeight/README.md)<br>[27 · 打包骨骼索引和权重](examples/27_SkeletonPackIndexWeight/README.md)<br>[Android 真机](preview/27_SkeletonPackIndexWeight_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/11/13/27_SkeletonPackIndexWeight/#more) | [![28_SkeletonQuat](preview/28_SkeletonQuat.png)](examples/28_SkeletonQuat/README.md)<br>[28 · 双四元数蒙皮](examples/28_SkeletonQuat/README.md)<br>[Android 真机](preview/28_SkeletonQuat_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/11/29/28_SkeletonQuat/#more) |
+| :---: | :---: | :---: |
+| [![29_SkinInTexture](preview/29_SkinInTexture.png)](examples/29_SkinInTexture/README.md)<br>[29 · 将骨骼动画烘焙为纹理](examples/29_SkinInTexture/README.md)<br>[Android 真机](preview/29_SkinInTexture_Android.png) · [原博客](http://xiaopengyou.fun/public/2019/12/12/29_SkinInTexture/#more) | [![30_SkinInstance](preview/30_SkinInstance.png)](examples/30_SkinInstance/README.md)<br>[30 · 实例化骨骼动画](examples/30_SkinInstance/README.md)<br>[Android 真机](preview/30_SkinInstance_Android.png) |  |
 
-### [12_PushConstants](examples/12_PushConstants/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/12/12_PushConstants/#more)
-![12_PushConstants](preview/12_PushConstants.jpg)
+</details>
 
-### [13_DynamicUniformBuffer](examples/13_DynamicUniformBuffer/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/15/13_DynamicUniformBuffer/#more)
-![13_DynamicUniformBuffer](preview/13_DynamicUniformBuffer.jpg)
+<details>
+<summary>31–33　抗锯齿与实例绘制（3 篇）</summary>
 
-### [14_TextureArray](examples/14_TextureArray/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/19/14_TextureArray/#more)
-![14_TextureArray](preview/14_TextureArray.jpg)
+| [![31_MSAA](preview/31_MSAA.png)](examples/31_MSAA/README.md)<br>[31 · 多重采样抗锯齿](examples/31_MSAA/README.md)<br>[Android 真机](preview/31_MSAA_Android.png) | [![32_FXAA](preview/32_FXAA.png)](examples/32_FXAA/README.md)<br>[32 · 屏幕空间快速近似抗锯齿](examples/32_FXAA/README.md)<br>[Android 真机](preview/32_FXAA_Android.png) | [![33_InstanceDraw](preview/33_InstanceDraw.png)](examples/33_InstanceDraw/README.md)<br>[33 · 实例化绘制](examples/33_InstanceDraw/README.md)<br>[Android 真机](preview/33_InstanceDraw_Android.png) |
+| :---: | :---: | :---: |
 
-### [15_Texture3D](examples/15_Texture3D/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/23/15_Texture3D/#more)
-![15_Texture3D](preview/15_Texture3D.jpg)
+</details>
 
-### [16_OptimizeShaderAndLayout](examples/16_OptimizeShaderAndLayout/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/08/27/16_OptimizeShaderAndLayout/#more)
+<details>
+<summary>34–40　阴影、间接绘制与查询（7 篇）</summary>
 
-### [17_InputAttachments](examples/17_InputAttachments/README.md)
-![17_InputAttachments](preview/17_InputAttachments.jpg)
+| [![34_SimpleShadow](preview/34_SimpleShadow.png)](examples/34_SimpleShadow/README.md)<br>[34 · 基础阴影映射](examples/34_SimpleShadow/README.md)<br>[Android 真机](preview/34_SimpleShadow_Android.png) | [![35_PCFShadow](preview/35_PCFShadow.png)](examples/35_PCFShadow/README.md)<br>[35 · PCF 软阴影](examples/35_PCFShadow/README.md)<br>[Android 真机](preview/35_PCFShadow_Android.png) | [![36_OmniShadow](preview/36_OmniShadow.png)](examples/36_OmniShadow/README.md)<br>[36 · 多视图全向阴影](examples/36_OmniShadow/README.md)<br>[Android 真机](preview/36_OmniShadow_Android.png) |
+| :---: | :---: | :---: |
+| [![37_CascadedShadow](preview/37_CascadedShadow.png)](examples/37_CascadedShadow/README.md)<br>[37 · 四级级联阴影](examples/37_CascadedShadow/README.md)<br>[Android 真机](preview/37_CascadedShadow_Android.png) | [![38_IndirectDraw](preview/38_IndirectDraw.png)](examples/38_IndirectDraw/README.md)<br>[38 · 间接索引绘制](examples/38_IndirectDraw/README.md)<br>[Android 真机](preview/38_IndirectDraw_Android.png) | [![39_OcclusionQueries](preview/39_OcclusionQueries.png)](examples/39_OcclusionQueries/README.md)<br>[39 · 遮挡查询](examples/39_OcclusionQueries/README.md)<br>[Android 真机](preview/39_OcclusionQueries_Android.png) |
+| [![40_QueryStatistics](preview/40_QueryStatistics.png)](examples/40_QueryStatistics/README.md)<br>[40 · 图形管线统计](examples/40_QueryStatistics/README.md)<br>[Android 真机](preview/40_QueryStatistics_Android.png) |  |  |
 
-### [18_DeferredShading](examples/18_DeferredShading/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/09/09/18_DeferredShading/#more)
-- Albedo:VK_FORMAT_R8G8B8A8_UNORM
-- Normal:VK_FORMAT_R16G16B16A16_SFLOAT
-- Position:VK_FORMAT_R16G16B16A16_SFLOAT
-![18_DeferredShading](preview/18_DeferredShading.jpg)
+</details>
 
-### [19_OptimizeDeferredShading](examples/19_OptimizeDeferredShading/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/09/14/19_OptimizeDeferredShading/#more)
-- Albedo: VK_FORMAT_R8G8B8A8_UNORM
-- Normal: VK_FORMAT_R8G8B8A8_UNORM
-- Position: Reconstructing world space position from depth buffer
-![19_OptimizeDeferredShading](preview/19_OptimizeDeferredShading_1.jpg)
+<details>
+<summary>41–50　计算、几何和细分着色器（10 篇）</summary>
 
-### [20_Material](examples/20_Material/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/09/20/20_Material/#more)
+| [![41_ComputeShader](preview/41_ComputeShader.png)](examples/41_ComputeShader/README.md)<br>[41 · 计算着色器图像处理](examples/41_ComputeShader/README.md)<br>[Android 真机](preview/41_ComputeShader_Android.png) | [![42_OptimizeComputeShader](preview/42_OptimizeComputeShader.png)](examples/42_OptimizeComputeShader/README.md)<br>[42 · 封装计算管线和描述符](examples/42_OptimizeComputeShader/README.md)<br>[Android 真机](preview/42_OptimizeComputeShader_Android.png) | [![43_ComputeParticles](preview/43_ComputeParticles.png)](examples/43_ComputeParticles/README.md)<br>[43 · 计算粒子与顶点缓冲共享](examples/43_ComputeParticles/README.md)<br>[Android 真机](preview/43_ComputeParticles_Android.png) |
+| :---: | :---: | :---: |
+| [![44_ComputeRaytracing](preview/44_ComputeRaytracing.png)](examples/44_ComputeRaytracing/README.md)<br>[44 · 计算着色器光线追踪](examples/44_ComputeRaytracing/README.md)<br>[Android 真机](preview/44_ComputeRaytracing_Android.png) | [![45_ComputeFrustum](preview/45_ComputeFrustum.png)](examples/45_ComputeFrustum/README.md)<br>[45 · 计算着色器视锥剔除](examples/45_ComputeFrustum/README.md)<br>[Android 真机](preview/45_ComputeFrustum_Android.png) | [![46_GeometryHouse](preview/46_GeometryHouse.png)](examples/46_GeometryHouse/README.md)<br>[46 · 几何着色器生成小屋](examples/46_GeometryHouse/README.md)<br>[Android 真机](preview/46_GeometryHouse_Android.png) |
+| [![47_DebugNormal](preview/47_DebugNormal.png)](examples/47_DebugNormal/README.md)<br>[47 · 法线方向可视化](examples/47_DebugNormal/README.md)<br>[Android 真机](preview/47_DebugNormal_Android.png) | [![48_GeometryOmniShadow](preview/48_GeometryOmniShadow.png)](examples/48_GeometryOmniShadow/README.md)<br>[48 · 几何着色器全向阴影](examples/48_GeometryOmniShadow/README.md)<br>[Android 真机](preview/48_GeometryOmniShadow_Android.png) | [![49_SimpleTessellation](preview/49_SimpleTessellation.png)](examples/49_SimpleTessellation/README.md)<br>[49 · 三种细分域的线框](examples/49_SimpleTessellation/README.md)<br>[Android 真机](preview/49_SimpleTessellation_Android.png) |
+| [![50_PNTessellation](preview/50_PNTessellation.png)](examples/50_PNTessellation/README.md)<br>[50 · PN 三角形曲面细分](examples/50_PNTessellation/README.md)<br>[Android 真机](preview/50_PNTessellation_Android.png) |  |  |
 
-### [21_Stencil](examples/21_Stencil/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/09/27/21_Stencil/#more)
-![21_Stencil](preview/21_Stencil.jpg)
+</details>
 
-### [22_RenderTarget](examples/22_RenderTarget/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/10/05/22_RenderTarget/#more)
-![22_RenderTarget](preview/22_RenderTarget.gif)
+<details>
+<summary>51–60　场景交互与多阶段渲染（10 篇）</summary>
 
-### [23_OptimizeRenderTarget](examples/23_OptimizeRenderTarget/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/10/13/23_OptimizeRenderTarget/#more)
+| [![51_Pick](preview/51_Pick.png)](examples/51_Pick/README.md)<br>[51 · 鼠标射线拾取](examples/51_Pick/README.md)<br>[Android 真机](preview/51_Pick_Android.png) | [![52_HDRPipeline](preview/52_HDRPipeline.png)](examples/52_HDRPipeline/README.md)<br>[52 · 高动态范围后处理](examples/52_HDRPipeline/README.md)<br>[Android 真机](preview/52_HDRPipeline_Android.png) | [![53_SSAO](preview/53_SSAO.png)](examples/53_SSAO/README.md)<br>[53 · 计算着色器屏幕空间环境光遮蔽](examples/53_SSAO/README.md)<br>[Android 真机](preview/53_SSAO_Android.png) |
+| :---: | :---: | :---: |
+| [![54_ThreadedRendering](preview/54_ThreadedRendering.png)](examples/54_ThreadedRendering/README.md)<br>[54 · 多线程录制次级命令缓冲](examples/54_ThreadedRendering/README.md)<br>[Android 真机](preview/54_ThreadedRendering_Android.png) | [![55_PBR_DirectLighting](preview/55_PBR_DirectLighting.png)](examples/55_PBR_DirectLighting/README.md)<br>[55 · 直接光照下的物理材质](examples/55_PBR_DirectLighting/README.md)<br>[Android 真机](preview/55_PBR_DirectLighting_Android.png) | [![56_PBR_IBL](preview/56_PBR_IBL.png)](examples/56_PBR_IBL/README.md)<br>[56 · 基于图像的环境光照](examples/56_PBR_IBL/README.md)<br>[Android 真机](preview/56_PBR_IBL_Android.png) |
+| [![57_GodRay](preview/57_GodRay.png)](examples/57_GodRay/README.md)<br>[57 · 径向散射光束](examples/57_GodRay/README.md)<br>[Android 真机](preview/57_GodRay_Android.png) | [![58_Imposter](preview/58_Imposter.png)](examples/58_Imposter/README.md)<br>[58 · 多视角替身纹理](examples/58_Imposter/README.md)<br>[Android 真机](preview/58_Imposter_Android.png) | [![59_MotionBlur](preview/59_MotionBlur.png)](examples/59_MotionBlur/README.md)<br>[59 · 速度缓冲与运动模糊](examples/59_MotionBlur/README.md)<br>[Android 真机](preview/59_MotionBlur_Android.png) |
+| [![60_DepthPeeling](preview/60_DepthPeeling.png)](examples/60_DepthPeeling/README.md)<br>[60 · 深度剥离透明合成](examples/60_DepthPeeling/README.md)<br>[Android 真机](preview/60_DepthPeeling_Android.png) |  |  |
 
-### [24_EdgeDetect](examples/24_EdgeDetect/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/10/19/24_NormalEdge/#more)
-![24_EdgeDetect](preview/24_NormalEdge.jpg)
+</details>
 
-### [25_Bloom](examples/25_Bloom/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/10/26/25_Bloom/#more)
-![25_Bloom](preview/25_Bloom.jpg)
+<details>
+<summary>61–68　CPU 与硬件光线追踪（8 篇）</summary>
 
-### [26_SkeletonMatrix4x4](examples/26_SkeletonMatrix4x4/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/11/06/26_Skeleton/#more)
-![26_Skeleton](preview/26_Skeleton.gif)
+| [![61_CPURayTracing](preview/61_CPURayTracing.png)](examples/61_CPURayTracing/README.md)<br>[61 · CPU 光线追踪与纹理展示](examples/61_CPURayTracing/README.md)<br>[Android 真机](preview/61_CPURayTracing_Android.png) | [![62_RTXRayTracingBasic](preview/62_RTXRayTracingBasic.png)](examples/62_RTXRayTracingBasic/README.md)<br>[62 · 硬件光追的最小三角形](examples/62_RTXRayTracingBasic/README.md)<br>[Android 真机](preview/62_RTXRayTracingBasic_Android.png) | [![63_RTXRayTracingMesh](preview/63_RTXRayTracingMesh.png)](examples/63_RTXRayTracingMesh/README.md)<br>[63 · 光追加载 glTF 场景](examples/63_RTXRayTracingMesh/README.md)<br>[Android 真机](preview/63_RTXRayTracingMesh_Android.png) |
+| :---: | :---: | :---: |
+| [![64_RTXRayTracingSimple](preview/64_RTXRayTracingSimple.png)](examples/64_RTXRayTracingSimple/README.md)<br>[64 · 随机采样和多次反弹](examples/64_RTXRayTracingSimple/README.md)<br>[Android 真机](preview/64_RTXRayTracingSimple_Android.png) | [![65_RTXRayTracingReflection](preview/65_RTXRayTracingReflection.png)](examples/65_RTXRayTracingReflection/README.md)<br>[65 · 反射与材质散射](examples/65_RTXRayTracingReflection/README.md)<br>[Android 真机](preview/65_RTXRayTracingReflection_Android.png) | [![66_RTXRayTracingHitGroup](preview/66_RTXRayTracingHitGroup.png)](examples/66_RTXRayTracingHitGroup/README.md)<br>[66 · 多个命中组与材质分派](examples/66_RTXRayTracingHitGroup/README.md)<br>[Android 真机](preview/66_RTXRayTracingHitGroup_Android.png) |
+| [![67_RTXRayTracingMonteCarlo](preview/67_RTXRayTracingMonteCarlo.png)](examples/67_RTXRayTracingMonteCarlo/README.md)<br>[67 · 蒙特卡洛逐帧累积](examples/67_RTXRayTracingMonteCarlo/README.md)<br>[Android 真机](preview/67_RTXRayTracingMonteCarlo_Android.png) | [![68_RTXPathTracing](preview/68_RTXPathTracing.png)](examples/68_RTXPathTracing/README.md)<br>[68 · 路径追踪与多重重要性采样](examples/68_RTXPathTracing/README.md)<br>[Android 真机](preview/68_RTXPathTracing_Android.png) |  |
 
-### [27_SkeletonPackIndexWeight](examples/27_SkeletonPackIndexWeight/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/11/13/27_SkeletonPackIndexWeight/#more)
-- Pack 4 bone index(uint32) to 1 UInt32
-- Pack 4 bone weight(float) to 2 UInt32
-Reduce 5 float per vertex
+</details>
 
-### [28_SkeletonQuat](examples/28_SkeletonQuat/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/11/29/28_SkeletonQuat/#more)
-- Dual quat animation, reduce 8 float per bone. From matrix4x4 to 2 vector.
-![28_SkeletonDualQuat](preview/28_SkeletonDualQuat.gif)
+<details>
+<summary>69–72　分块光照、字体与细节层级（4 篇）</summary>
 
-### [29_SkinInTexture](examples/29_SkinInTexture/README.md)
-[博客地址](http://xiaopengyou.fun/public/2019/12/12/29_SkinInTexture/#more)
-- Store skeleton datas in texture and used in vertex shader.
+| [![69_TileBasedForwardRendering](preview/69_TileBasedForwardRendering.png)](examples/69_TileBasedForwardRendering/README.md)<br>[69 · 分块前向光照](examples/69_TileBasedForwardRendering/README.md)<br>[Android 真机](preview/69_TileBasedForwardRendering_Android.png) | [![70_SDFFont](preview/70_SDFFont.png)](examples/70_SDFFont/README.md)<br>[70 · 有符号距离场字体](examples/70_SDFFont/README.md)<br>[Android 真机](preview/70_SDFFont_Android.png) | [![71_ShuffleIntrinsics](preview/71_ShuffleIntrinsics.png)](examples/71_ShuffleIntrinsics/README.md)<br>[71 · 子组与硬件执行单元可视化](examples/71_ShuffleIntrinsics/README.md)<br>[Android 真机](preview/71_ShuffleIntrinsics_Android.png) |
+| :---: | :---: | :---: |
+| [![72_MeshLOD](preview/72_MeshLOD.png)](examples/72_MeshLOD/README.md)<br>[72 · 网格简化与细节层级](examples/72_MeshLOD/README.md)<br>[Android 真机](preview/72_MeshLOD_Android.png) |  |  |
 
-### [30_SkinInstance](examples/30_SkinInstance/README.md)
-![30_InstanceSkin](preview/32_SkinInstance.gif)
-
-### [31_MSAA](examples/31_MSAA/README.md)
-![31_MSAA](preview/29_MSAA.gif)
-
-### [32_FXAA](examples/32_FXAA/README.md)
-![32_FXAA](preview/30_FXAA.gif)
-
-### [33_InstanceDraw](examples/33_InstanceDraw/README.md)
-![33_InstanceDraw](preview/33_InstanceDraw.jpg)
-
-### [34_SimpleShadow](examples/34_SimpleShadow/README.md)
-![34_SimpleShadow](preview/34_SimpleShadow.jpg)
-
-### [35_PCFShadow](examples/35_PCFShadow/README.md)
-![35_PCFShadow](preview/35_PCFShadow.jpg)
-
-### [36_OmniShadow](examples/36_OmniShadow/README.md)
-![36_OmniShadow](preview/36_OmniShadow.jpg)
-
-### [37_CascadedShadow](examples/37_CascadedShadow/README.md)
-![37_CascadedShadow](preview/37_CascadedShadow.gif)
-
-### [38_IndirectDraw](examples/38_IndirectDraw/README.md)
-![38_IndirectDraw](preview/38_IndirectDraw.jpg)
-
-### [39_OcclusionQueries](examples/39_OcclusionQueries/README.md)
-![39_OcclusionQueries](preview/39_GpuQuery.gif)
-
-### [40_QueryStatistics](examples/40_QueryStatistics/README.md)
-![40_QueryStatistics](preview/40_QueryStatistics.jpg)
-
-### [41_ComputeShader](examples/41_ComputeShader/README.md)
-![41_ComputeShader](preview/41_ComputeShader.gif)
-
-### [42_OptimizeComputeShader](examples/42_OptimizeComputeShader/README.md)
-
-### [43_ComputeParticles](examples/43_ComputeParticles/README.md)
-![43_ComputeParticles](preview/43_ComputeParticles.jpg)
-
-### [44_ComputeRaytracing](examples/44_ComputeRaytracing/README.md)
-![44_ComputeRaytracing](preview/44_ComputeRaytracing.png)
-
-### [45_ComputeFrustum](examples/45_ComputeFrustum/README.md)
-![45_ComputeFrustum](preview/45_ComputeFrustum.jpg)
-
-### [46_GeometryHouse](examples/46_GeometryHouse/README.md)
-![46_GeometryHouse](preview/46_GeometryHouse.jpg)
-
-### [47_DebugNormal](examples/47_DebugNormal/README.md)
-![47_DebugNormal](preview/47_DebugNormal.jpg)
-
-### [48_GeometryOmniShadow](examples/48_GeometryOmniShadow/README.md)
-![48_GeometryOmniShadow](preview/36_OmniShadow.jpg)
-
-### [49_SimpleTessellation](examples/49_SimpleTessellation/README.md)
-![49_SimpleTessellation](preview/49_SimpleTessellation.jpg)
-
-### [50_PNTessellation](examples/50_PNTessellation/README.md)
-![50_PNTessellation](preview/50_PNTessellation.gif)
-
-### [51_Pick](examples/51_Pick/README.md)
-![51_Pick](preview/51_Pick.gif)
-
-### [52_HDRPipeline](examples/52_HDRPipeline/README.md)
-![52_HDRPipeline](preview/52_HDRPipelines.gif)
-
-### [53_SSAO](examples/53_SSAO/README.md)
-![53_SSAO](preview/53_SSAO.gif)
-
-### [54_ThreadedRendering](examples/54_ThreadedRendering/README.md)
-![54_ThreadedRendering](preview/54_ThreadedRendering.gif)
-
-### [55_PBR_DirectLighting](examples/55_PBR_DirectLighting/README.md)
-![55_PBR_DirectLighting](preview/55_PBR_DirectLighting.jpg)
-
-### [56_PBR_IBL](examples/56_PBR_IBL/README.md)
-![56_PBR_IBL](preview/56_PBR_IBL.jpg)
-
-### [57_GodRay](examples/57_GodRay/README.md)
-![57_GodRay](preview/57_GodRay.jpg)
-
-### [58_Imposter](examples/58_Imposter/README.md)
-![58_Imposter](preview/58_Imposter.gif)
-
-### [59_MotionBlur](examples/59_MotionBlur/README.md)
-![59_MotionBlur](preview/59_MotionBlur.gif)
-
-### [60_DepthPeeling](examples/60_DepthPeeling/README.md)
-![60_DepthPeeling](preview/60_DepthPeeling.png)
-
-### [61_CPURayTracing](examples/61_CPURayTracing/README.md)
-![61_CPURayTracing](preview/61_CPURayTracing.png)
-
-### [62_RTXRayTracingBasic](examples/62_RTXRayTracingBasic/README.md)
-![62_RTXRayTracingBasic](preview/62_RTXRayTracingBasic.png)
-
-### [63_RTXRayTracingMesh](examples/63_RTXRayTracingMesh/README.md)
-![63_RTXRayTracingMesh](preview/63_RTXRayTracingMesh.png)
-
-### [64_RTXRayTracingSimple](examples/64_RTXRayTracingSimple/README.md)
-![64_RTXRayTracingSimple](preview/64_RTXRayTracingSimple.png)
-
-### [65_RTXRayTracingReflection](examples/65_RTXRayTracingReflection/README.md)
-![65_RTXRayTracingReflection](preview/65_RTXRayTracingReflection.png)
-
-### [66_RTXRayTracingHitGroup](examples/66_RTXRayTracingHitGroup/README.md)
-![66_RTXRayTracingHitGroup](preview/66_RTXRayTracingHitGroup.png)
-
-### [67_RTXRayTracingMonteCarlo](examples/67_RTXRayTracingMonteCarlo/README.md)
-![67_RTXRayTracingMonteCarlo](preview/67_RTXRayTracingMonteCarlo.png)
-
-### [68_RTXPathTracing](examples/68_RTXPathTracing/README.md)
-![68_RTXPathTracing](preview/68_RTXPathTracing.png)
-
-### [69_TileBasedForwardRendering](examples/69_TileBasedForwardRendering/README.md)
-![69_TileBasedForwardRendering](preview/69_TileBasedForwardRendering.jpg)
-
-### [70_SDFFont](examples/70_SDFFont/README.md)
-![70_SDFFont](preview/70_SDFFont.gif)
-
-### [71_ShuffleIntrinsics](examples/71_ShuffleIntrinsics/README.md)
-![71_ShuffleIntrinsics](preview/71_ShuffleIntrinsics.gif)
-
-### [72_MeshLOD](examples/72_MeshLOD/README.md)
-![72_MeshLOD](preview/72_MeshLOD.gif)
+</details>
 
 ## 现代示例图集
 
