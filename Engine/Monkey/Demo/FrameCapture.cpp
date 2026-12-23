@@ -42,7 +42,7 @@ namespace vk_demo
         barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
         barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        barrier.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        barrier.oldLayout = VulkanSwapChain::RenderLayout;
         barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -60,7 +60,7 @@ namespace vk_demo
         barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
         barrier.dstAccessMask = 0;
         barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        barrier.newLayout = VulkanSwapChain::RenderLayout;
         VkMemoryBarrier readback = {};
         readback.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         readback.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -93,7 +93,11 @@ namespace vk_demo
         }
         m_Pixels->UnMap();
         if (stbi_write_png(pendingCapture.c_str(), m_Width, m_Height, 3, rgb.data(), m_Width * 3)) {
+#if PLATFORM_ANDROID
+            android_demo::Log(ANDROID_LOG_INFO, "capture=%dx%d varied=%d", m_Width, m_Height, int(varied));
+#else
             std::fprintf(stderr, "[Demo] capture=%dx%d varied=%d\n", m_Width, m_Height, int(varied));
+#endif
         }
         pendingCapture.clear();
     }

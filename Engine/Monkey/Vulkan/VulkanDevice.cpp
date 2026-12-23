@@ -493,7 +493,7 @@ bool VulkanDevice::IsFormatSupported(VkFormat format)
 		return (prop.bufferFeatures != 0) || (prop.linearTilingFeatures != 0) || (prop.optimalTilingFeatures != 0);
 	};
 
-	if (format >= 0 && format < PF_Count)
+	if (static_cast<uint32>(format) < static_cast<uint32>(PF_Count))
 	{
 		const VkFormatProperties& prop = m_FormatProperties[format];
 		return ArePropertiesSupported(prop);

@@ -15,7 +15,11 @@ bool DemoBase::ExerciseOption(const char* label, int32& selected, int32 count, i
     const bool changed = value != selected;
     selected = value;
     if (frame < static_cast<uint32>(count)) {
+#if PLATFORM_ANDROID
+        android_demo::Log(ANDROID_LOG_INFO, "option=%s index=%d count=%d value=%d", label, index, count, value);
+#else
         std::fprintf(stderr, "[Demo] option=%s index=%d count=%d value=%d\n", label, index, count, value);
+#endif
     }
     return changed;
 }
@@ -87,6 +91,9 @@ void DemoBase::Present(int backBufferIndex)
     submitInfo.pCommandBuffers      = &(m_CommandBuffers[backBufferIndex]);
     submitInfo.commandBufferCount   = 1;
     vk_demo::FrameCapture capture(submitInfo, m_CommandPool, backBufferIndex);
+#if PLATFORM_ANDROID
+    m_SwapChain->AppendPresentation(submitInfo, backBufferIndex);
+#endif
 
     VERIFYVULKANRESULT(vkResetFences(m_Device, 1, &(m_Fences[backBufferIndex])));
 

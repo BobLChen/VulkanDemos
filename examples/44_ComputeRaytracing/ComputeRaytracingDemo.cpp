@@ -9,6 +9,9 @@
 #include "Loader/ImageLoader.h"
 
 #include <vector>
+#if PLATFORM_ANDROID
+    #include "ComputeRayBvh.h"
+#endif
 
 class ComputeRaytracingDemo : public DemoBase
 {
@@ -151,14 +154,18 @@ private:
         );
 
         // copy scene data to storage buffer
-        int32 count = 0;
         std::vector<float> bufferDatas;
+#if PLATFORM_ANDROID
+        android_demo::ComputeRayBvh hierarchy;
+#else
+        int32 count = 0;
         // vec4 datas[0] = count
         bufferDatas.push_back(0);
         bufferDatas.push_back(0);
         bufferDatas.push_back(0);
         bufferDatas.push_back(0);
 
+#endif
         Vector4 diffuses[10] = {
             Vector4(0.75f, 0.75f, 0.75f, 1), // plane
             Vector4(0.75f, 0.75f, 0.75f, 1), // plane
@@ -203,9 +210,11 @@ private:
 
             for (int32 primitiveID = 0; primitiveID < mesh->primitives.size(); ++primitiveID)
             {
-                count += 1;
-
                 auto primitive = mesh->primitives[primitiveID];
+#if PLATFORM_ANDROID
+                hierarchy.Add(*primitive, meshID);
+#else
+                count += 1;
 
                 bufferDatas.push_back(static_cast<float>(meshID));
                 bufferDatas.push_back(static_cast<float>(primitiveID));
@@ -226,9 +235,14 @@ private:
                     bufferDatas.push_back(primitive->vertices[i * 3 + 2]);
                     bufferDatas.push_back(0);
                 }
+#endif
             }
         }
+#if PLATFORM_ANDROID
+        hierarchy.Build(bufferDatas);
+#else
         bufferDatas[0] = static_cast<float>(count);
+#endif
 
         // upload scene data to storage buffer
         vk_demo::DVKBuffer* stagingBuffer = vk_demo::DVKBuffer::CreateBuffer(
@@ -264,8 +278,13 @@ private:
             cmdBuffer,
             VK_FORMAT_R8G8B8A8_UNORM,
             VK_IMAGE_ASPECT_COLOR_BIT,
+#if PLATFORM_ANDROID
+            512,
+            256,
+#else
             1024,
             512,
+#endif
             VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
             VK_SAMPLE_COUNT_1_BIT,
             ImageLayoutBarrier::ComputeGeneralRW

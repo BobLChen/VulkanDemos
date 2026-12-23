@@ -171,7 +171,7 @@ public:
         attachments[1].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachments[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         attachments[1].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        attachments[1].finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        attachments[1].finalLayout    = VulkanSwapChain::RenderLayout;
         // MSAA Depth
         attachments[2].format         = PixelFormatToVkFormat(m_DepthFormat, false);
         attachments[2].samples        = m_MSAACount;

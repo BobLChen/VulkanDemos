@@ -154,6 +154,9 @@ private:
         submitInfo.pCommandBuffers      = &(m_CommandBuffers[backBufferIndex]);
         submitInfo.commandBufferCount   = 1;
         vk_demo::FrameCapture capture(submitInfo, m_CommandPool, backBufferIndex);
+#if PLATFORM_ANDROID
+        swapChain->AppendPresentation(submitInfo, backBufferIndex);
+#endif
 
         // 提交绘制命令
         VERIFYVULKANRESULT(vkResetFences(device, 1, &(m_Fences[backBufferIndex])));
@@ -320,7 +323,7 @@ private:
         attachments[0].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachments[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         attachments[0].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        attachments[0].finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        attachments[0].finalLayout    = VulkanSwapChain::RenderLayout;
         // depth stencil attachment
         attachments[1].format         = PixelFormatToVkFormat(m_DepthFormat, false);
         attachments[1].samples        = m_SampleCount;

@@ -91,7 +91,7 @@ private:
         pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
         pass.renderPass = m_RenderPass;
         pass.framebuffer = m_FrameBuffers[index];
-        pass.renderArea.extent = m_SwapChain->GetInfo().imageExtent;
+        pass.renderArea.extent = { static_cast<uint32>(m_SwapChain->GetWidth()), static_cast<uint32>(m_SwapChain->GetHeight()) };
         pass.clearValueCount = 2;
         pass.pClearValues = clear;
         vkCmdBeginRenderPass(command, &pass, VK_SUBPASS_CONTENTS_INLINE);

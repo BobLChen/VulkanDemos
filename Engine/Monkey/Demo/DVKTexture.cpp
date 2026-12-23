@@ -2,12 +2,36 @@
 #include "DVKBuffer.h"
 #include "DVKUtils.h"
 #include "FileManager.h"
+#if PLATFORM_ANDROID
+    #include "Engine.h"
+#endif
 
 #include "Math/Math.h"
 #include "Loader/ImageLoader.h"
 
 namespace vk_demo
 {
+    static VkFilter TextureFilter(VkFormat format)
+    {
+#if PLATFORM_ANDROID
+        // Linear sampling is optional for depth and 32-bit float formats on mobile GPUs.
+        VkFormatProperties properties = {};
+        vkGetPhysicalDeviceFormatProperties(Engine::Get()->GetVulkanDevice()->GetPhysicalHandle(), format, &properties);
+        if (!(properties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT)) {
+            return VK_FILTER_NEAREST;
+        }
+#endif
+        return VK_FILTER_LINEAR;
+    }
+
+    static void CreateTextureSampler(VkDevice device, VkFormat format, VkSamplerCreateInfo info, VkSampler& sampler)
+    {
+        if (TextureFilter(format) == VK_FILTER_NEAREST) {
+            info.minFilter = info.magFilter = VK_FILTER_NEAREST;
+            info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        }
+        VERIFYVULKANRESULT(vkCreateSampler(device, &info, VULKAN_CPU_ALLOCATOR, &sampler));
+    }
 
     DVKTexture* DVKTexture::Create2D(const uint8* rgbaData, uint32 size, VkFormat format, int32 width, int32 height, std::shared_ptr<VulkanDevice> vulkanDevice, DVKCommandBuffer* cmdBuffer, VkImageUsageFlags imageUsageFlags, ImageLayoutBarrier imageLayout)
     {
@@ -127,7 +151,7 @@ namespace vk_demo
             vk_demo::ImagePipelineBarrier(cmdBuffer->cmdBuffer, image, ImageLayoutBarrier::Undefined, ImageLayoutBarrier::TransferDest, mipSubRange);
 
             // blit image
-            vkCmdBlitImage(cmdBuffer->cmdBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &imageBlit, VK_FILTER_LINEAR);
+            vkCmdBlitImage(cmdBuffer->cmdBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &imageBlit, TextureFilter(format));
 
             // dst to src
             vk_demo::ImagePipelineBarrier(cmdBuffer->cmdBuffer, image, ImageLayoutBarrier::TransferDest, ImageLayoutBarrier::TransferSource, mipSubRange);
@@ -157,7 +181,7 @@ namespace vk_demo
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.maxLod           = (float)mipLevels;
         samplerInfo.minLod           = 0.0f;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         VkImageViewCreateInfo viewInfo;
         ZeroVulkanStruct(viewInfo, VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO);
@@ -289,7 +313,7 @@ namespace vk_demo
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.maxLod           = (float)mipLevels;
         samplerInfo.minLod           = 0.0f;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         VkImageViewCreateInfo viewInfo;
         ZeroVulkanStruct(viewInfo, VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO);
@@ -431,7 +455,7 @@ namespace vk_demo
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.maxLod           = (float)mipLevels;
         samplerInfo.minLod           = 0.0f;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         VkImageViewCreateInfo viewInfo;
         ZeroVulkanStruct(viewInfo, VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO);
@@ -544,7 +568,7 @@ namespace vk_demo
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.maxLod           = (float)mipLevels;
         samplerInfo.minLod           = 0.0f;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         VkImageViewCreateInfo viewInfo;
         ZeroVulkanStruct(viewInfo, VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO);
@@ -624,7 +648,7 @@ namespace vk_demo
         samplerInfo.maxAnisotropy    = 1.0;
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.maxLod           = 1.0f;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         if (descriptorInfo.sampler)
         {
@@ -793,7 +817,7 @@ namespace vk_demo
 
             ImagePipelineBarrier(cmdBuffer->cmdBuffer, image, ImageLayoutBarrier::Undefined, ImageLayoutBarrier::TransferDest, mipSubRange);
 
-            vkCmdBlitImage(cmdBuffer->cmdBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &imageBlit, VK_FILTER_LINEAR);
+            vkCmdBlitImage(cmdBuffer->cmdBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &imageBlit, TextureFilter(format));
 
             ImagePipelineBarrier(cmdBuffer->cmdBuffer, image, ImageLayoutBarrier::TransferDest, ImageLayoutBarrier::TransferSource, mipSubRange);
         }
@@ -824,7 +848,7 @@ namespace vk_demo
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.maxLod           = (float)mipLevels;
         samplerInfo.minLod           = 0;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         VkImageViewCreateInfo viewInfo;
         ZeroVulkanStruct(viewInfo, VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO);
@@ -1017,7 +1041,7 @@ namespace vk_demo
 
             ImagePipelineBarrier(cmdBuffer->cmdBuffer, image, ImageLayoutBarrier::Undefined, ImageLayoutBarrier::TransferDest, mipSubRange);
 
-            vkCmdBlitImage(cmdBuffer->cmdBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &imageBlit, VK_FILTER_LINEAR);
+            vkCmdBlitImage(cmdBuffer->cmdBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &imageBlit, TextureFilter(format));
 
             ImagePipelineBarrier(cmdBuffer->cmdBuffer, image, ImageLayoutBarrier::TransferDest, ImageLayoutBarrier::TransferSource, mipSubRange);
         }
@@ -1048,7 +1072,7 @@ namespace vk_demo
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.maxLod           = (float)mipLevels;
         samplerInfo.minLod           = 0;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         VkImageViewCreateInfo viewInfo;
         ZeroVulkanStruct(viewInfo, VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO);
@@ -1173,7 +1197,7 @@ namespace vk_demo
         samplerInfo.maxAnisotropy    = 1.0;
         samplerInfo.anisotropyEnable = VK_FALSE;
         samplerInfo.borderColor      = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
-        VERIFYVULKANRESULT(vkCreateSampler(device, &samplerInfo, VULKAN_CPU_ALLOCATOR, &imageSampler));
+        CreateTextureSampler(device, format, samplerInfo, imageSampler);
 
         // Create image view
         VkImageViewCreateInfo viewInfo;

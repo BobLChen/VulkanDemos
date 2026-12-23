@@ -41,10 +41,34 @@ bool FileManager::ReadFile(const std::string& filepath, uint8*& dataPtr, uint32&
 
 #if PLATFORM_ANDROID
 
+    // AGP's GLSL compiler and packaged precompiled shaders share the shaders/ directory.
+    if (finalPath.compare(0, 15, "assets/shaders/") == 0) {
+        finalPath.erase(0, 7);
+    }
     AAsset* asset = AAssetManager_open(g_AndroidApp->activity->assetManager, finalPath.c_str(), AASSET_MODE_STREAMING);
-    dataSize = AAsset_getLength(asset);
-    dataPtr = new uint8[dataSize];
-    AAsset_read(asset, dataPtr, dataSize);
+    dataSize = 0;
+    dataPtr = nullptr;
+    if (!asset) {
+        MLOGE("Missing APK asset: %s", finalPath.c_str());
+        return false;
+    }
+    const off64_t size = AAsset_getLength64(asset);
+    if (size <= 0 || size > INT32_MAX) {
+        AAsset_close(asset);
+        return false;
+    }
+    dataPtr = new uint8[static_cast<size_t>(size)];
+    while (dataSize < size) {
+        const int count = AAsset_read(asset, dataPtr + dataSize, size - dataSize);
+        if (count <= 0) {
+            AAsset_close(asset);
+            delete[] dataPtr;
+            dataPtr = nullptr;
+            dataSize = 0;
+            return false;
+        }
+        dataSize += static_cast<uint32>(count);
+    }
     AAsset_close(asset);
 
 #else

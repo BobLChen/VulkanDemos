@@ -1,0 +1,72 @@
+1_HelloIMGUI	ImGui 窗口与 Vulkan 呈现
+2_Triangle	旋转的彩色三角形
+3_DemoBase	提取公共渲染流程
+4_OptimizeBuffer	统一缓冲区管理
+5_OptimizeCommandBuffer	封装一次性传输命令
+6_ImageGUI	用界面控制三角形
+7_UniformBuffer	片元着色器的数值参数
+8_OptimizeVertexIndexBuffer	封装顶点与索引缓冲
+9_LoadMesh	从 OBJ 载入网格
+10_Pipelines	同一网格的三条图形管线
+11_Texture	皮肤纹理和预积分光照
+12_PushConstants	逐网格推送常量
+13_DynamicUniformBuffer	动态统一缓冲偏移
+14_TextureArray	纹理数组与地形混合
+15_Texture3D	三维颜色查找表
+16_OptimizeShaderAndLayout	着色器反射与管线布局
+17_InputAttachments	输入附件与子通道
+18_DeferredShading	延迟着色与位置附件
+19_OptimizeDeferredShading	由深度重建位置
+20_Material	用材质管理延迟着色
+21_Stencil	模板缓冲与遮罩
+22_RenderTarget	离屏渲染与滤镜库
+23_OptimizeRenderTarget	封装离屏目标与四色滤镜
+24_EdgeDetect	基于法线的边缘检测
+25_Bloom	亮区提取和泛光
+26_SkeletonMatrix4x4	矩阵骨骼蒙皮
+27_SkeletonPackIndexWeight	打包骨骼索引和权重
+28_SkeletonQuat	双四元数蒙皮
+29_SkinInTexture	将骨骼动画烘焙为纹理
+30_SkinInstance	实例化骨骼动画
+31_MSAA	多重采样抗锯齿
+32_FXAA	屏幕空间快速近似抗锯齿
+33_InstanceDraw	实例化绘制
+34_SimpleShadow	基础阴影映射
+35_PCFShadow	PCF 软阴影
+36_OmniShadow	多视图全向阴影
+37_CascadedShadow	四级级联阴影
+38_IndirectDraw	间接索引绘制
+39_OcclusionQueries	遮挡查询
+40_QueryStatistics	图形管线统计
+41_ComputeShader	计算着色器图像处理
+42_OptimizeComputeShader	封装计算管线和描述符
+43_ComputeParticles	计算粒子与顶点缓冲共享
+44_ComputeRaytracing	计算着色器光线追踪
+45_ComputeFrustum	计算着色器视锥剔除
+46_GeometryHouse	几何着色器生成小屋
+47_DebugNormal	法线方向可视化
+48_GeometryOmniShadow	几何着色器全向阴影
+49_SimpleTessellation	三种细分域的线框
+50_PNTessellation	PN 三角形曲面细分
+51_Pick	触控射线拾取
+52_HDRPipeline	高动态范围后处理
+53_SSAO	计算着色器屏幕空间环境光遮蔽
+54_ThreadedRendering	多线程录制次级命令缓冲
+55_PBR_DirectLighting	直接光照下的物理材质
+56_PBR_IBL	基于图像的环境光照
+57_GodRay	径向散射光束
+58_Imposter	多视角替身纹理
+59_MotionBlur	速度缓冲与运动模糊
+60_DepthPeeling	深度剥离透明合成
+61_CPURayTracing	CPU 光线追踪与纹理展示
+62_RTXRayTracingBasic	光线查询与三角形重心坐标
+63_RTXRayTracingMesh	加载 glTF 光追场景
+64_RTXRayTracingSimple	随机采样与多次反弹
+65_RTXRayTracingReflection	反射与材质散射
+66_RTXRayTracingHitGroup	命中材质分派
+67_RTXRayTracingMonteCarlo	蒙特卡洛渐进采样
+68_RTXPathTracing	路径追踪与阴影
+69_TileBasedForwardRendering	分块前向光照
+70_SDFFont	有符号距离场字体
+71_ShuffleIntrinsics	子组内调用与选举可视化
+72_MeshLOD	网格简化与细节层级

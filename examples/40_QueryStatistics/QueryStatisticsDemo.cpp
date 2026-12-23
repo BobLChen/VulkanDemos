@@ -110,7 +110,7 @@ private:
 
             for (int32 i = 0; i < m_StatNames.size(); ++i)
             {
-                ImGui::Text("%s : %d", m_StatNames[i], m_QueryStats[i]);
+                ImGui::Text("%s : %llu", m_StatNames[i], static_cast<unsigned long long>(m_QueryStats[i]));
             }
 
             ImageGUIContext::ShowFrameStats();

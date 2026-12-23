@@ -1,0 +1,45 @@
+import java.security.MessageDigest
+
+// Only Debug packages carry the Khronos validation layer. Verify downloaded and offline archives alike.
+def version = '1.4.370.0'
+def digest = 'fc64f2a2276d78fbc77b9b35fe186d6ac835ff2585a89305d9b2d2c5eff63bf2'
+def archive = rootProject.file(".gradle/vvl/android-binaries-${version}.zip")
+def layers = layout.buildDirectory.dir('generated/validation')
+def prepare = tasks.register('prepareValidationLayer') {
+    inputs.property('sha256', digest)
+    outputs.dir(layers)
+    doLast {
+        def verify = { File input ->
+            if (MessageDigest.getInstance('SHA-256').digest(input.bytes).encodeHex().toString() != digest) {
+                throw new GradleException("Validation archive checksum mismatch at $input")
+            }
+        }
+        if (archive.isFile()) {
+            verify(archive)
+        } else {
+            if (gradle.startParameter.offline) {
+                throw new GradleException("Missing validation archive $archive")
+            }
+            archive.parentFile.mkdirs()
+            def url = "https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases/download/vulkan-sdk-${version}/${archive.name}"
+            def connection = new URI(url).toURL().openConnection()
+            connection.connectTimeout = 15000
+            connection.readTimeout = 120000
+            def part = new File(temporaryDir, 'validation.zip')
+            connection.inputStream.withCloseable { stream -> part.withOutputStream { it << stream } }
+            verify(part)
+            java.nio.file.Files.move(part.toPath(), archive.toPath())
+        }
+        copy {
+            from zipTree(archive)
+            include '**/arm64-v8a/libVkLayer_khronos_validation.so'
+            eachFile { path = "arm64-v8a/$name" }
+            includeEmptyDirs = false
+            into layers
+        }
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'preDebugBuild') { task.dependsOn prepare }
+}

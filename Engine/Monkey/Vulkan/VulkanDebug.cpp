@@ -24,7 +24,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL DebugUtilsMessengerCallback(
     OutputDebugStringA(message);
     OutputDebugStringA("\n");
 #elif PLATFORM_ANDROID
-    __android_log_print(ANDROID_LOG_WARN, "Vulkan", "%s: %s", id, message);
+    android_demo::Log(ANDROID_LOG_WARN, "[Vulkan %s] [%s] %s", level, id, message);
 #endif
     return VK_FALSE;
 }
@@ -60,7 +60,11 @@ void VulkanRHI::SetupDebugLayerCallback()
         return;
     }
     for (const char* layer : m_InstanceLayers) {
+#if PLATFORM_ANDROID
+        android_demo::Log(ANDROID_LOG_INFO, "layer=%s", layer);
+#else
         std::fprintf(stderr, "[Vulkan] active layer: %s\n", layer);
+#endif
     }
 }
 

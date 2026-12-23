@@ -3,6 +3,9 @@
 #include "VulkanMemory.h"
 #include "VulkanSwapChain.h"
 #include "Math/Math.h"
+#if PLATFORM_ANDROID
+#include "Android/AndroidPresentation.h"
+#endif
 
 VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevice> device, PixelFormat& outPixelFormat, uint32 width, uint32 height,
 	uint32* outDesiredNumBackBuffers, std::vector<VkImage>& outImages, int8 lockToVsync)
@@ -159,6 +162,9 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
          (int32)surfProperties.maxImageExtent.width, (int32)surfProperties.maxImageExtent.height
     );
     
+#if PLATFORM_ANDROID
+    const VkSurfaceTransformFlagBitsKHR preTransform = surfProperties.currentTransform;
+#else
 	VkSurfaceTransformFlagBitsKHR preTransform;
 	if (surfProperties.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) {
 		preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
@@ -167,6 +173,7 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 		preTransform = surfProperties.currentTransform;
 	}
 
+#endif
 	VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
 	if (surfProperties.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) {
 		compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -175,6 +182,15 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 	uint32 desiredNumBuffers = surfProperties.maxImageCount > 0 ? MMath::Clamp(*outDesiredNumBackBuffers, surfProperties.minImageCount, surfProperties.maxImageCount) : MMath::Max(*outDesiredNumBackBuffers, surfProperties.minImageCount);
     uint32 sizeX = surfProperties.currentExtent.width  == 0xFFFFFFFF ? width : surfProperties.currentExtent.width;
 	uint32 sizeY = surfProperties.currentExtent.height == 0xFFFFFFFF ? height : surfProperties.currentExtent.height;
+#if PLATFORM_ANDROID
+    m_RenderExtent = { width, height };
+    // The swapchain uses the physical orientation. Keep the samples in window coordinates.
+    const bool quarterTurn = (preTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR |
+        VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR | VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_90_BIT_KHR |
+        VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_270_BIT_KHR)) != 0;
+    sizeX = MMath::Clamp(quarterTurn ? height : width, surfProperties.minImageExtent.width, surfProperties.maxImageExtent.width);
+    sizeY = MMath::Clamp(quarterTurn ? width : height, surfProperties.minImageExtent.height, surfProperties.maxImageExtent.height);
+#endif
 	
 	ZeroVulkanStruct(m_SwapChainInfo, VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR);
 	m_SwapChainInfo.surface				= m_Surface;
@@ -242,11 +258,24 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 	}
 	
 	m_ColorFormat = currFormat.format;
+#if PLATFORM_ANDROID
+    m_Presentation.reset(new AndroidPresentation(m_Device, m_SwapChainInfo, m_RenderExtent, outImages));
+#endif
     MLOG("SwapChain: Backbuffer:%d Format:%d ColorSpace:%d Size:%dx%d Present:%d", m_SwapChainInfo.minImageCount, m_SwapChainInfo.imageFormat, m_SwapChainInfo.imageColorSpace, m_SwapChainInfo.imageExtent.width, m_SwapChainInfo.imageExtent.height, m_SwapChainInfo.presentMode);
 }
 
+#if PLATFORM_ANDROID
+void VulkanSwapChain::AppendPresentation(VkSubmitInfo& submit, uint32 index)
+{
+    m_Presentation->Append(submit, index);
+}
+#endif
+
 VulkanSwapChain::~VulkanSwapChain()
 {
+#if PLATFORM_ANDROID
+    m_Presentation.reset();
+#endif
 	VkDevice device = m_Device->GetInstanceHandle();
 
 	for (int32 index = 0; index < m_ImageAcquiredSemaphore.size(); ++index) {

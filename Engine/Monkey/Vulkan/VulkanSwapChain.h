@@ -6,6 +6,9 @@
 #include <memory>
 #include <vector>
 
+#if PLATFORM_ANDROID
+class AndroidPresentation;
+#endif
 class VulkanQueue;
 class VulkanFence;
 class VulkanDevice;
@@ -27,6 +30,13 @@ public:
 
 	SwapStatus Present();
 
+#if PLATFORM_ANDROID
+    static constexpr VkImageLayout RenderLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    void AppendPresentation(VkSubmitInfo& submit, uint32 index);
+#else
+    static constexpr VkImageLayout RenderLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+#endif
+
 	const VkSemaphore& GetRenderFinishedSemaphore(uint32 imageIndex) const
 	{
 		return m_RenderFinished[imageIndex];
@@ -46,12 +56,20 @@ public:
     
     FORCE_INLINE int32 GetWidth() const
     {
+#if PLATFORM_ANDROID
+        return m_RenderExtent.width;
+#else
         return m_SwapChainInfo.imageExtent.width;
+#endif
     }
 
     FORCE_INLINE int32 GetHeight() const
     {
+#if PLATFORM_ANDROID
+        return m_RenderExtent.height;
+#else
         return m_SwapChainInfo.imageExtent.height;
+#endif
     }
     
     FORCE_INLINE uint32 GetPresentCount() const
@@ -79,6 +97,10 @@ protected:
 	friend class VulkanQueue;
     
 protected:
+#if PLATFORM_ANDROID
+    VkExtent2D m_RenderExtent = {};
+    std::unique_ptr<AndroidPresentation> m_Presentation;
+#endif
 	uint32                          m_QueueFamilies[2] = {};
 	VkInstance						m_Instance;
 	VkSwapchainKHR					m_SwapChain;

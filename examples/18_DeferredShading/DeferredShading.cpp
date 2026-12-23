@@ -225,7 +225,7 @@ protected:
         attachments[0].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachments[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         attachments[0].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        attachments[0].finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        attachments[0].finalLayout    = VulkanSwapChain::RenderLayout;
         // color attachment
         attachments[1].format         = PixelFormatToVkFormat(pixelFormat, false);
         attachments[1].samples        = m_SampleCount;

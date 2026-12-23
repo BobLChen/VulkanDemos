@@ -139,7 +139,7 @@ void VulkanRHI::CreateInstance()
 	appInfo.pEngineName        = ENGINE_NAME;
 	appInfo.engineVersion      = VK_MAKE_VERSION(0, 0, 0);
     
-#if PLATFORM_IOS || PLATFORM_ANDROID
+#if PLATFORM_IOS
     appInfo.apiVersion         = VK_API_VERSION_1_0;
 #else
     appInfo.apiVersion         = VK_API_VERSION_1_1;
@@ -164,6 +164,21 @@ void VulkanRHI::CreateInstance()
     if (GetDebugMessengerInfo(debugInfo)) {
         instanceCreateInfo.pNext = &debugInfo;
     }
+#if PLATFORM_ANDROID
+    VkValidationFeaturesEXT validation = {};
+    const VkValidationFeatureEnableEXT sync = VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT;
+    for (const auto* extension : m_InstanceExtensions) {
+        if (std::strcmp(extension, VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME) == 0) {
+            validation.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT;
+            validation.enabledValidationFeatureCount = 1;
+            validation.pEnabledValidationFeatures = &sync;
+            validation.pNext = instanceCreateInfo.pNext;
+            instanceCreateInfo.pNext = &validation;
+            android_demo::Log(ANDROID_LOG_INFO, "sync=on");
+            break;
+        }
+    }
+#endif
 #endif
 
 	VkResult result = vkCreateInstance(&instanceCreateInfo, VULKAN_CPU_ALLOCATOR, &m_Instance);

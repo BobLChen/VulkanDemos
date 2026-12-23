@@ -15,6 +15,7 @@ public:
     ShuffleIntrinsicsDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
     {
+#if !PLATFORM_ANDROID
         m_Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         m_Features.pNext = &m_SMBuiltins;
         m_SMBuiltins.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SM_BUILTINS_FEATURES_NV;
@@ -24,6 +25,7 @@ public:
         deviceExtensions.push_back(VK_EXT_SHADER_SUBGROUP_BALLOT_EXTENSION_NAME);
         deviceExtensions.push_back(VK_EXT_SHADER_SUBGROUP_VOTE_EXTENSION_NAME);
         deviceExtensions.push_back(VK_NV_SHADER_SM_BUILTINS_EXTENSION_NAME);
+#endif
     }
 
     virtual ~ShuffleIntrinsicsDemo()
@@ -101,7 +103,11 @@ private:
             ImGui::Begin("ShuffleIntrinsicsDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             int type = static_cast<int32>(m_Type.x);
+#if PLATFORM_ANDROID
+            ImGui::Combo("Type", &type, "None\0Lane ID\0Lane parity\0Lane group\0First invocation\0\0");
+#else
             ImGui::Combo("Type", &type, "None\0SubGroupInvocation\0WarpID\0SMID\0FirstInvocation\0\0");
+#endif
             ExerciseOption("Type", type, 5);
             m_Type.x = static_cast<float>(type);
 

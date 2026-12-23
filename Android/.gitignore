@@ -1,10 +1,8 @@
-
 build/
-assets/
-
-.DS_Store
+.cxx/
 .externalNativeBuild/
 .gradle/
 .idea/
-.project
-.settings/
+local.properties
+*.iml
+.DS_Store

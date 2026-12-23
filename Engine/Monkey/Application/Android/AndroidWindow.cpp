@@ -82,7 +82,11 @@ std::shared_ptr<AndroidWindow> AndroidWindow::Make(int32 width, int32 height, co
 
     MLOG("Get android physic size=%dx%d", deviceWidth, deviceHeight);
 
-    return std::shared_ptr<AndroidWindow>(new AndroidWindow(deviceWidth, deviceHeight, title));
+    // Bound the mobile render cost while preserving the display aspect ratio.
+    const float scale = std::min(1.0f, 1600.0f / std::max(deviceWidth, deviceHeight));
+    const int32 renderWidth = std::max(1, static_cast<int32>(std::round(deviceWidth * scale)));
+    const int32 renderHeight = std::max(1, static_cast<int32>(std::round(deviceHeight * scale)));
+    return std::shared_ptr<AndroidWindow>(new AndroidWindow(renderWidth, renderHeight, title));
 }
 
 void AndroidWindow::Initialize(AndroidApplication* const application)

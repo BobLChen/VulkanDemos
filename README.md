@@ -1,12 +1,12 @@
 # VulkanDemos
 
-[72 个示例的学习路线与运行说明](examples/README.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
+[72 个示例的学习路线与运行说明](examples/README.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [Android 构建与真机校验](document/BUILD_Android.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
 
 第一次运行可以从 [1 号 ImGui 窗口](examples/1_HelloIMGUI/README.md) 和 [2 号三角形](examples/2_Triangle/README.md) 开始。3 至 8 号逐步引入公共框架。后续示例按主题覆盖模型与材质、离屏渲染、阴影、动画、计算、光线追踪和网格简化。
 
 ## 快速开始
 
-下面的命令适用于安装了 Visual Studio 2022、CMake 和 Vulkan SDK 的 Windows x64 环境。其他系统可参考 [Ubuntu](document/BUILD_Ubuntu.md)、[macOS](document/BUILD_MacOS.md)、[iOS](document/BUILD_IOS.md) 和 [Android](document/BUILD_Android.md) 的原有说明。各平台的构建目标和扩展支持有差异。
+下面的命令适用于安装了 Visual Studio 2022、CMake 和 Vulkan SDK 的 Windows x64 环境。在 Android Studio 中打开 [Android](Android) 目录即可构建包含全部 72 个示例的应用。其他系统可参考 [Ubuntu](document/BUILD_Ubuntu.md)、[macOS](document/BUILD_MacOS.md) 和 [iOS](document/BUILD_IOS.md) 说明。
 
 ```powershell
 git clone https://github.com/BobLChen/VulkanDemos.git
@@ -16,7 +16,7 @@ cmake --build build --config Release --parallel 12
 .\build\examples\Release\2_Triangle.exe
 ```
 
-工程使用 C++11 和 CMake 3.14 或更高版本。常规示例使用 Vulkan 1.1。62 至 68 号依赖 `VK_NV_ray_tracing`，71 号需要 NVIDIA 的 SM 内建变量扩展。使用验证脚本前请确认 SDK 的 `Bin` 目录已加入当前终端的 `PATH`。
+工程使用 C++11 和 CMake 3.14 或更高版本。Windows 版常规示例使用 Vulkan 1.1。62 至 68 号依赖 `VK_NV_ray_tracing`，71 号需要 NVIDIA 的 SM 内建变量扩展。使用验证脚本前请确认 SDK 的 `Bin` 目录已加入当前终端的 `PATH`。
 
 ```powershell
 python tools/validate_examples.py --only 1 2 --frames 12 --capture

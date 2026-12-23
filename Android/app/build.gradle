@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'org.boblchen.vulkandemos'
+    compileSdk 35
+    ndkVersion '27.1.12297006'
+
+    defaultConfig {
+        applicationId 'org.boblchen.vulkandemos'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'arm64-v8a' }
+        shaders { glslcArgs.add('--target-env=vulkan1.1') }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON', '-DANDROID_STL=c++_static'
+                targets 'vulkan_demos'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
+
+    buildFeatures { buildConfig true }
+    sourceSets {
+        main.assets.srcDir layout.buildDirectory.dir('generated/sampleAssets')
+        debug.jniLibs.srcDir layout.buildDirectory.dir('generated/validation')
+    }
+    androidResources { noCompress += ['spv', 'ktx', 'glb', 'fbx', 'obj'] }
+}
+
+def sampleRoot = rootProject.file('../examples')
+def sampleAssets = tasks.register('prepareSampleAssets', Sync) {
+    from(new File(sampleRoot, 'assets')) {
+        into 'assets'
+        exclude '**/*.py', '**/*.md', '**/*.bat', '**/*.sh'
+        exclude 'shaders/**'
+    }
+    from(new File(sampleRoot, 'assets/shaders')) {
+        into 'shaders'
+        include '**/*.spv'
+        (62..68).each { number -> exclude number + '_*/**' }
+        exclude '44_*/Raytracing.comp.spv', '46_*/Point.vert.spv', '46_*/Point.geom.spv'
+        exclude '49_*/Simple.tesc.spv', '57_*/godray.vert.spv', '71_*/shuffle.frag.spv'
+    }
+    into layout.buildDirectory.dir('generated/sampleAssets')
+}
+tasks.named('preBuild').configure { dependsOn sampleAssets }
+
+apply from: 'validation.gradle'

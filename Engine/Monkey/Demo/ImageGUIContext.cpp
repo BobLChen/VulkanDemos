@@ -111,6 +111,10 @@ void ImageGUIContext::Init(const std::string& font)
 {
     ImGui::CreateContext();
     ImGui::StyleColorsLight();
+#if PLATFORM_ANDROID
+    ImGui::GetStyle().FramePadding = ImVec2(6, 5);
+    ImGui::GetStyle().TouchExtraPadding = ImVec2(3, 2);
+#endif
 
     float windowWidth  = (float)Engine::Get()->GetPlatformWindow()->GetWidth();
     float windowHeight = (float)Engine::Get()->GetPlatformWindow()->GetHeight();
@@ -365,7 +369,12 @@ void ImageGUIContext::PrepareFontResources()
         void* font = ImGui::MemAlloc(dataSize);
         memcpy(font, dataPtr, dataSize);
         delete[] dataPtr;
-        io.Fonts->AddFontFromMemoryTTF(font, static_cast<int>(dataSize), 16.0f);
+#if PLATFORM_ANDROID
+        const float fontSize = 20.0f;
+#else
+        const float fontSize = 16.0f;
+#endif
+        io.Fonts->AddFontFromMemoryTTF(font, static_cast<int>(dataSize), fontSize);
     }
     else {
         io.Fonts->AddFontDefault();
