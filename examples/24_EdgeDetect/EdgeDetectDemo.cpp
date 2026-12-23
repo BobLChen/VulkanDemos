@@ -319,8 +319,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -393,12 +393,12 @@ private:
 
     void InitParmas()
     {
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 10.0f, 5000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 10.0f, 5000.0f);
         m_ViewCamera.SetPosition(0, 500.0f, -1500.0f);
         m_ViewCamera.LookAt(0, 0, 0);
 
-        m_FilterParam.width   = m_FrameWidth;
-        m_FilterParam.height  = m_FrameHeight;
+        m_FilterParam.width   = static_cast<float>(m_FrameWidth);
+        m_FilterParam.height  = static_cast<float>(m_FrameHeight);
         m_FilterParam.debug   = 0.0f;
         m_FilterParam.padding = 0.0f;
     }

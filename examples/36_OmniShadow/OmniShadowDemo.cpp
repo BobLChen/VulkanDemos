@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -181,7 +182,7 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("OmniShadowDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            ImGui::Combo("Shadow", &m_Selected, m_ShadowNames.data(), m_ShadowNames.size());
+            ImGui::Combo("Shadow", &m_Selected, m_ShadowNames.data(), demo::CheckedInt32(m_ShadowNames.size()));
 
             ImGui::SliderFloat("Bias", &m_ShadowParam.bias.x, 0.0f, 20.0f, "%.4f");
             if (m_Selected != 0)
@@ -332,8 +333,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -420,7 +421,7 @@ private:
 
         m_ViewCamera.SetPosition(-500, 800, 0);
         m_ViewCamera.LookAt(0, 200, 0);
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 10.0f, 3000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 10.0f, 3000.0f);
     }
 
     void CreateGUI()

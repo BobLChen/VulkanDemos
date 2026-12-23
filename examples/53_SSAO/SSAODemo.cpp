@@ -100,9 +100,9 @@ private:
             ImGui::Begin("SSAODemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             // debug
-            int mode = m_DebugParam.data.x;
+            int mode = static_cast<int32>(m_DebugParam.data.x);
             ImGui::SliderInt("Model", &mode, 0, 2);
-            m_DebugParam.data.x = mode;
+            m_DebugParam.data.x = static_cast<float>(mode);
 
             ImGui::Separator();
 
@@ -484,9 +484,9 @@ private:
         {
             VkViewport viewport = {};
             viewport.x        = 0;
-            viewport.y        = m_FrameHeight;
-            viewport.width    = m_FrameWidth;
-            viewport.height   = -m_FrameHeight;    // flip y axis
+            viewport.y        = static_cast<float>(m_FrameHeight);
+            viewport.width    = static_cast<float>(m_FrameWidth);
+            viewport.height   = -static_cast<float>(m_FrameHeight);    // flip y axis
             viewport.minDepth = 0.0f;
             viewport.maxDepth = 1.0f;
 
@@ -578,7 +578,7 @@ private:
 
     void ComputeAoPass(VkCommandBuffer commandBuffer)
     {
-        float tanHalfFov   = 1.0f / (1.0 / MMath::Tan(m_ViewCamera.GetFov() * 0.5f));
+        const float tanHalfFov = MMath::Tan(m_ViewCamera.GetFov() * 0.5f);
 
         int32 bufferWidth  = m_TexDepthTiled->width;
         int32 bufferHeight = m_TexDepthTiled->height;

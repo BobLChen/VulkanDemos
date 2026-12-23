@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -141,7 +142,7 @@ private:
             ImGui::Begin("CascadedShadowDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             // shadow bias
-            ImGui::Combo("Shadow", &m_SelectedShadow, m_ShadowNames.data(), m_ShadowNames.size());
+            ImGui::Combo("Shadow", &m_SelectedShadow, m_ShadowNames.data(), demo::CheckedInt32(m_ShadowNames.size()));
             ImGui::SliderFloat("Bias", &m_CascadeParam.bias.x, 0.0f, 0.05f, "%.4f");
             if (m_SelectedShadow != 0)
             {
@@ -151,7 +152,7 @@ private:
             ImGui::Separator();
 
             // Light Camera
-            ImGui::Combo("Camera", &m_CameraIndex, m_CameraNames.data(), m_CameraNames.size());
+            ImGui::Combo("Camera", &m_CameraIndex, m_CameraNames.data(), demo::CheckedInt32(m_CameraNames.size()));
 
             ImGui::Separator();
 
@@ -166,7 +167,7 @@ private:
 
             bool check = m_CascadeParam.debug.x > 0;
             ImGui::Checkbox("Debug", &check);
-            m_CascadeParam.debug.x = check ? 1 : 0;
+            m_CascadeParam.debug.x = check ? 1.0f : 0.0f;
 
             ImGui::Separator();
 
@@ -339,8 +340,8 @@ private:
         VkRect2D scissor = {};
         scissor.offset.x = 0;
         scissor.offset.y = 0;
-        scissor.extent.width  = half;
-        scissor.extent.height = half;
+        scissor.extent.width  = static_cast<uint32>(half);
+        scissor.extent.height = static_cast<uint32>(half);
 
         m_ShadowRTT->BeginRenderPass(commandBuffer);
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_DepthMaterial->GetPipeline());
@@ -358,8 +359,8 @@ private:
         {
             viewport.x = offsets[cascade].x;
             viewport.y = offsets[cascade].y;
-            scissor.offset.x = offsets[cascade].x;
-            scissor.offset.y = offsets[cascade].y - half;
+            scissor.offset.x = static_cast<int32>(offsets[cascade].x);
+            scissor.offset.y = static_cast<int32>(offsets[cascade].y - half);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -462,8 +463,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -498,10 +499,10 @@ private:
         viewport.width  = m_FrameWidth * 0.25f;
         viewport.height = -(float)m_FrameHeight * 0.25f;    // flip y axis
 
-        scissor.offset.x = m_FrameWidth * 0.75f;
+        scissor.offset.x = m_FrameWidth * 3 / 4;
         scissor.offset.y = 0;
-        scissor.extent.width  = m_FrameWidth * 0.25f;
-        scissor.extent.height = m_FrameHeight * 0.25f;
+        scissor.extent.width  = m_FrameWidth / 4;
+        scissor.extent.height = m_FrameHeight / 4;
 
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
         vkCmdSetScissor(commandBuffer,  0, 1, &scissor);

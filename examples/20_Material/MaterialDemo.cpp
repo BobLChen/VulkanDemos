@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -262,9 +263,9 @@ protected:
 
         VkRenderPassCreateInfo renderPassInfo;
         ZeroVulkanStruct(renderPassInfo, VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO);
-        renderPassInfo.attachmentCount = attachments.size();
+        renderPassInfo.attachmentCount = demo::CheckedUint32(attachments.size());
         renderPassInfo.pAttachments    = attachments.data();
-        renderPassInfo.subpassCount    = subpassDescriptions.size();
+        renderPassInfo.subpassCount    = demo::CheckedUint32(subpassDescriptions.size());
         renderPassInfo.pSubpasses      = subpassDescriptions.data();
         renderPassInfo.dependencyCount = static_cast<uint32>(dependencies.size());
         renderPassInfo.pDependencies   = dependencies.data();
@@ -399,9 +400,9 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("MaterialDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            int32 index = m_VertFragParam.attachmentIndex;
+            int32 index = static_cast<int32>(m_VertFragParam.attachmentIndex);
             ImGui::SliderInt("Index", &index, 0, 3);
-            m_VertFragParam.attachmentIndex = index;
+            m_VertFragParam.attachmentIndex = static_cast<float>(index);
 
             if (ImGui::Button("Random"))
             {
@@ -532,8 +533,8 @@ private:
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -608,7 +609,7 @@ private:
         m_VertFragParam.zNear   = 10.0f;
         m_VertFragParam.zFar    = 3000.0f;
         m_VertFragParam.one     = 1.0f;
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), m_VertFragParam.zNear, m_VertFragParam.zFar);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), m_VertFragParam.zNear, m_VertFragParam.zFar);
         m_VertFragParam.yMaxFar = m_VertFragParam.zFar * MMath::Tan(m_ViewCamera.GetFov() * 0.5f);
         m_VertFragParam.xMaxFar = m_VertFragParam.yMaxFar * (float)GetWidth() / (float)GetHeight();
 

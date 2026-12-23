@@ -274,8 +274,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -343,10 +343,10 @@ private:
             viewport.width  = m_FrameWidth * 0.25f;
             viewport.height = -(float)m_FrameHeight * 0.25f;    // flip y axis
 
-            scissor.offset.x = m_FrameWidth * 0.75f;
+            scissor.offset.x = m_FrameWidth * 3 / 4;
             scissor.offset.y = 0;
-            scissor.extent.width  = m_FrameWidth * 0.25f;
-            scissor.extent.height = m_FrameHeight * 0.25f;
+            scissor.extent.width  = m_FrameWidth / 4;
+            scissor.extent.height = m_FrameHeight / 4;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -367,7 +367,7 @@ private:
     {
         m_ViewCamera.SetPosition(-500, 800, 0);
         m_ViewCamera.LookAt(0, 200, 0);
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 10.0f, 3000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 10.0f, 3000.0f);
 
         m_LightCamera.view.SetIdentity();
         m_LightCamera.view.SetOrigin(Vector3(200, 700, -500));

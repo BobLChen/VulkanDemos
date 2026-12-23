@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -175,13 +176,13 @@ private:
 
             for (int32 j = 0; j < 3; ++j)
             {
-                int32 ww = 1.0f / 3 * m_FrameWidth;
+                int32 ww = m_FrameWidth / 3;
                 int32 tx = j * ww;
 
                 VkViewport viewport = {};
-                viewport.x        = tx;
-                viewport.y        = m_FrameHeight;
-                viewport.width    = ww;
+                viewport.x        = static_cast<float>(tx);
+                viewport.y        = static_cast<float>(m_FrameHeight);
+                viewport.width    = static_cast<float>(ww);
                 viewport.height   = -(float)m_FrameHeight;    // flip y axis
                 viewport.minDepth = 0.0f;
                 viewport.maxDepth = 1.0f;
@@ -221,7 +222,7 @@ private:
         ZeroVulkanStruct(descriptorPoolInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
         descriptorPoolInfo.poolSizeCount = 1;
         descriptorPoolInfo.pPoolSizes    = &poolSize;
-        descriptorPoolInfo.maxSets       = m_Model->meshes.size();
+        descriptorPoolInfo.maxSets       = demo::CheckedUint32(m_Model->meshes.size());
         VERIFYVULKANRESULT(vkCreateDescriptorPool(m_Device, &descriptorPoolInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorPool));
 
         VkDescriptorSetAllocateInfo allocInfo;
@@ -346,7 +347,7 @@ private:
 
         m_MVPData.model.AppendRotation(180, Vector3::UpVector);
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth() / 3.0f, GetHeight(), 0.1f, 1000.0f);
+        m_ViewCamera.Perspective(PI / 4, GetWidth() / 3.0f, static_cast<float>(GetHeight()), 0.1f, 1000.0f);
         m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - boundSize.Size() * 2.0f);
         m_ViewCamera.LookAt(boundCenter);
 

@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -113,8 +114,8 @@ private:
 
             ImGui::Checkbox("AutoRotate", &m_AutoRotate);
 
-            uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-            uint32 colorAlign = Align(sizeof(ColorBlock), alignment);
+            const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+            uint32 colorAlign = demo::CheckedUint32(Align(sizeof(ColorBlock), alignment));
 
             if (ImGui::SliderFloat("Alpha", &m_GlobalAlpha, 0.0f, 1.0f))
             {
@@ -125,7 +126,7 @@ private:
                 }
             }
 
-            ImGui::Combo("Select Mesh", &m_Selected, m_MeshNames.data(), m_MeshNames.size());
+            ImGui::Combo("Select Mesh", &m_Selected, m_MeshNames.data(), demo::CheckedInt32(m_MeshNames.size()));
 
             ColorBlock* selectedColorBlock = (ColorBlock*)(m_ColorDatas.data() + m_Selected * colorAlign);
             ImGui::ColorEdit4("Mesh Color", (float*)&(selectedColorBlock->color), ImGuiColorEditFlags_AlphaBar);
@@ -186,9 +187,9 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
 
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
-        uint32 colorAlign = Align(sizeof(ColorBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
+        uint32 colorAlign = demo::CheckedUint32(Align(sizeof(ColorBlock), alignment));
 
         for (int32 i = 0; i < m_CommandBuffers.size(); ++i)
         {
@@ -199,8 +200,8 @@ private:
 
             VkViewport viewport = {};
             viewport.x        = 0;
-            viewport.y        = m_FrameHeight;
-            viewport.width    = m_FrameWidth;
+            viewport.y        = static_cast<float>(m_FrameHeight);
+            viewport.width    = static_cast<float>(m_FrameWidth);
             viewport.height   = -(float)m_FrameHeight;    // flip y axis
             viewport.minDepth = 0.0f;
             viewport.maxDepth = 1.0f;
@@ -362,8 +363,8 @@ private:
 
     void UpdateUniformBuffers(float time, float delta)
     {
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
 
         if (m_AutoRotate)
         {
@@ -389,13 +390,13 @@ private:
         Vector3 boundSize   = bounds.max - bounds.min;
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 100.0f, 5000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 100.0f, 5000.0f);
         m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y + 1000, boundCenter.z - boundSize.Size() * 1.5f);
         m_ViewCamera.LookAt(boundCenter);
 
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
         // world matrix dynamicbuffer
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
         m_ModelDatas.resize(modelAlign * m_Model->meshes.size());
         for (int32 i = 0; i < m_Model->meshes.size(); ++i)
         {
@@ -422,7 +423,7 @@ private:
         m_ViewProjBuffer->Map();
 
         // color per object
-        uint32 colorAlign = Align(sizeof(ColorBlock), alignment);
+        uint32 colorAlign = demo::CheckedUint32(Align(sizeof(ColorBlock), alignment));
         m_ColorDatas.resize(colorAlign * m_Model->meshes.size());
         for (int32 i = 0; i < m_Model->meshes.size(); ++i)
         {

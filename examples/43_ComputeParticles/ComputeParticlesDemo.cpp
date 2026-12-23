@@ -120,7 +120,7 @@ private:
             }
             else
             {
-                m_ParticleParams.data0.x = MMath::Sin(time * time * 0.01);
+                m_ParticleParams.data0.x = MMath::Sin(time * time * 0.01f);
                 m_ParticleParams.data0.y = MMath::Cos(time);
             }
 
@@ -325,8 +325,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;

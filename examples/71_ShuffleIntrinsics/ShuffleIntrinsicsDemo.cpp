@@ -100,9 +100,9 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("ShuffleIntrinsicsDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            int type = m_Type.x;
+            int type = static_cast<int32>(m_Type.x);
             ImGui::Combo("Type", &type, "None\0SubGroupInvocation\0WarpID\0SMID\0FirstInvocation\0\0");
-            m_Type.x = type;
+            m_Type.x = static_cast<float>(type);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();
@@ -153,8 +153,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;

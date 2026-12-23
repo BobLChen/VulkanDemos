@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -174,7 +175,7 @@ private:
 
             VkViewport viewport = {};
             viewport.x        = 0;
-            viewport.y        = m_FrameHeight;
+            viewport.y        = static_cast<float>(m_FrameHeight);
             viewport.width    = (float)m_FrameWidth;
             viewport.height   = -(float)m_FrameHeight;    // flip y axis
             viewport.minDepth = 0.0f;
@@ -245,7 +246,7 @@ private:
         ZeroVulkanStruct(descriptorPoolInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
         descriptorPoolInfo.poolSizeCount = 1;
         descriptorPoolInfo.pPoolSizes    = &poolSize;
-        descriptorPoolInfo.maxSets       = m_Model->meshes.size();
+        descriptorPoolInfo.maxSets       = demo::CheckedUint32(m_Model->meshes.size());
         VERIFYVULKANRESULT(vkCreateDescriptorPool(m_Device, &descriptorPoolInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorPool));
     }
 
@@ -328,7 +329,7 @@ private:
         ZeroVulkanStruct(vertexInputState, VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO);
         vertexInputState.vertexBindingDescriptionCount   = 1;
         vertexInputState.pVertexBindingDescriptions      = &vertexInputBinding;
-        vertexInputState.vertexAttributeDescriptionCount = m_Model->attributes.size();
+        vertexInputState.vertexAttributeDescriptionCount = demo::CheckedUint32(m_Model->attributes.size());
         vertexInputState.pVertexAttributeDescriptions    = vertexInputAttributs.data();
 
         std::vector<VkPipelineShaderStageCreateInfo> shaderStages(2);
@@ -345,7 +346,7 @@ private:
         ZeroVulkanStruct(pipelineCreateInfo, VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO);
         pipelineCreateInfo.layout               = m_PipelineLayout;
         pipelineCreateInfo.renderPass           = m_RenderPass;
-        pipelineCreateInfo.stageCount           = shaderStages.size();
+        pipelineCreateInfo.stageCount           = demo::CheckedUint32(shaderStages.size());
         pipelineCreateInfo.pStages              = shaderStages.data();
         pipelineCreateInfo.pVertexInputState    = &vertexInputState;
         pipelineCreateInfo.pInputAssemblyState  = &inputAssemblyState;
@@ -433,7 +434,7 @@ private:
             m_MVPBuffers[i]->Map();
         }
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.1f, 1000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1000.0f);
         m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - 50.0f);
         m_ViewCamera.LookAt(boundCenter);
     }

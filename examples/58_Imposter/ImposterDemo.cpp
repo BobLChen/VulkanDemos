@@ -223,7 +223,7 @@ private:
         float projSize = boundSize.Size() * 0.5f;
 
         vk_demo::DVKCamera imposterCamera;
-        imposterCamera.Orthographic(-projSize, projSize, -projSize, projSize, 0.1, 3000);
+        imposterCamera.Orthographic(-projSize, projSize, -projSize, projSize, 0.1f, 3000);
         imposterCamera.SetPosition(Vector3(0, 0, -distance));
 
         float maxTileAngle = 180.0f;
@@ -261,15 +261,15 @@ private:
                     imposterCamera.LookAt(lookAt);
 
                     {
-                        float tx = j * tileSize;
-                        float ty = i * tileSize;
+                        float tx = static_cast<float>(j * tileSize);
+                        float ty = static_cast<float>(i * tileSize);
 
                         viewport.x       = tx;
                         viewport.y       = tileSize + ty;
-                        viewport.width   = tileSize;
-                        viewport.height  = tileSize * -1;
-                        scissor.offset.x = tx;
-                        scissor.offset.y = ty;
+                        viewport.width   = static_cast<float>(tileSize);
+                        viewport.height  = static_cast<float>(tileSize * -1);
+                        scissor.offset.x = static_cast<int32>(tx);
+                        scissor.offset.y = static_cast<int32>(ty);
 
                         vkCmdSetViewport(cmdBuffer->cmdBuffer, 0, 1, &viewport);
                         vkCmdSetScissor(cmdBuffer->cmdBuffer,  0, 1, &scissor);
@@ -320,15 +320,15 @@ private:
                     imposterCamera.LookAt(lookAt);
 
                     {
-                        float tx = j * tileSize;
-                        float ty = i * tileSize;
+                        float tx = static_cast<float>(j * tileSize);
+                        float ty = static_cast<float>(i * tileSize);
 
                         viewport.x       = tx;
                         viewport.y       = tileSize + ty;
-                        viewport.width   = tileSize;
-                        viewport.height  = tileSize * -1;
-                        scissor.offset.x = tx;
-                        scissor.offset.y = ty;
+                        viewport.width   = static_cast<float>(tileSize);
+                        viewport.height  = static_cast<float>(tileSize * -1);
+                        scissor.offset.x = static_cast<int32>(tx);
+                        scissor.offset.y = static_cast<int32>(ty);
 
                         vkCmdSetViewport(cmdBuffer->cmdBuffer, 0, 1, &viewport);
                         vkCmdSetScissor(cmdBuffer->cmdBuffer,  0, 1, &scissor);
@@ -444,9 +444,9 @@ private:
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
-        viewport.height   = -m_FrameHeight;    // flip y axis
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
+        viewport.height   = -static_cast<float>(m_FrameHeight);    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 

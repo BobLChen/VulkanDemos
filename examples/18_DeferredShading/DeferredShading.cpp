@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -304,9 +305,9 @@ protected:
 
         VkRenderPassCreateInfo renderPassInfo;
         ZeroVulkanStruct(renderPassInfo, VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO);
-        renderPassInfo.attachmentCount = attachments.size();
+        renderPassInfo.attachmentCount = demo::CheckedUint32(attachments.size());
         renderPassInfo.pAttachments    = attachments.data();
-        renderPassInfo.subpassCount    = subpassDescriptions.size();
+        renderPassInfo.subpassCount    = demo::CheckedUint32(subpassDescriptions.size());
         renderPassInfo.pSubpasses      = subpassDescriptions.data();
         renderPassInfo.dependencyCount = static_cast<uint32>(dependencies.size());
         renderPassInfo.pDependencies   = dependencies.data();
@@ -536,8 +537,8 @@ private:
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -548,8 +549,8 @@ private:
         scissor.offset.x      = 0;
         scissor.offset.y      = 0;
 
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
 
         for (int32 i = 0; i < m_CommandBuffers.size(); ++i)
         {
@@ -567,7 +568,7 @@ private:
                 for (int32 meshIndex = 0; meshIndex < m_Model->meshes.size(); ++meshIndex)
                 {
                     uint32 offset = meshIndex * modelAlign;
-                    vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline0->pipelineLayout, 0, m_DescriptorSet0->descriptorSets.size(), m_DescriptorSet0->descriptorSets.data(), 1, &offset);
+                    vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline0->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSet0->descriptorSets.size()), m_DescriptorSet0->descriptorSets.data(), 1, &offset);
                     m_Model->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
                 }
             }
@@ -577,7 +578,7 @@ private:
             // pass1
             {
                 vkCmdBindPipeline(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipeline);
-                vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipelineLayout, 0, m_DescriptorSets[i]->descriptorSets.size(), m_DescriptorSets[i]->descriptorSets.data(), 0, nullptr);
+                vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSets[i]->descriptorSets.size()), m_DescriptorSets[i]->descriptorSets.data(), 0, nullptr);
                 for (int32 meshIndex = 0; meshIndex < m_Quad->meshes.size(); ++meshIndex)
                 {
                     m_Quad->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
@@ -670,8 +671,8 @@ private:
         Vector3 boundCenter = bounds.min + boundSize * 0.5f;
 
         // dynamic
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
         m_ModelDatas.resize(modelAlign * m_Model->meshes.size());
         for (int32 i = 0; i < m_Model->meshes.size(); ++i)
         {
@@ -724,7 +725,7 @@ private:
         );
         m_ViewProjBuffer->Map();
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 300.0f, 3000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 300.0f, 3000.0f);
         m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y + 1000, boundCenter.z - boundSize.Size());
         m_ViewCamera.LookAt(boundCenter);
     }

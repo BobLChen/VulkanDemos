@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -141,7 +142,7 @@ private:
             ImGui::Checkbox("Auto Spin", &m_AutoRotate);
 
             int select = m_Select;
-            ImGui::Combo("Quality", &select, m_FilterNames.data(), m_FilterNames.size());
+            ImGui::Combo("Quality", &select, m_FilterNames.data(), demo::CheckedInt32(m_FilterNames.size()));
             m_Select = (FXAATypes)select;
 
             ImageGUIContext::ShowFrameStats();
@@ -168,7 +169,7 @@ private:
         float dt = 1.0f / sphslices;
         float t  = 1.0;
         float drho   = PI / stacks;
-        float dtheta = 2.0 * PI / slices;
+        float dtheta = 2.0f * PI / slices;
 
         for (int32 i= 0; i < stacks; ++i)
         {
@@ -419,8 +420,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -464,7 +465,7 @@ private:
             ZeroVulkanStruct(renderPassBeginInfo, VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
             renderPassBeginInfo.renderPass               = m_RenderPass;
             renderPassBeginInfo.framebuffer              = m_FrameBuffers[backBufferIndex];
-            renderPassBeginInfo.clearValueCount          = clearValues.size();
+            renderPassBeginInfo.clearValueCount          = demo::CheckedUint32(clearValues.size());
             renderPassBeginInfo.pClearValues             = clearValues.data();
             renderPassBeginInfo.renderArea.offset.x      = 0;
             renderPassBeginInfo.renderArea.offset.y      = 0;
@@ -495,7 +496,7 @@ private:
         m_FXAAParam.frame.y = 1.0f / m_FrameHeight;
 
         m_ViewCamera.SetPosition(0, 0.0f, -3.0f);
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.1f, 1000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1000.0f);
     }
 
     void CreateGUI()

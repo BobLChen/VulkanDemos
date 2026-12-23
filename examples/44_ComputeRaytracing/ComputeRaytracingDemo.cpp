@@ -207,10 +207,10 @@ private:
 
                 auto primitive = mesh->primitives[primitiveID];
 
-                bufferDatas.push_back(meshID);
-                bufferDatas.push_back(primitiveID);
-                bufferDatas.push_back(primitive->vertexCount);
-                bufferDatas.push_back(primitive->triangleNum);
+                bufferDatas.push_back(static_cast<float>(meshID));
+                bufferDatas.push_back(static_cast<float>(primitiveID));
+                bufferDatas.push_back(static_cast<float>(primitive->vertexCount));
+                bufferDatas.push_back(static_cast<float>(primitive->triangleNum));
 
                 for (int32 i = 0; i < primitive->triangleNum; ++i)
                 {
@@ -228,7 +228,7 @@ private:
                 }
             }
         }
-        bufferDatas[0] = count;
+        bufferDatas[0] = static_cast<float>(count);
 
         // upload scene data to storage buffer
         vk_demo::DVKBuffer* stagingBuffer = vk_demo::DVKBuffer::CreateBuffer(
@@ -321,8 +321,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -377,7 +377,7 @@ private:
         vk_demo::DVKCamera camera;
         camera.SetPosition(0, 2.5f, -10.0f);
         camera.LookAt(0, 2.5f, 0);
-        camera.Perspective(PI / 4, m_ComputeTarget->width, m_ComputeTarget->height, 1.0f, 1500.0f);
+        camera.Perspective(PI / 4, static_cast<float>(m_ComputeTarget->width), static_cast<float>(m_ComputeTarget->height), 1.0f, 1500.0f);
 
         m_RaytracingParam.invView = camera.GetView();
         m_RaytracingParam.invView.SetInverse();

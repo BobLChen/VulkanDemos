@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -116,7 +117,7 @@ public:
         VkFramebufferCreateInfo frameBufferCreateInfo;
         ZeroVulkanStruct(frameBufferCreateInfo, VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO);
         frameBufferCreateInfo.renderPass      = m_RenderPass;
-        frameBufferCreateInfo.attachmentCount = attachments.size();
+        frameBufferCreateInfo.attachmentCount = demo::CheckedUint32(attachments.size());
         frameBufferCreateInfo.pAttachments    = attachments.data();
         frameBufferCreateInfo.width           = fwidth;
         frameBufferCreateInfo.height          = fheight;
@@ -230,11 +231,11 @@ public:
 
         VkRenderPassCreateInfo renderPassInfo;
         ZeroVulkanStruct(renderPassInfo, VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO);
-        renderPassInfo.attachmentCount = attachments.size();
+        renderPassInfo.attachmentCount = demo::CheckedUint32(attachments.size());
         renderPassInfo.pAttachments    = attachments.data();
         renderPassInfo.subpassCount    = 1;
         renderPassInfo.pSubpasses      = &subpass;
-        renderPassInfo.dependencyCount = dependencies.size();
+        renderPassInfo.dependencyCount = demo::CheckedUint32(dependencies.size());
         renderPassInfo.pDependencies   = dependencies.data();
         VERIFYVULKANRESULT(vkCreateRenderPass(device, &renderPassInfo, VULKAN_CPU_ALLOCATOR, &m_RenderPass));
     }
@@ -341,7 +342,7 @@ private:
         float dt = 1.0f / sphslices;
         float t  = 1.0;
         float drho   = PI / stacks;
-        float dtheta = 2.0 * PI / slices;
+        float dtheta = 2.0f * PI / slices;
 
         for (int32 i= 0; i < stacks; ++i)
         {
@@ -506,8 +507,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -549,7 +550,7 @@ private:
         ZeroVulkanStruct(renderPassBeginInfo, VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
         renderPassBeginInfo.renderPass               = m_RenderPass;
         renderPassBeginInfo.framebuffer              = m_FrameBuffers[backBufferIndex];
-        renderPassBeginInfo.clearValueCount          = clearValues.size();
+        renderPassBeginInfo.clearValueCount          = demo::CheckedUint32(clearValues.size());
         renderPassBeginInfo.pClearValues             = clearValues.data();
         renderPassBeginInfo.renderArea.offset.x      = 0;
         renderPassBeginInfo.renderArea.offset.y      = 0;
@@ -577,7 +578,7 @@ private:
     void InitParmas()
     {
         m_ViewCamera.SetPosition(0, 0.0f, -3.0f);
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.1f, 1000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1000.0f);
     }
 
     void CreateGUI()

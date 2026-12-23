@@ -286,8 +286,8 @@ private:
         viewport.maxDepth = 1.0f;
 
         VkRect2D scissor = {};
-        scissor.extent.width  = hw;
-        scissor.extent.height = hh;
+        scissor.extent.width  = static_cast<uint32>(hw);
+        scissor.extent.height = static_cast<uint32>(hh);
         scissor.offset.x = 0;
         scissor.offset.y = 0;
 
@@ -318,7 +318,7 @@ private:
         {
             viewport.y = hh;
             viewport.x = hw;
-            scissor.offset.x = hw;
+            scissor.offset.x = static_cast<int32>(hw);
             scissor.offset.y = 0;
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -330,7 +330,7 @@ private:
             viewport.y = hh + hh;
             viewport.x = 0;
             scissor.offset.x = 0;
-            scissor.offset.y = hh;
+            scissor.offset.y = static_cast<int32>(hh);
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
 
@@ -340,8 +340,8 @@ private:
         {
             viewport.y = hh + hh;
             viewport.x = hw;
-            scissor.offset.x = hw;
-            scissor.offset.y = hh;
+            scissor.offset.x = static_cast<int32>(hw);
+            scissor.offset.y = static_cast<int32>(hh);
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
 

@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -212,13 +213,13 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
 
-        int32 ww = m_FrameWidth / 2.0f;
-        int32 hh = m_FrameHeight / 2.0f;
+        int32 ww = m_FrameWidth / 2;
+        int32 hh = m_FrameHeight / 2;
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = hh;
-        viewport.width    = ww;
+        viewport.y        = static_cast<float>(hh);
+        viewport.width    = static_cast<float>(ww);
         viewport.height   = -(float)hh;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -238,27 +239,27 @@ private:
 
             // 0
             viewport.x = 0;
-            viewport.y = hh;
+            viewport.y = static_cast<float>(hh);
             scissor.offset.x = 0;
             scissor.offset.y = 0;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
             vkCmdSetScissor(m_CommandBuffers[i], 0, 1, &scissor);
             vkCmdBindPipeline(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline0->pipeline);
-            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline0->pipelineLayout, 0, m_DescriptorSet0->descriptorSets.size(), m_DescriptorSet0->descriptorSets.data(), 0, nullptr);
+            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline0->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSet0->descriptorSets.size()), m_DescriptorSet0->descriptorSets.data(), 0, nullptr);
             for (int32 meshIndex = 0; meshIndex < m_Model->meshes.size(); ++meshIndex)
             {
                 m_Model->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
             }
 
             // 1
-            viewport.x = ww;
-            viewport.y = hh;
+            viewport.x = static_cast<float>(ww);
+            viewport.y = static_cast<float>(hh);
             scissor.offset.x = ww;
             scissor.offset.y = 0;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
             vkCmdSetScissor(m_CommandBuffers[i], 0, 1, &scissor);
             vkCmdBindPipeline(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipeline);
-            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipelineLayout, 0, m_DescriptorSet1->descriptorSets.size(), m_DescriptorSet1->descriptorSets.data(), 0, nullptr);
+            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSet1->descriptorSets.size()), m_DescriptorSet1->descriptorSets.data(), 0, nullptr);
             for (int32 meshIndex = 0; meshIndex < m_Model->meshes.size(); ++meshIndex)
             {
                 m_Model->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
@@ -266,27 +267,27 @@ private:
 
             // 2
             viewport.x = 0;
-            viewport.y = hh * 2;
+            viewport.y = static_cast<float>(hh * 2);
             scissor.offset.x = 0;
             scissor.offset.y = hh;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
             vkCmdSetScissor(m_CommandBuffers[i], 0, 1, &scissor);
             vkCmdBindPipeline(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline2->pipeline);
-            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline2->pipelineLayout, 0, m_DescriptorSet2->descriptorSets.size(), m_DescriptorSet2->descriptorSets.data(), 0, nullptr);
+            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline2->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSet2->descriptorSets.size()), m_DescriptorSet2->descriptorSets.data(), 0, nullptr);
             for (int32 meshIndex = 0; meshIndex < m_Model->meshes.size(); ++meshIndex)
             {
                 m_Model->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
             }
 
             // 3
-            viewport.x = ww;
-            viewport.y = hh * 2;
+            viewport.x = static_cast<float>(ww);
+            viewport.y = static_cast<float>(hh * 2);
             scissor.offset.x = ww;
             scissor.offset.y = hh;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
             vkCmdSetScissor(m_CommandBuffers[i], 0, 1, &scissor);
             vkCmdBindPipeline(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline3->pipeline);
-            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline3->pipelineLayout, 0, m_DescriptorSet3->descriptorSets.size(), m_DescriptorSet3->descriptorSets.data(), 0, nullptr);
+            vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline3->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSet3->descriptorSets.size()), m_DescriptorSet3->descriptorSets.data(), 0, nullptr);
             for (int32 meshIndex = 0; meshIndex < m_Model->meshes.size(); ++meshIndex)
             {
                 m_Model->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
@@ -377,7 +378,7 @@ private:
         m_MVPData.model.AppendRotation(180, Vector3::UpVector);
         m_MVPData.model.AppendScale(Vector3(1.0f, 0.5f, 1.0f));
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.1f, 1500.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1500.0f);
         m_ViewCamera.SetPosition(boundCenter);
 
         m_MVPBuffer = vk_demo::DVKBuffer::CreateBuffer(

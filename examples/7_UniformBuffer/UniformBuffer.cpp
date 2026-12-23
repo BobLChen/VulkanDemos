@@ -172,7 +172,7 @@ private:
 
             VkViewport viewport = {};
             viewport.x        = 0;
-            viewport.y        = m_FrameHeight;
+            viewport.y        = static_cast<float>(m_FrameHeight);
             viewport.width    = (float)m_FrameWidth;
             viewport.height   = -(float)m_FrameHeight;    // flip y axis
             viewport.minDepth = 0.0f;
@@ -423,7 +423,7 @@ private:
 
     void CreateUniformBuffers()
     {
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.1f, 1000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1000.0f);
         m_ViewCamera.SetPosition(0, 0, -5.0f);
         m_ViewCamera.LookAt(0, 0, 0);
 
@@ -438,7 +438,7 @@ private:
 
         m_Params.omega   = 0.25 * PI;
         m_Params.k       = 10;
-        m_Params.cutoff  = 0.57;
+        m_Params.cutoff  = 0.57f;
         m_Params.padding = 0.0f;
         m_ParamsBuffer = vk_demo::DVKBuffer::CreateBuffer(
             m_VulkanDevice,

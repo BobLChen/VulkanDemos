@@ -131,14 +131,14 @@ private:
         );
 
         // Luminance
-        for (int32 i = 0; i < 6; ++i)
+        for (int32 i = 0, luminanceSize = 1; i < 6; ++i, luminanceSize *= 3)
         {
             m_TexLuminances[i] = vk_demo::DVKTexture::CreateRenderTarget(
                 m_VulkanDevice,
                 VK_FORMAT_R16_SFLOAT,
                 VK_IMAGE_ASPECT_COLOR_BIT,
-                MMath::Pow(3, i),
-                MMath::Pow(3, i),
+                luminanceSize,
+                luminanceSize,
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
             );
         }
@@ -271,8 +271,8 @@ private:
             m_VulkanDevice,
             VK_FORMAT_R16G16B16A16_SFLOAT,
             VK_IMAGE_ASPECT_COLOR_BIT,
-            m_FrameWidth / 4.0f,
-            m_FrameHeight / 4.0f,
+            m_FrameWidth / 4,
+            m_FrameHeight / 4,
             VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
         );
 
@@ -692,14 +692,14 @@ private:
         viewport.width  = m_FrameWidth * 0.25f;
         viewport.height = m_FrameHeight * 0.25f * -1.0f;
 
-        scissor.extent.width  = m_FrameWidth * 0.25f;
-        scissor.extent.height = m_FrameHeight * 0.25f;
+        scissor.extent.width  = m_FrameWidth / 4;
+        scissor.extent.height = m_FrameHeight / 4;
 
         // bright
         {
             viewport.x = m_FrameWidth * 0.25f;
             viewport.y = m_FrameHeight * 0.25f;
-            scissor.offset.x = m_FrameWidth * 0.25f;
+            scissor.offset.x = m_FrameWidth / 4;
             scissor.offset.y = 0;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
@@ -718,7 +718,7 @@ private:
         {
             viewport.x = m_FrameWidth * 0.50f;
             viewport.y = m_FrameHeight * 0.25f;
-            scissor.offset.x = m_FrameWidth * 0.50f;
+            scissor.offset.x = m_FrameWidth / 2;
             scissor.offset.y = 0;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
@@ -737,7 +737,7 @@ private:
         {
             viewport.x = m_FrameWidth * 0.75f;
             viewport.y = m_FrameHeight * 0.25f;
-            scissor.offset.x = m_FrameWidth * 0.75f;
+            scissor.offset.x = m_FrameWidth * 3 / 4;
             scissor.offset.y = 0;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
@@ -757,7 +757,7 @@ private:
             viewport.x = 0;
             viewport.y = m_FrameHeight * 0.50f;
             scissor.offset.x = 0;
-            scissor.offset.y = m_FrameHeight * 0.25f;
+            scissor.offset.y = m_FrameHeight / 4;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -776,7 +776,7 @@ private:
             viewport.x = 0;
             viewport.y = m_FrameHeight * 0.75f;
             scissor.offset.x = 0;
-            scissor.offset.y = m_FrameHeight * 0.50f;
+            scissor.offset.y = m_FrameHeight / 2;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -793,9 +793,9 @@ private:
         // 3x3
         {
             viewport.x = 0;
-            viewport.y = m_FrameHeight;
+            viewport.y = static_cast<float>(m_FrameHeight);
             scissor.offset.x = 0;
-            scissor.offset.y = m_FrameHeight * 0.75f;
+            scissor.offset.y = m_FrameHeight * 3 / 4;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -812,9 +812,9 @@ private:
         // 9x9
         {
             viewport.x = m_FrameWidth * 0.25f;
-            viewport.y = m_FrameHeight;
-            scissor.offset.x = m_FrameWidth * 0.25f;
-            scissor.offset.y = m_FrameHeight * 0.75f;
+            viewport.y = static_cast<float>(m_FrameHeight);
+            scissor.offset.x = m_FrameWidth / 4;
+            scissor.offset.y = m_FrameHeight * 3 / 4;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -831,9 +831,9 @@ private:
         // 27x27
         {
             viewport.x = m_FrameWidth * 0.50f;
-            viewport.y = m_FrameHeight;
-            scissor.offset.x = m_FrameWidth * 0.50f;
-            scissor.offset.y = m_FrameHeight * 0.75f;
+            viewport.y = static_cast<float>(m_FrameHeight);
+            scissor.offset.x = m_FrameWidth / 2;
+            scissor.offset.y = m_FrameHeight * 3 / 4;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -850,9 +850,9 @@ private:
         // 81x81
         {
             viewport.x = m_FrameWidth * 0.75f;
-            viewport.y = m_FrameHeight;
-            scissor.offset.x = m_FrameWidth * 0.75f;
-            scissor.offset.y = m_FrameHeight * 0.75f;
+            viewport.y = static_cast<float>(m_FrameHeight);
+            scissor.offset.x = m_FrameWidth * 3 / 4;
+            scissor.offset.y = m_FrameHeight * 3 / 4;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -870,8 +870,8 @@ private:
         {
             viewport.x = m_FrameWidth * 0.75f;
             viewport.y = m_FrameHeight * 0.75f;
-            scissor.offset.x = m_FrameWidth * 0.75f;
-            scissor.offset.y = m_FrameHeight * 0.50f;
+            scissor.offset.x = m_FrameWidth * 3 / 4;
+            scissor.offset.y = m_FrameHeight / 2;
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -922,10 +922,10 @@ private:
             viewport.maxDepth = 1.0f;
 
             VkRect2D scissor = {};
-            scissor.extent.width  = w;
-            scissor.extent.height = h;
-            scissor.offset.x = tx;
-            scissor.offset.y = ty;
+            scissor.extent.width  = static_cast<uint32>(w);
+            scissor.extent.height = static_cast<uint32>(h);
+            scissor.offset.x = static_cast<int32>(tx);
+            scissor.offset.y = static_cast<int32>(ty);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);

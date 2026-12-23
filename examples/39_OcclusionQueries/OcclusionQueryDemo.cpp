@@ -329,8 +329,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight / 2;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -393,8 +393,8 @@ private:
 
         // occlusion view
         {
-            viewport.y = m_FrameHeight;
-            scissor.offset.y = m_FrameHeight * 0.5f;
+            viewport.y = static_cast<float>(m_FrameHeight);
+            scissor.offset.y = m_FrameHeight / 2;
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
 

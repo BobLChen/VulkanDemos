@@ -169,9 +169,9 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("TileBasedForwardRenderingDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            int index = m_Debug.x;
+            int index = static_cast<int32>(m_Debug.x);
             ImGui::Combo("Debug", &index, "None\0Normal\0Tile\0");
-            m_Debug.x = index;
+            m_Debug.x = static_cast<float>(index);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();
@@ -222,11 +222,11 @@ private:
         m_TileCountPerRow = (m_FrameWidth - 1) / TILE_SIZE + 1;
         m_TileCountPerCol = (m_FrameHeight - 1) / TILE_SIZE + 1;
 
-        m_CullingParam.frameSize.x = m_FrameWidth;
-        m_CullingParam.frameSize.y = m_FrameHeight;
+        m_CullingParam.frameSize.x = static_cast<float>(m_FrameWidth);
+        m_CullingParam.frameSize.y = static_cast<float>(m_FrameHeight);
 
-        m_CullingParam.tileNum.x = m_TileCountPerRow;
-        m_CullingParam.tileNum.y = m_TileCountPerCol;
+        m_CullingParam.tileNum.x = static_cast<float>(m_TileCountPerRow);
+        m_CullingParam.tileNum.y = static_cast<float>(m_TileCountPerCol);
     }
 
     void LoadAssets()
@@ -389,9 +389,9 @@ private:
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
-        viewport.height   = -m_FrameHeight;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
+        viewport.height   = -static_cast<float>(m_FrameHeight);
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 

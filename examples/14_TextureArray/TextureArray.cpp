@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -118,7 +119,7 @@ private:
 
             bool debug = m_ParamData.debug != 0;
             ImGui::Checkbox("Debug", &debug);
-            m_ParamData.debug = debug ? 1 : 0;
+            m_ParamData.debug = debug ? 1.0f : 0.0f;
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();
@@ -161,7 +162,7 @@ private:
             for (int32 j = 0; j < mesh->primitives.size(); ++j)
             {
                 vk_demo::DVKPrimitive* primitive = mesh->primitives[j];
-                int32 stride = primitive->vertices.size() / primitive->vertexCount;
+                const size_t stride = primitive->vertices.size() / primitive->vertexCount;
                 for (int32 v = 0; v < primitive->vertexCount; ++v)
                 {
                     float vy = primitive->vertices[v * stride + 1];
@@ -275,8 +276,8 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
 
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
 
         for (int32 i = 0; i < m_CommandBuffers.size(); ++i)
         {
@@ -287,8 +288,8 @@ private:
 
             VkViewport viewport = {};
             viewport.x        = 0;
-            viewport.y        = m_FrameHeight;
-            viewport.width    = m_FrameWidth;
+            viewport.y        = static_cast<float>(m_FrameHeight);
+            viewport.width    = static_cast<float>(m_FrameWidth);
             viewport.height   = -(float)m_FrameHeight;    // flip y axis
             viewport.minDepth = 0.0f;
             viewport.maxDepth = 1.0f;
@@ -334,7 +335,7 @@ private:
 
         VkDescriptorPoolCreateInfo descriptorPoolInfo;
         ZeroVulkanStruct(descriptorPoolInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
-        descriptorPoolInfo.poolSizeCount = poolSizes.size();
+        descriptorPoolInfo.poolSizeCount = demo::CheckedUint32(poolSizes.size());
         descriptorPoolInfo.pPoolSizes    = poolSizes.data();
         descriptorPoolInfo.maxSets       = 1;
         VERIFYVULKANRESULT(vkCreateDescriptorPool(m_Device, &descriptorPoolInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorPool));
@@ -430,7 +431,7 @@ private:
 
         VkDescriptorSetLayoutCreateInfo descSetLayoutInfo;
         ZeroVulkanStruct(descSetLayoutInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-        descSetLayoutInfo.bindingCount = layoutBindings.size();
+        descSetLayoutInfo.bindingCount = demo::CheckedUint32(layoutBindings.size());
         descSetLayoutInfo.pBindings    = layoutBindings.data();
         VERIFYVULKANRESULT(vkCreateDescriptorSetLayout(m_Device, &descSetLayoutInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorSetLayout));
 
@@ -450,8 +451,8 @@ private:
 
     void UpdateUniformBuffers(float time, float delta)
     {
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
 
         if (m_AutoRotate)
         {
@@ -473,9 +474,9 @@ private:
 
     void CreateUniformBuffers()
     {
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
         // world matrix dynamicbuffer
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
         m_ModelDatas.resize(modelAlign * m_Model->meshes.size());
         for (int32 i = 0; i < m_Model->meshes.size(); ++i)
         {
@@ -492,7 +493,7 @@ private:
         );
         m_ModelBuffer->Map();
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 1.0f, 3000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 1.0f, 3000.0f);
         m_ViewCamera.SetPosition(0.0f, 10.0f, -10.0f);
         m_ViewCamera.LookAt(0, 0, 0);
 

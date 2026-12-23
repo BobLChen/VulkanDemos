@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -188,13 +189,13 @@ private:
         renderPassBeginInfo.renderArea.extent.width  = m_FrameWidth;
         renderPassBeginInfo.renderArea.extent.height = m_FrameHeight;
 
-        int32 ww = m_FrameWidth / 2.0f;
-        int32 hh = m_FrameHeight / 2.0f;
+        int32 ww = m_FrameWidth / 2;
+        int32 hh = m_FrameHeight / 2;
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = hh;
-        viewport.width    = ww;
+        viewport.y        = static_cast<float>(hh);
+        viewport.width    = static_cast<float>(ww);
         viewport.height   = -(float)hh;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -214,7 +215,7 @@ private:
 
             // 0
             viewport.x = 0;
-            viewport.y = hh;
+            viewport.y = static_cast<float>(hh);
             scissor.offset.x = 0;
             scissor.offset.y = 0;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
@@ -227,8 +228,8 @@ private:
             }
 
             // 1
-            viewport.x = ww;
-            viewport.y = hh;
+            viewport.x = static_cast<float>(ww);
+            viewport.y = static_cast<float>(hh);
             scissor.offset.x = ww;
             scissor.offset.y = 0;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
@@ -242,7 +243,7 @@ private:
 
             // 2
             viewport.x = 0;
-            viewport.y = hh * 2;
+            viewport.y = static_cast<float>(hh * 2);
             scissor.offset.x = 0;
             scissor.offset.y = hh;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
@@ -255,8 +256,8 @@ private:
             }
 
             // 3
-            viewport.x = ww;
-            viewport.y = hh * 2;
+            viewport.x = static_cast<float>(ww);
+            viewport.y = static_cast<float>(hh * 2);
             scissor.offset.x = ww;
             scissor.offset.y = hh;
             vkCmdSetViewport(m_CommandBuffers[i], 0, 1, &viewport);
@@ -424,7 +425,7 @@ private:
 
         VkDescriptorSetLayoutCreateInfo descSetLayoutInfo;
         ZeroVulkanStruct(descSetLayoutInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-        descSetLayoutInfo.bindingCount = layoutBindings.size();
+        descSetLayoutInfo.bindingCount = demo::CheckedUint32(layoutBindings.size());
         descSetLayoutInfo.pBindings    = layoutBindings.data();
         VERIFYVULKANRESULT(vkCreateDescriptorSetLayout(m_Device, &descSetLayoutInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorSetLayout));
 
@@ -461,7 +462,7 @@ private:
         m_MVPData.model.AppendRotation(180, Vector3::UpVector);
         m_MVPData.model.AppendScale(Vector3(1.0f, 0.5f, 1.0f));
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.1f, 1500.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1500.0f);
         m_ViewCamera.SetPosition(boundCenter);
 
         m_MVPBuffer = vk_demo::DVKBuffer::CreateBuffer(

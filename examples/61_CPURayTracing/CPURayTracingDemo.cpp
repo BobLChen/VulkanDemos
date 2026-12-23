@@ -170,8 +170,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -225,7 +225,7 @@ private:
         vk_demo::DVKCamera camera;
         camera.SetPosition(0, 2.5f, -10.0f);
         camera.LookAt(0, 2.5f, 0);
-        camera.Perspective(PI / 4, GetWidth(), GetHeight(), 1.0f, 1500.0f);
+        camera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 1.0f, 1500.0f);
     }
 
 private:

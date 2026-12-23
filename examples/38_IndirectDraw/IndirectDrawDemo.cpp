@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -139,7 +140,7 @@ private:
 
             bool check = m_CascadeParam.debug.x > 0;
             ImGui::Checkbox("Debug", &check);
-            m_CascadeParam.debug.x = check ? 1 : 0;
+            m_CascadeParam.debug.x = check ? 1.0f : 0.0f;
 
             ImGui::Separator();
 
@@ -315,10 +316,10 @@ private:
 
             Quat quat   = matrix.ToQuat();
             Vector3 pos = matrix.GetOrigin();
-            float dx = (+0.5) * ( pos.x * quat.w + pos.y * quat.z - pos.z * quat.y);
-            float dy = (+0.5) * (-pos.x * quat.z + pos.y * quat.w + pos.z * quat.x);
-            float dz = (+0.5) * ( pos.x * quat.y - pos.y * quat.x + pos.z * quat.w);
-            float dw = (-0.5) * ( pos.x * quat.x + pos.y * quat.y + pos.z * quat.z);
+            float dx = (+0.5f) * ( pos.x * quat.w + pos.y * quat.z - pos.z * quat.y);
+            float dy = (+0.5f) * (-pos.x * quat.z + pos.y * quat.w + pos.z * quat.x);
+            float dz = (+0.5f) * ( pos.x * quat.y - pos.y * quat.x + pos.z * quat.w);
+            float dw = (-0.5f) * ( pos.x * quat.x + pos.y * quat.y + pos.z * quat.z);
 
             float scale = 10.0f + MMath::FRandRange(0.0f, 5.0f);
 
@@ -363,7 +364,7 @@ private:
                     instanceDatas.push_back(pos.w);
 
                     instanceDatas.push_back(instanceScales[n]);
-                    instanceDatas.push_back(i);
+                    instanceDatas.push_back(static_cast<float>(i));
                 }
 
                 VkDrawIndexedIndirectCommand indirectCommand = {};
@@ -508,8 +509,8 @@ private:
         VkRect2D scissor = {};
         scissor.offset.x = 0;
         scissor.offset.y = 0;
-        scissor.extent.width  = half;
-        scissor.extent.height = half;
+        scissor.extent.width  = static_cast<uint32>(half);
+        scissor.extent.height = static_cast<uint32>(half);
 
         m_ShadowRTT->BeginRenderPass(commandBuffer);
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_DepthMaterial->GetPipeline());
@@ -526,8 +527,8 @@ private:
         {
             viewport.x = offsets[cascade].x;
             viewport.y = offsets[cascade].y;
-            scissor.offset.x = offsets[cascade].x;
-            scissor.offset.y = offsets[cascade].y - half;
+            scissor.offset.x = static_cast<int32>(offsets[cascade].x);
+            scissor.offset.y = static_cast<int32>(offsets[cascade].y - half);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
@@ -548,7 +549,7 @@ private:
 
             if (m_VulkanDevice->GetPhysicalFeatures().multiDrawIndirect)
             {
-                vkCmdDrawIndexedIndirect(commandBuffer, m_IndirectCmdBuffer->buffer, 0, m_IndirectCommands.size(), sizeof(VkDrawIndexedIndirectCommand));
+                vkCmdDrawIndexedIndirect(commandBuffer, m_IndirectCmdBuffer->buffer, 0, demo::CheckedUint32(m_IndirectCommands.size()), sizeof(VkDrawIndexedIndirectCommand));
             }
             else
             {
@@ -633,7 +634,7 @@ private:
 
         if (m_VulkanDevice->GetPhysicalFeatures().multiDrawIndirect)
         {
-            vkCmdDrawIndexedIndirect(commandBuffer, m_IndirectCmdBuffer->buffer, 0, m_IndirectCommands.size(), sizeof(VkDrawIndexedIndirectCommand));
+            vkCmdDrawIndexedIndirect(commandBuffer, m_IndirectCmdBuffer->buffer, 0, demo::CheckedUint32(m_IndirectCommands.size()), sizeof(VkDrawIndexedIndirectCommand));
         }
         else
         {
@@ -668,8 +669,8 @@ private:
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -695,10 +696,10 @@ private:
         viewport.maxDepth = 1.0f;
 
         VkRect2D scissor = {};
-        scissor.offset.x = m_FrameWidth * 0.75f;
+        scissor.offset.x = m_FrameWidth * 3 / 4;
         scissor.offset.y = 0;
-        scissor.extent.width  = m_FrameWidth * 0.25f;
-        scissor.extent.height = m_FrameHeight * 0.25f;
+        scissor.extent.width  = m_FrameWidth / 4;
+        scissor.extent.height = m_FrameHeight / 4;
 
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
         vkCmdSetScissor(commandBuffer,  0, 1, &scissor);

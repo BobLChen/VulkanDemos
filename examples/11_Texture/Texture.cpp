@@ -206,8 +206,8 @@ private:
 
             VkViewport viewport = {};
             viewport.x        = 0;
-            viewport.y        = m_FrameHeight;
-            viewport.width    = m_FrameWidth;
+            viewport.y        = static_cast<float>(m_FrameHeight);
+            viewport.width    = static_cast<float>(m_FrameWidth);
             viewport.height   = -(float)m_FrameHeight;    // flip y axis
             viewport.minDepth = 0.0f;
             viewport.maxDepth = 1.0f;
@@ -371,7 +371,7 @@ private:
 
         m_MVPData.model.AppendRotation(180, Vector3::UpVector);
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.1f, 1000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.1f, 1000.0f);
         m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y, boundCenter.z - boundSize.Size() * 1.0f);
         m_ViewCamera.LookAt(boundCenter);
 
@@ -386,8 +386,8 @@ private:
 
         m_ParamData.blurredLevel = 2.0;
         m_ParamData.curvature = 3.5;
-        m_ParamData.curvatureScaleBias.x = 0.101;
-        m_ParamData.curvatureScaleBias.y = -0.001;
+        m_ParamData.curvatureScaleBias.x = 0.101f;
+        m_ParamData.curvatureScaleBias.y = -0.001f;
         m_ParamData.exposure = 1.0;
         m_ParamData.lightColor.Set(240.0f / 255.0f, 200.0f / 255.0f, 166.0f / 255.0f);
         m_ParamData.lightDir.Set(1, 0, -1.0);

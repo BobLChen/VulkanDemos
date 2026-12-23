@@ -36,7 +36,7 @@ public:
         : Light(LIGHT_TYPE_DIRECTIONAL)
         , direction(inDirection)
         , color(inColor)
-        , radius(MAX_int32)
+        , radius(static_cast<float>(MAX_int32))
     {
 
     }
@@ -155,7 +155,7 @@ struct LightData
 
     void SetLight(const DirectionalLight* light)
     {
-        type.x = light->type;
+        type.x = static_cast<float>(light->type);
         normal = -light->direction;
         color = light->color;
         attenuation.x = light->radius;
@@ -163,7 +163,7 @@ struct LightData
 
     void SetLight(const RectLight* light)
     {
-        type.x = light->type;
+        type.x = static_cast<float>(light->type);
         position = light->position;
         normal = -light->direction;
         dPdu = Vector3::CrossProduct(light->tangent, light->direction);
@@ -178,7 +178,7 @@ struct LightData
 
     void SetLight(const SpotLight* light)
     {
-        type.x = light->type;
+        type.x = static_cast<float>(light->type);
         position = light->position;
         normal = -light->direction;
         color = 4.0f * PI * light->color;
@@ -189,7 +189,7 @@ struct LightData
 
     void SetLight(const PointLight* light)
     {
-        type.x = light->type;
+        type.x = static_cast<float>(light->type);
         position = light->position;
         color = light->color / (4.0f * PI);
         dimensions.x = 0.0f;
@@ -200,7 +200,7 @@ struct LightData
 
     void SetLight(const SkyEnvLight* light)
     {
-        type.x = light->type;
+        type.x = static_cast<float>(light->type);
         color = light->color;
     }
 };

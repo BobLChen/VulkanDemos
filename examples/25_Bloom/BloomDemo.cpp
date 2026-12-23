@@ -162,8 +162,8 @@ private:
             m_VulkanDevice,
             PixelFormatToVkFormat(GetVulkanRHI()->GetPixelFormat(), false),
             VK_IMAGE_ASPECT_COLOR_BIT,
-            m_FrameWidth / 4.0f,
-            m_FrameHeight / 4.0f,
+            m_FrameWidth / 4,
+            m_FrameHeight / 4,
             VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
         );
 
@@ -171,8 +171,8 @@ private:
             m_VulkanDevice,
             PixelFormatToVkFormat(GetVulkanRHI()->GetPixelFormat(), false),
             VK_IMAGE_ASPECT_COLOR_BIT,
-            m_FrameWidth / 4.0f,
-            m_FrameHeight / 4.0f,
+            m_FrameWidth / 4,
+            m_FrameHeight / 4,
             VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
         );
 
@@ -423,8 +423,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -532,7 +532,7 @@ private:
 
     void InitParmas()
     {
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.10f, 3000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.10f, 3000.0f);
         m_ViewCamera.SetPosition(0, 150.0f, -250.0f);
         m_ViewCamera.LookAt(0, 0, 0);
 

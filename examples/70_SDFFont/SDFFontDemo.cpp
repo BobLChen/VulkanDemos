@@ -116,9 +116,9 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("SDFFontDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            int type = m_SDFData.param2.x;
+            int type = static_cast<int32>(m_SDFData.param2.x);
             ImGui::Combo("Type", &type, "Normal\0Outline\0Glow\0Shadow\0\0");
-            m_SDFData.param2.x = type;
+            m_SDFData.param2.x = static_cast<float>(type);
 
             ImGui::ColorEdit4("Main Color", &(m_SDFData.mainColor.x));
             ImGui::SliderFloat("Distance", &(m_SDFData.param0.x), 0.0f, 1.0f);
@@ -221,8 +221,8 @@ private:
     {
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -284,7 +284,7 @@ private:
         m_SDFData.shadowColor = Vector4(0.0f, 0.0f, 0.0f, 1.0f);
 
         m_ViewCamera.SetPosition(0, 0, -2.5f);
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), 0.10f, 3000.0f);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), 0.10f, 3000.0f);
     }
 
     void CreateGUI()

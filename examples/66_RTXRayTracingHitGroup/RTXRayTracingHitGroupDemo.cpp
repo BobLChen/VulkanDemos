@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -249,26 +250,26 @@ private:
         poolSizes[2].descriptorCount = 1;
         // set=1,Vertices + Indices
         poolSizes[3].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        poolSizes[3].descriptorCount = 2 * m_Scene.meshes.size();
+        poolSizes[3].descriptorCount = demo::CheckedUint32(2 * m_Scene.meshes.size());
         // set=1,Materials + ObjectInstances
         poolSizes[4].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         poolSizes[4].descriptorCount = 2;
         // set=1,textures
         poolSizes[5].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSizes[5].descriptorCount = 1 * m_Scene.meshes.size();
+        poolSizes[5].descriptorCount = demo::CheckedUint32(m_Scene.meshes.size());
 
         VkDescriptorPoolCreateInfo descriptorPoolCreateInfo;
         ZeroVulkanStruct(descriptorPoolCreateInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
-        descriptorPoolCreateInfo.poolSizeCount = poolSizes.size();
+        descriptorPoolCreateInfo.poolSizeCount = demo::CheckedUint32(poolSizes.size());
         descriptorPoolCreateInfo.pPoolSizes = poolSizes.data();
-        descriptorPoolCreateInfo.maxSets = m_DescriptorSets.size();
+        descriptorPoolCreateInfo.maxSets = demo::CheckedUint32(m_DescriptorSets.size());
         VERIFYVULKANRESULT(vkCreateDescriptorPool(device, &descriptorPoolCreateInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorPool));
 
         VkDescriptorSetAllocateInfo descriptorSetAllocateInfo;
         ZeroVulkanStruct(descriptorSetAllocateInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO);
         descriptorSetAllocateInfo.descriptorPool = m_DescriptorPool;
         descriptorSetAllocateInfo.pSetLayouts = m_DescriptorSetLayouts.data();
-        descriptorSetAllocateInfo.descriptorSetCount = m_DescriptorSetLayouts.size();
+        descriptorSetAllocateInfo.descriptorSetCount = demo::CheckedUint32(m_DescriptorSetLayouts.size());
         VERIFYVULKANRESULT(vkAllocateDescriptorSets(device, &descriptorSetAllocateInfo, m_DescriptorSets.data()));
 
         std::vector<VkWriteDescriptorSet> writeDescriptorSets;
@@ -327,7 +328,7 @@ private:
         vertexWriteDescriptorSet.dstSet = m_DescriptorSets[1];
         vertexWriteDescriptorSet.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         vertexWriteDescriptorSet.dstBinding = 0;
-        vertexWriteDescriptorSet.descriptorCount = vertexBufferInfos.size();
+        vertexWriteDescriptorSet.descriptorCount = demo::CheckedUint32(vertexBufferInfos.size());
 
         // indices
         std::vector<VkDescriptorBufferInfo> indexBufferInfos(m_Scene.meshes.size());
@@ -343,7 +344,7 @@ private:
         indexWriteDescriptorSet.dstSet = m_DescriptorSets[1];
         indexWriteDescriptorSet.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         indexWriteDescriptorSet.dstBinding = 1;
-        indexWriteDescriptorSet.descriptorCount = indexBufferInfos.size();
+        indexWriteDescriptorSet.descriptorCount = demo::CheckedUint32(indexBufferInfos.size());
 
         // materials
         VkDescriptorBufferInfo materialsBufferInfo;
@@ -383,7 +384,7 @@ private:
         textureWriteDescriptorSet.dstSet = m_DescriptorSets[1];
         textureWriteDescriptorSet.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         textureWriteDescriptorSet.dstBinding = 4;
-        textureWriteDescriptorSet.descriptorCount = m_Scene.textures.size();
+        textureWriteDescriptorSet.descriptorCount = demo::CheckedUint32(m_Scene.textures.size());
 
         writeDescriptorSets.push_back(vertexWriteDescriptorSet);
         writeDescriptorSets.push_back(indexWriteDescriptorSet);
@@ -391,7 +392,7 @@ private:
         writeDescriptorSets.push_back(objectsWriteDescriptorSet);
         writeDescriptorSets.push_back(textureWriteDescriptorSet);
 
-        vkUpdateDescriptorSets(device, writeDescriptorSets.size(), writeDescriptorSets.data(), 0, nullptr);
+        vkUpdateDescriptorSets(device, demo::CheckedUint32(writeDescriptorSets.size()), writeDescriptorSets.data(), 0, nullptr);
     }
 
     void PrepareShaderBindingTab()
@@ -452,7 +453,7 @@ private:
 
             VkDescriptorSetLayoutCreateInfo layoutCreateInfo;
             ZeroVulkanStruct(layoutCreateInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-            layoutCreateInfo.bindingCount = layoutBindings.size();
+            layoutCreateInfo.bindingCount = demo::CheckedUint32(layoutBindings.size());
             layoutCreateInfo.pBindings = layoutBindings.data();
             VERIFYVULKANRESULT(vkCreateDescriptorSetLayout(device, &layoutCreateInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorSetLayouts[0]));
         }
@@ -463,12 +464,12 @@ private:
             // Vertices
             layoutBindings[0].binding = 0;
             layoutBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            layoutBindings[0].descriptorCount = m_Scene.meshes.size();
+            layoutBindings[0].descriptorCount = demo::CheckedUint32(m_Scene.meshes.size());
             layoutBindings[0].stageFlags = VK_SHADER_STAGE_CLOSEST_HIT_BIT_NV;
             // Indices
             layoutBindings[1].binding = 1;
             layoutBindings[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            layoutBindings[1].descriptorCount = m_Scene.meshes.size();
+            layoutBindings[1].descriptorCount = demo::CheckedUint32(m_Scene.meshes.size());
             layoutBindings[1].stageFlags = VK_SHADER_STAGE_CLOSEST_HIT_BIT_NV;
             // Materials
             layoutBindings[2].binding = 2;
@@ -483,19 +484,19 @@ private:
             // textures
             layoutBindings[4].binding = 4;
             layoutBindings[4].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            layoutBindings[4].descriptorCount = m_Scene.textures.size();
+            layoutBindings[4].descriptorCount = demo::CheckedUint32(m_Scene.textures.size());
             layoutBindings[4].stageFlags = VK_SHADER_STAGE_CLOSEST_HIT_BIT_NV;
 
             VkDescriptorSetLayoutCreateInfo layoutCreateInfo;
             ZeroVulkanStruct(layoutCreateInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-            layoutCreateInfo.bindingCount = layoutBindings.size();
+            layoutCreateInfo.bindingCount = demo::CheckedUint32(layoutBindings.size());
             layoutCreateInfo.pBindings = layoutBindings.data();
             VERIFYVULKANRESULT(vkCreateDescriptorSetLayout(device, &layoutCreateInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorSetLayouts[1]));
         }
 
         VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo;
         ZeroVulkanStruct(pipelineLayoutCreateInfo, VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO);
-        pipelineLayoutCreateInfo.setLayoutCount = m_DescriptorSetLayouts.size();
+        pipelineLayoutCreateInfo.setLayoutCount = demo::CheckedUint32(m_DescriptorSetLayouts.size());
         pipelineLayoutCreateInfo.pSetLayouts = m_DescriptorSetLayouts.data();
         VERIFYVULKANRESULT(vkCreatePipelineLayout(device, &pipelineLayoutCreateInfo, VULKAN_CPU_ALLOCATOR, &m_PipelineLayout));
 
@@ -606,9 +607,9 @@ private:
 
         VkRayTracingPipelineCreateInfoNV pipelineCreateInfo;
         ZeroVulkanStruct(pipelineCreateInfo, VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_NV);
-        pipelineCreateInfo.stageCount = shaderStages.size();
+        pipelineCreateInfo.stageCount = demo::CheckedUint32(shaderStages.size());
         pipelineCreateInfo.pStages = shaderStages.data();
-        pipelineCreateInfo.groupCount = shaderGroups.size();
+        pipelineCreateInfo.groupCount = demo::CheckedUint32(shaderGroups.size());
         pipelineCreateInfo.pGroups = shaderGroups.data();
         pipelineCreateInfo.maxRecursionDepth = 8;
         pipelineCreateInfo.layout = m_PipelineLayout;
@@ -668,20 +669,20 @@ private:
 
             if (gltfMat.values.find("roughnessFactor") != gltfMat.values.end())
             {
-                material.params.x = gltfMat.values["roughnessFactor"].Factor();
+                material.params.x = static_cast<float>(gltfMat.values["roughnessFactor"].Factor());
             }
 
             if (gltfMat.values.find("metallicFactor") != gltfMat.values.end())
             {
-                material.params.y = gltfMat.values["metallicFactor"].Factor();
+                material.params.y = static_cast<float>(gltfMat.values["metallicFactor"].Factor());
             }
 
             if (gltfMat.values.find("baseColorFactor") != gltfMat.values.end())
             {
-                material.albedo.x = gltfMat.values["baseColorFactor"].ColorFactor().data()[0];
-                material.albedo.y = gltfMat.values["baseColorFactor"].ColorFactor().data()[1];
-                material.albedo.z = gltfMat.values["baseColorFactor"].ColorFactor().data()[2];
-                material.albedo.w = gltfMat.values["baseColorFactor"].ColorFactor().data()[3];
+                material.albedo.x = static_cast<float>(gltfMat.values["baseColorFactor"].ColorFactor().data()[0]);
+                material.albedo.y = static_cast<float>(gltfMat.values["baseColorFactor"].ColorFactor().data()[1]);
+                material.albedo.z = static_cast<float>(gltfMat.values["baseColorFactor"].ColorFactor().data()[2]);
+                material.albedo.w = static_cast<float>(gltfMat.values["baseColorFactor"].ColorFactor().data()[3]);
             }
 
             m_Scene.materials.push_back(material);
@@ -846,7 +847,7 @@ private:
         VkAccelerationStructureInfoNV accelerationStructureInfo;
         ZeroVulkanStruct(accelerationStructureInfo, VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_INFO_NV);
         accelerationStructureInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_NV;
-        accelerationStructureInfo.instanceCount = m_Scene.entities.size();
+        accelerationStructureInfo.instanceCount = demo::CheckedUint32(m_Scene.entities.size());
 
         VkAccelerationStructureCreateInfoNV accelerationStructureCreateInfo;
         ZeroVulkanStruct(accelerationStructureCreateInfo, VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_NV);
@@ -1142,7 +1143,7 @@ private:
 
         // raytracing
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_NV, m_Pipeline);
-        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_NV, m_PipelineLayout, 0, m_DescriptorSets.size(), m_DescriptorSets.data(), 0, 0);
+        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_NV, m_PipelineLayout, 0, demo::CheckedUint32(m_DescriptorSets.size()), m_DescriptorSets.data(), 0, 0);
 
         VkDeviceSize stride = Align(m_RayTracingPropertiesNV.shaderGroupHandleSize, m_RayTracingPropertiesNV.shaderGroupBaseAlignment);
 
@@ -1168,9 +1169,9 @@ private:
         // postprocess pass
         VkViewport viewport = {};
         viewport.x = 0;
-        viewport.y = m_FrameHeight;
-        viewport.width = m_FrameWidth;
-        viewport.height = -m_FrameHeight;
+        viewport.y = static_cast<float>(m_FrameHeight);
+        viewport.width = static_cast<float>(m_FrameWidth);
+        viewport.height = -static_cast<float>(m_FrameHeight);
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 

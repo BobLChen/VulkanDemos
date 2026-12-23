@@ -123,7 +123,7 @@ private:
 
             ImGui::Separator();
 
-            int32 debug = m_PBRParam.param.w;
+            int32 debug = static_cast<int32>(m_PBRParam.param.w);
             const char* models[6] = {
                 "None",
                 "Albedo",
@@ -133,7 +133,7 @@ private:
                 "Roughness"
             };
             ImGui::Combo("Debug", &debug, models, 6);
-            m_PBRParam.param.w = debug;
+            m_PBRParam.param.w = static_cast<float>(debug);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();
@@ -313,7 +313,7 @@ private:
 
         vk_demo::DVKCamera camera;
         camera.SetPosition(0, 0, 0);
-        camera.Perspective(PI / 2, envSize, envSize, 0.10f, 3000.0f);
+        camera.Perspective(PI / 2, static_cast<float>(envSize), static_cast<float>(envSize), 0.10f, 3000.0f);
 
         Vector3 viewTargets[6] = {
             Vector3( 1,  0,  0),
@@ -348,9 +348,9 @@ private:
 
             VkViewport viewport = {};
             viewport.x        = 0;
-            viewport.y        = envSize;
-            viewport.width    = envSize;
-            viewport.height   = -envSize;    // flip y axis
+            viewport.y        = static_cast<float>(envSize);
+            viewport.width    = static_cast<float>(envSize);
+            viewport.height   = -static_cast<float>(envSize);    // flip y axis
             viewport.minDepth = 0.0f;
             viewport.maxDepth = 1.0f;
 
@@ -362,11 +362,11 @@ private:
 
             for (int32 mip = 0; mip < m_EnvPrefiltered->mipLevels; ++mip)
             {
-                float rtSize = envSize * std::pow(0.5f, mip);
+                const int32 rtSize = MMath::Max(1, envSize >> mip);
 
                 Vector4 params;
                 params.x = mip * 1.0f / (m_EnvPrefiltered->mipLevels - 1.0f);
-                params.y = envSize;
+                params.y = static_cast<float>(envSize);
 
                 for (int32 face = 0; face < 6; ++face)
                 {
@@ -375,9 +375,9 @@ private:
                     tempRenderTarget->BeginRenderPass(cmdBuffer->cmdBuffer);
 
                     viewport.x = 0;
-                    viewport.y = rtSize;
-                    viewport.width  = rtSize;
-                    viewport.height = -rtSize;
+                    viewport.y = static_cast<float>(rtSize);
+                    viewport.width  = static_cast<float>(rtSize);
+                    viewport.height = -static_cast<float>(rtSize);
 
                     scissor.extent.width  = rtSize;
                     scissor.extent.height = rtSize;
@@ -451,8 +451,8 @@ private:
             }
         }
 
-        m_PBRParam.envParam.x = m_EnvPrefiltered->width;
-        m_PBRParam.envParam.y = m_EnvPrefiltered->mipLevels;
+        m_PBRParam.envParam.x = static_cast<float>(m_EnvPrefiltered->width);
+        m_PBRParam.envParam.y = static_cast<float>(m_EnvPrefiltered->mipLevels);
 
         delete shader;
         delete material;
@@ -518,7 +518,7 @@ private:
 
         vk_demo::DVKCamera camera;
         camera.SetPosition(0, 0, 0);
-        camera.Perspective(PI / 2, envSize, envSize, 0.10f, 3000.0f);
+        camera.Perspective(PI / 2, static_cast<float>(envSize), static_cast<float>(envSize), 0.10f, 3000.0f);
 
         Vector3 viewTargets[6] = {
             Vector3( 1,  0,  0),
@@ -735,9 +735,9 @@ private:
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
-        viewport.height   = -m_FrameHeight;    // flip y axis
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
+        viewport.height   = -static_cast<float>(m_FrameHeight);    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 

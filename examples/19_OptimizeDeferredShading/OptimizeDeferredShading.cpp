@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -270,9 +271,9 @@ protected:
 
         VkRenderPassCreateInfo renderPassInfo;
         ZeroVulkanStruct(renderPassInfo, VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO);
-        renderPassInfo.attachmentCount = attachments.size();
+        renderPassInfo.attachmentCount = demo::CheckedUint32(attachments.size());
         renderPassInfo.pAttachments    = attachments.data();
-        renderPassInfo.subpassCount    = subpassDescriptions.size();
+        renderPassInfo.subpassCount    = demo::CheckedUint32(subpassDescriptions.size());
         renderPassInfo.pSubpasses      = subpassDescriptions.data();
         renderPassInfo.dependencyCount = static_cast<uint32>(dependencies.size());
         renderPassInfo.pDependencies   = dependencies.data();
@@ -393,9 +394,9 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("OptimizeDeferredShading", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            int32 index = m_VertFragParam.attachmentIndex;
+            int32 index = static_cast<int32>(m_VertFragParam.attachmentIndex);
             ImGui::SliderInt("Index", &index, 0, 3);
-            m_VertFragParam.attachmentIndex = index;
+            m_VertFragParam.attachmentIndex = static_cast<float>(index);
 
             if (ImGui::Button("Random"))
             {
@@ -520,8 +521,8 @@ private:
 
         VkViewport viewport = {};
         viewport.x        = 0;
-        viewport.y        = m_FrameHeight;
-        viewport.width    = m_FrameWidth;
+        viewport.y        = static_cast<float>(m_FrameHeight);
+        viewport.width    = static_cast<float>(m_FrameWidth);
         viewport.height   = -(float)m_FrameHeight;    // flip y axis
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
@@ -532,8 +533,8 @@ private:
         scissor.offset.x      = 0;
         scissor.offset.y      = 0;
 
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
 
         for (int32 i = 0; i < m_CommandBuffers.size(); ++i)
         {
@@ -551,7 +552,7 @@ private:
                 for (int32 meshIndex = 0; meshIndex < m_Model->meshes.size(); ++meshIndex)
                 {
                     uint32 offset = meshIndex * modelAlign;
-                    vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline0->pipelineLayout, 0, m_DescriptorSet0->descriptorSets.size(), m_DescriptorSet0->descriptorSets.data(), 1, &offset);
+                    vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline0->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSet0->descriptorSets.size()), m_DescriptorSet0->descriptorSets.data(), 1, &offset);
                     m_Model->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
                 }
             }
@@ -561,7 +562,7 @@ private:
             // pass1
             {
                 vkCmdBindPipeline(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipeline);
-                vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipelineLayout, 0, m_DescriptorSets[i]->descriptorSets.size(), m_DescriptorSets[i]->descriptorSets.data(), 0, nullptr);
+                vkCmdBindDescriptorSets(m_CommandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline1->pipelineLayout, 0, demo::CheckedUint32(m_DescriptorSets[i]->descriptorSets.size()), m_DescriptorSets[i]->descriptorSets.data(), 0, nullptr);
                 for (int32 meshIndex = 0; meshIndex < m_Quad->meshes.size(); ++meshIndex)
                 {
                     m_Quad->meshes[meshIndex]->BindDrawCmd(m_CommandBuffers[i]);
@@ -658,7 +659,7 @@ private:
         m_VertFragParam.zNear   = 10.0f;
         m_VertFragParam.zFar    = 3000.0f;
         m_VertFragParam.one     = 1.0f;
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), m_VertFragParam.zNear, m_VertFragParam.zFar);
+        m_ViewCamera.Perspective(PI / 4, static_cast<float>(GetWidth()), static_cast<float>(GetHeight()), m_VertFragParam.zNear, m_VertFragParam.zFar);
         m_VertFragParam.yMaxFar = m_VertFragParam.zFar * MMath::Tan(m_ViewCamera.GetFov() * 0.5f);
         m_VertFragParam.xMaxFar = m_VertFragParam.yMaxFar * (float)GetWidth() / (float)GetHeight();
 
@@ -678,8 +679,8 @@ private:
         m_ViewProjBuffer->Map();
 
         // dynamic
-        uint32 alignment  = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
-        uint32 modelAlign = Align(sizeof(ModelBlock), alignment);
+        const VkDeviceSize alignment = m_VulkanDevice->GetLimits().minUniformBufferOffsetAlignment;
+        uint32 modelAlign = demo::CheckedUint32(Align(sizeof(ModelBlock), alignment));
         m_ModelDatas.resize(modelAlign * m_Model->meshes.size());
         for (int32 i = 0; i < m_Model->meshes.size(); ++i)
         {
@@ -733,36 +734,6 @@ private:
             &(m_LightDatas)
         );
         m_LightParamBuffer->Map();
-
-        {
-            // fast reconstruct position from eye linear depth
-            Matrix4x4 modelViewProj;
-            modelViewProj.Append(m_ViewProjData.view);
-            modelViewProj.Append(m_ViewProjData.projection);
-
-            // real world position
-            Vector4 realPos(10, 20, 30, 1.0f);
-            // view space position
-            Vector4 posView = m_ViewProjData.view.TransformPosition(realPos);
-            // projection space position
-            Vector4 posProj = modelViewProj.TransformVector4(realPos);
-            // none linear depth
-            float depth = posProj.z / posProj.w;
-            // linear depth
-            float zc0 = 1.0 - m_VertFragParam.zFar / m_VertFragParam.zNear;
-            float zc1 = m_VertFragParam.zFar / m_VertFragParam.zNear;
-            float depth01 = 1.0 / (zc0 * depth + zc1);
-            MLOG("LinearDepth:%f,%f", posProj.w / m_VertFragParam.zFar, depth01);
-            // ndc space
-            float u = posProj.x / posProj.w;
-            float v = posProj.y / posProj.w;
-            // view space ray
-            Vector3 viewRay = Vector3(m_VertFragParam.xMaxFar * u, m_VertFragParam.yMaxFar * v, m_VertFragParam.zFar);
-            Vector3 viewPos = viewRay * depth01;
-
-            MLOG("posView:(%f,%f,%f) - (%f,%f,%f)", posView.x, posView.y, posView.z, viewPos.x, viewPos.y, viewPos.z);
-        }
-
     }
 
     void DestroyUniformBuffers()

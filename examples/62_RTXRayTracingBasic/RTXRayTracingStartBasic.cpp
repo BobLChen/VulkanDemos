@@ -1,4 +1,5 @@
 ﻿#include "Common/Common.h"
+#include "../common/DemoLimits.h"
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
@@ -148,7 +149,7 @@ private:
 
         VkDescriptorPoolCreateInfo descriptorPoolCreateInfo;
         ZeroVulkanStruct(descriptorPoolCreateInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
-        descriptorPoolCreateInfo.poolSizeCount = poolSizes.size();
+        descriptorPoolCreateInfo.poolSizeCount = demo::CheckedUint32(poolSizes.size());
         descriptorPoolCreateInfo.pPoolSizes = poolSizes.data();
         descriptorPoolCreateInfo.maxSets = 1;
         VERIFYVULKANRESULT(vkCreateDescriptorPool(device, &descriptorPoolCreateInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorPool));
@@ -198,7 +199,7 @@ private:
         writeDescriptorSets.push_back(imageWriteDescriptorSet);
         writeDescriptorSets.push_back(uboWriteDescriptorSet);
 
-        vkUpdateDescriptorSets(device, writeDescriptorSets.size(), writeDescriptorSets.data(), 0, nullptr);
+        vkUpdateDescriptorSets(device, demo::CheckedUint32(writeDescriptorSets.size()), writeDescriptorSets.data(), 0, nullptr);
     }
 
     void PrepareShaderBindingTab()
@@ -251,7 +252,7 @@ private:
 
         VkDescriptorSetLayoutCreateInfo layoutCreateInfo;
         ZeroVulkanStruct(layoutCreateInfo, VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-        layoutCreateInfo.bindingCount = layoutBindings.size();
+        layoutCreateInfo.bindingCount = demo::CheckedUint32(layoutBindings.size());
         layoutCreateInfo.pBindings = layoutBindings.data();
         VERIFYVULKANRESULT(vkCreateDescriptorSetLayout(device, &layoutCreateInfo, VULKAN_CPU_ALLOCATOR, &m_DescriptorSetLayout));
 
@@ -317,9 +318,9 @@ private:
 
         VkRayTracingPipelineCreateInfoNV pipelineCreateInfo;
         ZeroVulkanStruct(pipelineCreateInfo, VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_NV);
-        pipelineCreateInfo.stageCount = shaderStages.size();
+        pipelineCreateInfo.stageCount = demo::CheckedUint32(shaderStages.size());
         pipelineCreateInfo.pStages = shaderStages.data();
-        pipelineCreateInfo.groupCount = shaderGroups.size();
+        pipelineCreateInfo.groupCount = demo::CheckedUint32(shaderGroups.size());
         pipelineCreateInfo.pGroups = shaderGroups.data();
         pipelineCreateInfo.maxRecursionDepth = 1;
         pipelineCreateInfo.layout = m_PipelineLayout;
@@ -432,7 +433,7 @@ private:
         geometryNV.geometry.triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
         geometryNV.geometry.triangles.indexData = m_IndexBuffer->dvkBuffer->buffer;
         geometryNV.geometry.triangles.indexOffset = 0;
-        geometryNV.geometry.triangles.indexCount = indices.size();
+        geometryNV.geometry.triangles.indexCount = demo::CheckedUint32(indices.size());
         geometryNV.geometry.triangles.indexType = VK_INDEX_TYPE_UINT16;
         geometryNV.geometry.triangles.transformData = VK_NULL_HANDLE;
         geometryNV.geometry.triangles.transformOffset = 0;
@@ -650,9 +651,9 @@ private:
 
         VkViewport viewport = {};
         viewport.x = 0;
-        viewport.y = m_FrameHeight;
-        viewport.width = m_FrameWidth;
-        viewport.height = -m_FrameHeight;
+        viewport.y = static_cast<float>(m_FrameHeight);
+        viewport.width = static_cast<float>(m_FrameWidth);
+        viewport.height = -static_cast<float>(m_FrameHeight);
         viewport.minDepth = 0.0f;
         viewport.maxDepth = 1.0f;
 

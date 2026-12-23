@@ -117,12 +117,12 @@ public:
 
         // init particle
         vk_demo::DVKPrimitive* primitive = m_Template->meshes[0]->primitives[0];
-        int32 stride    = primitive->vertices.size() / primitive->vertexCount;
-        int32 vertBegin = m_BaseIndex * stride;
-        int32 vertEnd   = (m_BaseIndex + m_Count) * stride;
+        const size_t stride    = primitive->vertices.size() / primitive->vertexCount;
+        const size_t vertBegin = m_BaseIndex * stride;
+        const size_t vertEnd   = (m_BaseIndex + m_Count) * stride;
         int32 objIndex  = m_UpdateIndex;
 
-        for (int32 index = vertBegin; index < vertEnd; index += stride)
+        for (size_t index = vertBegin; index < vertEnd; index += stride)
         {
             Vector3 position(
                 primitive->vertices[index + 0],
@@ -130,10 +130,10 @@ public:
                 primitive->vertices[index + 2]
             );
             IntVector4 skinIndices(
-                primitive->vertices[index + 6],
-                primitive->vertices[index + 7],
-                primitive->vertices[index + 8],
-                primitive->vertices[index + 9]
+                static_cast<int32>(primitive->vertices[index + 6]),
+                static_cast<int32>(primitive->vertices[index + 7]),
+                static_cast<int32>(primitive->vertices[index + 8]),
+                static_cast<int32>(primitive->vertices[index + 9])
             );
             Vector4 skinWeights(
                 primitive->vertices[index + 10],
@@ -415,7 +415,7 @@ private:
 
             for (int32 i = 0; i < INSTANCE_COUNT; ++i)
             {
-                primitive->instanceDatas[i] = i;
+                primitive->instanceDatas[i] = static_cast<float>(i);
             }
 
             // create instance buffer
@@ -477,8 +477,8 @@ private:
 
     void SetupCommandBuffers(int32 backBufferIndex)
     {
-        float w  = m_FrameWidth;
-        float h  = m_FrameHeight;
+        float w  = static_cast<float>(m_FrameWidth);
+        float h  = static_cast<float>(m_FrameHeight);
         float tx = 0;
         float ty = 0;
 
@@ -491,10 +491,10 @@ private:
         viewport.maxDepth = 1.0f;
 
         VkRect2D scissor = {};
-        scissor.extent.width  = w;
-        scissor.extent.height = h;
-        scissor.offset.x = tx;
-        scissor.offset.y = ty;
+        scissor.extent.width  = static_cast<uint32>(w);
+        scissor.extent.height = static_cast<uint32>(h);
+        scissor.offset.x = static_cast<int32>(tx);
+        scissor.offset.y = static_cast<int32>(ty);
 
         VkCommandBuffer commandBuffer = m_CommandBuffers[backBufferIndex];
 
@@ -550,8 +550,8 @@ private:
 
         VERIFYVULKANRESULT(vkBeginCommandBuffer(commandBuffer, &cmdBufferBeginInfo));
 
-        float w  = m_FrameWidth;
-        float h  = m_FrameHeight;
+        float w  = static_cast<float>(m_FrameWidth);
+        float h  = static_cast<float>(m_FrameHeight);
         float tx = 0;
         float ty = 0;
 
@@ -564,10 +564,10 @@ private:
         viewport.maxDepth = 1.0f;
 
         VkRect2D scissor = {};
-        scissor.extent.width  = w;
-        scissor.extent.height = h;
-        scissor.offset.x = tx;
-        scissor.offset.y = ty;
+        scissor.extent.width  = static_cast<uint32>(w);
+        scissor.extent.height = static_cast<uint32>(h);
+        scissor.offset.x = static_cast<int32>(tx);
+        scissor.offset.y = static_cast<int32>(ty);
 
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
         vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
@@ -630,8 +630,8 @@ private:
         m_MainFrameID      = 0;
         m_ThreadRunning    = true;
 
-        perThread = m_Particles.size() / numThreads;
-        remainNum = m_Particles.size() - perThread * numThreads;
+        perThread = threadNum / numThreads;
+        remainNum = threadNum - perThread * numThreads;
         dataIndex = 0;
 
         m_ThreadDatas.resize(numThreads);
@@ -720,8 +720,8 @@ private:
 
             VERIFYVULKANRESULT(vkBeginCommandBuffer(commandBuffer, &cmdBufferBeginInfo));
 
-            float w  = m_FrameWidth;
-            float h  = m_FrameHeight;
+            float w  = static_cast<float>(m_FrameWidth);
+            float h  = static_cast<float>(m_FrameHeight);
             float tx = 0;
             float ty = 0;
 
@@ -734,10 +734,10 @@ private:
             viewport.maxDepth = 1.0f;
 
             VkRect2D scissor = {};
-            scissor.extent.width  = w;
-            scissor.extent.height = h;
-            scissor.offset.x = tx;
-            scissor.offset.y = ty;
+            scissor.extent.width  = static_cast<uint32>(w);
+            scissor.extent.height = static_cast<uint32>(h);
+            scissor.offset.x = static_cast<int32>(tx);
+            scissor.offset.y = static_cast<int32>(ty);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer, 0, 1, &scissor);

@@ -327,8 +327,8 @@ private:
 
         // combine pass
         {
-            float w  = m_FrameWidth;
-            float h  = m_FrameHeight;
+            float w  = static_cast<float>(m_FrameWidth);
+            float h  = static_cast<float>(m_FrameHeight);
             float tx = 0;
             float ty = 0;
 
@@ -341,10 +341,10 @@ private:
             viewport.maxDepth = 1.0f;
 
             VkRect2D scissor = {};
-            scissor.extent.width  = w;
-            scissor.extent.height = h;
-            scissor.offset.x = tx;
-            scissor.offset.y = ty;
+            scissor.extent.width  = static_cast<uint32>(w);
+            scissor.extent.height = static_cast<uint32>(h);
+            scissor.offset.x = static_cast<int32>(tx);
+            scissor.offset.y = static_cast<int32>(ty);
 
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
