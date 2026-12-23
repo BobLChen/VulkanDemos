@@ -78,6 +78,9 @@ public:
 
     void Setup();
 
+    // Geometry writes color and depth in pass 0. Pass 1 reads them and writes the swapchain.
+    static std::vector<VkSubpassDependency> InputAttachmentDependencies();
+
     void Prepare() override
     {
         AppModuleBase::Prepare();

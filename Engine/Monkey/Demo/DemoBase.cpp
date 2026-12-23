@@ -17,6 +17,28 @@ void DemoBase::Setup()
     m_FrameHeight   = vulkanRHI->GetSwapChain()->GetHeight();
 }
 
+std::vector<VkSubpassDependency> DemoBase::InputAttachmentDependencies()
+{
+    const VkPipelineStageFlags stages = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    const VkAccessFlags writes = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                                 VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    const VkAccessFlags attachmentAccess = writes | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+
+    // The input attachments are also stored/discarded at their last use, in subpass 1.
+    // The acquired swapchain image first participates there, so it needs its own dependency.
+    return {
+        { VK_SUBPASS_EXTERNAL, 0, stages, stages, writes, attachmentAccess, VK_DEPENDENCY_BY_REGION_BIT },
+        { 0, 1, stages, stages | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, writes,
+          writes | VK_ACCESS_INPUT_ATTACHMENT_READ_BIT, VK_DEPENDENCY_BY_REGION_BIT },
+        { VK_SUBPASS_EXTERNAL, 1, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_DEPENDENCY_BY_REGION_BIT },
+        { 1, VK_SUBPASS_EXTERNAL, stages, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, writes, 0, VK_DEPENDENCY_BY_REGION_BIT }
+    };
+}
+
 int32 DemoBase::AcquireBackbufferIndex()
 {
     int32 backBufferIndex = m_SwapChain->AcquireImageIndex(&m_PresentComplete);
@@ -81,7 +103,6 @@ void DemoBase::CreateFences()
     {
         VERIFYVULKANRESULT(vkCreateFence(device, &fenceCreateInfo, VULKAN_CPU_ALLOCATOR, &m_Fences[i]));
     }
-
 }
 
 void DemoBase::DestroyFences()

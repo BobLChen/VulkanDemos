@@ -14,6 +14,12 @@ public:
     OmniShadowDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
     {
+        m_Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+        m_Features.pNext = &m_Multiview;
+        m_Multiview.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES;
+        m_Multiview.multiview = VK_TRUE;
+        physicalDeviceFeatures = &m_Features;
+
         deviceExtensions.push_back(VK_KHR_MULTIVIEW_EXTENSION_NAME);
         instanceExtensions.push_back(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
     }
@@ -62,6 +68,9 @@ public:
     }
 
 private:
+    VkPhysicalDeviceFeatures2 m_Features = {};
+    VkPhysicalDeviceMultiviewFeatures m_Multiview = {};
+
 
     struct ModelViewProjectionBlock
     {

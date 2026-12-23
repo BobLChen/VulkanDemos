@@ -32,6 +32,16 @@ layout (location = 6) out PnPatch outPatch[3];
 
 layout (vertices = 3) out;
 
+in gl_PerVertex
+{
+    vec4 gl_Position;
+} gl_in[];
+
+out gl_PerVertex
+{
+    vec4 gl_Position;
+} gl_out[];
+
 float Wij(int i, int j)
 {
 	return dot(gl_in[j].gl_Position.xyz - gl_in[i].gl_Position.xyz, inNormal[i]);
@@ -41,18 +51,9 @@ float Vij(int i, int j)
 {
 	vec3 Pj_minus_Pi = gl_in[j].gl_Position.xyz - gl_in[i].gl_Position.xyz;
 	vec3 Ni_plus_Nj  = inNormal[i] + inNormal[j];
-	return 2.0 * dot(Pj_minus_Pi, Ni_plus_Nj) / dot(Pj_minus_Pi, Pj_minus_Pi);
+	float lengthSquared = dot(Pj_minus_Pi, Pj_minus_Pi);
+	return lengthSquared > 0.0 ? 2.0 * dot(Pj_minus_Pi, Ni_plus_Nj) / lengthSquared : 0.0;
 }
-
-in gl_PerVertex 
-{
-    vec4 gl_Position;
-} gl_in[];
-
-out gl_PerVertex 
-{
-    vec4 gl_Position;
-} gl_out[];
 
 void main()
 {
@@ -94,5 +95,7 @@ void main()
 
 	// set tess levels
 	gl_TessLevelOuter[gl_InvocationID] = tessParam.level.x;
-	gl_TessLevelInner[0] = tessParam.level.x;
+	if (gl_InvocationID == 0) {
+		gl_TessLevelInner[0] = tessParam.level.x;
+	}
 } 

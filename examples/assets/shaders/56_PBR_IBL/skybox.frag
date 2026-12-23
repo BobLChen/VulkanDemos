@@ -10,9 +10,9 @@ layout (binding = 1) uniform PBRParamBlock
 
 layout (binding = 2) uniform samplerCube diffuseMap;
 
-layout (set = 0, location = 0) in vec3 inUVW;
+layout (location = 0) in vec3 inUVW;
 
-layout (set = 0, location = 0) out vec4 outColor;
+layout (location = 0) out vec4 outColor;
 
 #define saturate(x) clamp(x, 0.0, 1.0)
 

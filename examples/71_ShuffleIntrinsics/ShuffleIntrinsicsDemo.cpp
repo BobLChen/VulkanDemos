@@ -15,6 +15,12 @@ public:
     ShuffleIntrinsicsDemo(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
     {
+        m_Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+        m_Features.pNext = &m_SMBuiltins;
+        m_SMBuiltins.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SM_BUILTINS_FEATURES_NV;
+        m_SMBuiltins.shaderSMBuiltins = VK_TRUE;
+        physicalDeviceFeatures = &m_Features;
+
         deviceExtensions.push_back(VK_EXT_SHADER_SUBGROUP_BALLOT_EXTENSION_NAME);
         deviceExtensions.push_back(VK_EXT_SHADER_SUBGROUP_VOTE_EXTENSION_NAME);
         deviceExtensions.push_back(VK_NV_SHADER_SM_BUILTINS_EXTENSION_NAME);
@@ -61,6 +67,9 @@ public:
     }
 
 private:
+    VkPhysicalDeviceFeatures2 m_Features = {};
+    VkPhysicalDeviceShaderSMBuiltinsFeaturesNV m_SMBuiltins = {};
+
 
     void Draw(float time, float delta)
     {

@@ -235,7 +235,7 @@ private:
 
         m_LineMaterial = vk_demo::DVKMaterial::Create(
             m_VulkanDevice,
-            m_RenderPass,
+            m_RenderTarget->GetRenderPass(),
             m_PipelineCache,
             m_LineShader
         );

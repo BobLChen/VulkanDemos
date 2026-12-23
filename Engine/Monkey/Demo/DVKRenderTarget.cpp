@@ -117,24 +117,18 @@ namespace vk_demo
         renderPassCreateInfo.dependencyCount = numDependencies;
         renderPassCreateInfo.pDependencies   = subpassDep;
 
+        // The driver reads the entire pNext chain, including its masks, during creation.
+        VkRenderPassMultiviewCreateInfo multiviewInfo = {};
+        uint32 viewMask = 0;
         if (rtLayout.extent3D.depth > 1 && rtLayout.multiview)
         {
-            uint32 MultiviewMask = (0b1 << rtLayout.extent3D.depth) - 1;
-
-            const uint32_t ViewMask[2]     = { MultiviewMask, MultiviewMask };
-            const uint32_t CorrelationMask = MultiviewMask;
-
-            VkRenderPassMultiviewCreateInfo multiviewCreateInfo;
-            ZeroVulkanStruct(multiviewCreateInfo, VK_STRUCTURE_TYPE_RENDER_PASS_MULTIVIEW_CREATE_INFO);
-            multiviewCreateInfo.pNext                = nullptr;
-            multiviewCreateInfo.subpassCount         = numSubpasses;
-            multiviewCreateInfo.pViewMasks           = ViewMask;
-            multiviewCreateInfo.dependencyCount      = 0;
-            multiviewCreateInfo.pViewOffsets         = nullptr;
-            multiviewCreateInfo.correlationMaskCount = 1;
-            multiviewCreateInfo.pCorrelationMasks    = &CorrelationMask;
-
-            renderPassCreateInfo.pNext = &multiviewCreateInfo;
+            viewMask = 0xffffffffu >> (32u - rtLayout.extent3D.depth);
+            multiviewInfo.sType                = VK_STRUCTURE_TYPE_RENDER_PASS_MULTIVIEW_CREATE_INFO;
+            multiviewInfo.subpassCount         = numSubpasses;
+            multiviewInfo.pViewMasks           = &viewMask;
+            multiviewInfo.correlationMaskCount = 1;
+            multiviewInfo.pCorrelationMasks    = &viewMask;
+            renderPassCreateInfo.pNext         = &multiviewInfo;
         }
 
         VERIFYVULKANRESULT(vkCreateRenderPass(inDevice, &renderPassCreateInfo, VULKAN_CPU_ALLOCATOR, &renderPass));

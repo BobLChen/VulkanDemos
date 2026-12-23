@@ -233,7 +233,7 @@ protected:
         attachments[1].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachments[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         attachments[1].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        attachments[1].finalLayout    = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        attachments[1].finalLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         // normal attachment
         attachments[2].format         = m_AttachsNormal[0]->format;
         attachments[2].samples        = m_SampleCount;
@@ -242,7 +242,7 @@ protected:
         attachments[2].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachments[2].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         attachments[2].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        attachments[2].finalLayout    = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        attachments[2].finalLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         // position
         attachments[3].format         = m_AttachsPosition[0]->format;
         attachments[3].samples        = m_SampleCount;
@@ -251,7 +251,7 @@ protected:
         attachments[3].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachments[3].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         attachments[3].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        attachments[3].finalLayout    = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        attachments[3].finalLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         // depth stencil attachment
         attachments[4].format         = PixelFormatToVkFormat(m_DepthFormat, false);
         attachments[4].samples        = m_SampleCount;
@@ -260,7 +260,7 @@ protected:
         attachments[4].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_CLEAR;
         attachments[4].stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
         attachments[4].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        attachments[4].finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        attachments[4].finalLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
         VkAttachmentReference colorReferences[3];
         colorReferences[0].attachment = 1;
@@ -300,30 +300,7 @@ protected:
         subpassDescriptions[1].inputAttachmentCount    = 4;
         subpassDescriptions[1].pInputAttachments       = inputReferences;
 
-        std::vector<VkSubpassDependency> dependencies(3);
-        dependencies[0].srcSubpass      = VK_SUBPASS_EXTERNAL;
-        dependencies[0].dstSubpass      = 0;
-        dependencies[0].srcStageMask    = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-        dependencies[0].dstStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependencies[0].srcAccessMask   = VK_ACCESS_MEMORY_READ_BIT;
-        dependencies[0].dstAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        dependencies[0].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
-
-        dependencies[1].srcSubpass      = 0;
-        dependencies[1].dstSubpass      = 1;
-        dependencies[1].srcStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependencies[1].dstStageMask    = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-        dependencies[1].srcAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        dependencies[1].dstAccessMask   = VK_ACCESS_SHADER_READ_BIT;
-        dependencies[1].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
-
-        dependencies[2].srcSubpass      = 1;
-        dependencies[2].dstSubpass      = VK_SUBPASS_EXTERNAL;
-        dependencies[2].srcStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependencies[2].dstStageMask    = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-        dependencies[2].srcAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        dependencies[2].dstAccessMask   = VK_ACCESS_MEMORY_READ_BIT;
-        dependencies[2].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+        const auto dependencies = InputAttachmentDependencies();
 
         VkRenderPassCreateInfo renderPassInfo;
         ZeroVulkanStruct(renderPassInfo, VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO);
@@ -331,7 +308,7 @@ protected:
         renderPassInfo.pAttachments    = attachments.data();
         renderPassInfo.subpassCount    = subpassDescriptions.size();
         renderPassInfo.pSubpasses      = subpassDescriptions.data();
-        renderPassInfo.dependencyCount = dependencies.size();
+        renderPassInfo.dependencyCount = static_cast<uint32>(dependencies.size());
         renderPassInfo.pDependencies   = dependencies.data();
         VERIFYVULKANRESULT(vkCreateRenderPass(device, &renderPassInfo, VULKAN_CPU_ALLOCATOR, &m_RenderPass));
     }
