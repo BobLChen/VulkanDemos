@@ -1,4 +1,5 @@
 ﻿#include "Engine.h"
+#include <algorithm>
 
 #include "Application/Application.h"
 #include "GenericPlatform/GenericPlatformTime.h"
@@ -56,7 +57,8 @@ int32 Engine::PreInit(const std::vector<std::string>& cmdLine, int32 width, int3
 
     m_Application = std::make_shared<Application>();
     m_Application->Init(this);
-    m_Application->MakeWindow(width, height, title);
+    const bool show = std::find(cmdLine.begin(), cmdLine.end(), "--hidden") == cmdLine.end();
+    m_Application->MakeWindow(width, height, title, show);
 
     m_VulkanRHI = std::make_shared<VulkanRHI>();
 
@@ -87,23 +89,9 @@ void Engine::ParseAppPath(const std::vector<std::string>& cmdLine)
     if (cmdLine.size() > 0)
     {
         std::string exePath = cmdLine[0];
-        int32 length = 0;
-        for (size_t i = 0; i < exePath.size(); ++i)
-        {
-            if (exePath[i] == '\\')
-            {
-                exePath[i] = '/';
-            }
-        }
-        for (size_t i = exePath.size() - 1; i >= 0; --i)
-        {
-            if (exePath[i] == '/')
-            {
-                break;
-            }
-            length += 1;
-        }
-        m_AppPath = exePath.substr(0, exePath.size() - length);
+        const size_t separator = exePath.find_last_of("/\\");
+        m_AppPath = separator == std::string::npos ? "" : exePath.substr(0, separator + 1);
+        std::replace(m_AppPath.begin(), m_AppPath.end(), '\\', '/');
     }
 
     MLOG("AssetsPath:%s", m_AppPath.c_str());

@@ -49,6 +49,11 @@ public:
         return m_SwapChainInfo.imageExtent.height;
     }
     
+    FORCE_INLINE uint32 GetPresentCount() const
+    {
+        return m_NumPresentCalls;
+    }
+
     FORCE_INLINE int32 GetBackBufferCount() const
     {
         return m_BackBufferCount;

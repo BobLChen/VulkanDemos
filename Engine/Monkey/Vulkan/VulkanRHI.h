@@ -23,7 +23,7 @@ public:
 
 	void PostInit();
 
-	void Shutdown();;
+	void Shutdown();
 
 	FORCE_INLINE const std::vector<const char*>& GetInstanceExtensions() const
 	{
@@ -94,6 +94,8 @@ protected:
 	static void GetInstanceLayersAndExtensions(std::vector<const char*>& outInstanceExtensions, std::vector<const char*>& outInstanceLayers);
 
 #if MONKEY_DEBUG
+    bool GetDebugMessengerInfo(VkDebugUtilsMessengerCreateInfoEXT& info) const;
+
     void SetupDebugLayerCallback();
 
     void RemoveDebugLayerCallback();

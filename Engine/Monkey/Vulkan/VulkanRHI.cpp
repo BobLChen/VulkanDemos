@@ -47,11 +47,11 @@ void VulkanRHI::PostInit()
 void VulkanRHI::Shutdown()
 {
     DestorySwapChain();
+    m_Device->Destroy();
+    m_Device = nullptr;
 #if MONKEY_DEBUG
     RemoveDebugLayerCallback();
 #endif
-	m_Device->Destroy();
-    m_Device = nullptr;
     vkDestroyInstance(m_Instance, VULKAN_CPU_ALLOCATOR);
 }
 
@@ -99,11 +99,12 @@ void VulkanRHI::RecreateSwapChain()
 
 void VulkanRHI::DestorySwapChain()
 {
+    for (VkImageView view : m_BackbufferViews) {
+        vkDestroyImageView(m_Device->GetInstanceHandle(), view, VULKAN_CPU_ALLOCATOR);
+    }
+    m_BackbufferViews.clear();
+    m_BackbufferImages.clear();
     m_SwapChain = nullptr;
-
-	for (int32 i = 0; i < m_BackbufferViews.size(); ++i) {
-		vkDestroyImageView(m_Device->GetInstanceHandle(), m_BackbufferViews[i], VULKAN_CPU_ALLOCATOR);
-	}
 }
 
 void VulkanRHI::CreateInstance()
@@ -140,6 +141,14 @@ void VulkanRHI::CreateInstance()
 	instanceCreateInfo.ppEnabledExtensionNames = m_InstanceExtensions.size() > 0 ? m_InstanceExtensions.data() : nullptr;
 	instanceCreateInfo.enabledLayerCount       = uint32_t(m_InstanceLayers.size());
 	instanceCreateInfo.ppEnabledLayerNames     = m_InstanceLayers.size() > 0 ? m_InstanceLayers.data() : nullptr;
+
+#if MONKEY_DEBUG
+    // The permanent messenger cannot observe instance creation or destruction.
+    VkDebugUtilsMessengerCreateInfoEXT debugInfo = {};
+    if (GetDebugMessengerInfo(debugInfo)) {
+        instanceCreateInfo.pNext = &debugInfo;
+    }
+#endif
 
 	VkResult result = vkCreateInstance(&instanceCreateInfo, VULKAN_CPU_ALLOCATOR, &m_Instance);
 	if (result == VK_ERROR_INCOMPATIBLE_DRIVER) 

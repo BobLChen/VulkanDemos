@@ -3,58 +3,64 @@
 
 #if MONKEY_DEBUG
 
-#define VK_CREATE_DEBUG_REPORT_CALLBACK_EXT_NAME  "vkCreateDebugUtilsMessengerEXT"
-#define VK_DESTORY_DEBUG_REPORT_CALLBACK_EXT_NAME "vkDestroyDebugUtilsMessengerEXT"
+#include <cstdio>
+#include <cstring>
 
-VKAPI_ATTR VkBool32 VKAPI_CALL DebugUtilsMessengerCallback(
-	VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
-	VkDebugUtilsMessageTypeFlagsEXT messageType,
-	const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
-	void* pUserData
-)
+static VKAPI_ATTR VkBool32 VKAPI_CALL DebugUtilsMessengerCallback(
+    VkDebugUtilsMessageSeverityFlagBitsEXT severity,
+    VkDebugUtilsMessageTypeFlagsEXT type,
+    const VkDebugUtilsMessengerCallbackDataEXT* data,
+    void*)
 {
-	if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT) 
-	{
-		MLOG("[%d][%s]:[%s]", pCallbackData->messageIdNumber, pCallbackData->pMessageIdName, pCallbackData->pMessage);
-	}
-	else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT) 
-	{
-		MLOG("[%d][%s]:[%s]", pCallbackData->messageIdNumber, pCallbackData->pMessageIdName, pCallbackData->pMessage);
-	}
-	else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) 
-	{
-		MLOG("[%d][%s]:[%s]", pCallbackData->messageIdNumber, pCallbackData->pMessageIdName, pCallbackData->pMessage);
-	}
-	else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) 
-	{
-		MLOG("[%d][%s]:[%s]", pCallbackData->messageIdNumber, pCallbackData->pMessageIdName, pCallbackData->pMessage);
-	}
+    const char* level = severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT ? "ERROR" : "WARNING";
+    const char* id = data->pMessageIdName ? data->pMessageIdName : "unknown";
+    const char* message = data->pMessage ? data->pMessage : "";
+    // A diagnostic can exceed the fixed buffer in MLOG (notably for synchronization hazards).
+    std::fprintf(stderr, "[Vulkan %s] [%s] %s\n", level, id, message);
+    std::fflush(stderr);
+#if PLATFORM_WINDOWS
+    OutputDebugStringA(level);
+    OutputDebugStringA(": ");
+    OutputDebugStringA(message);
+    OutputDebugStringA("\n");
+#elif PLATFORM_ANDROID
+    __android_log_print(ANDROID_LOG_WARN, "Vulkan", "%s: %s", id, message);
+#endif
+    return VK_FALSE;
+}
 
-	return VK_FALSE;
+bool VulkanRHI::GetDebugMessengerInfo(VkDebugUtilsMessengerCreateInfoEXT& info) const
+{
+    for (const char* name : m_InstanceExtensions)
+    {
+        if (std::strcmp(name, VK_EXT_DEBUG_UTILS_EXTENSION_NAME) != 0) {
+            continue;
+        }
+        info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+        info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
+                               VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+        info.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
+                           VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
+                           VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+        info.pfnUserCallback = DebugUtilsMessengerCallback;
+        return true;
+    }
+    return false;
 }
 
 void VulkanRHI::SetupDebugLayerCallback()
 {
-    VkDebugUtilsMessengerCreateInfoEXT debugInfo;
-    ZeroVulkanStruct(debugInfo, VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT);
-    debugInfo.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-	debugInfo.messageType     = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT;
-	debugInfo.pfnUserCallback = DebugUtilsMessengerCallback;
-    
-    auto func    = (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_Instance, VK_CREATE_DEBUG_REPORT_CALLBACK_EXT_NAME);
-    bool success = true;
-    if (func != nullptr) {
-        success = func(m_Instance, &debugInfo, VULKAN_CPU_ALLOCATOR, &m_MsgCallback) == VK_SUCCESS;
+    VkDebugUtilsMessengerCreateInfoEXT info = {};
+    if (!GetDebugMessengerInfo(info)) {
+        return;
     }
-    else {
-        success = false;
+    auto create = (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_Instance, "vkCreateDebugUtilsMessengerEXT");
+    if (!create || create(m_Instance, &info, VULKAN_CPU_ALLOCATOR, &m_MsgCallback) != VK_SUCCESS) {
+        MLOGE("Cannot create Vulkan debug messenger.");
+        return;
     }
-    
-    if (success) {
-        MLOG("Setup debug callback success.");
-    }
-    else {
-        MLOG("Setup debug callback failed.")
+    for (const char* layer : m_InstanceLayers) {
+        std::fprintf(stderr, "[Vulkan] active layer: %s\n", layer);
     }
 }
 
@@ -62,8 +68,9 @@ void VulkanRHI::RemoveDebugLayerCallback()
 {
     if (m_MsgCallback != VK_NULL_HANDLE)
     {
-        PFN_vkDestroyDebugUtilsMessengerEXT destroyMsgCallback = (PFN_vkDestroyDebugUtilsMessengerEXT)(void*)vkGetInstanceProcAddr(m_Instance, VK_DESTORY_DEBUG_REPORT_CALLBACK_EXT_NAME);
-        destroyMsgCallback(m_Instance, m_MsgCallback, VULKAN_CPU_ALLOCATOR);
+        auto destroy = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_Instance, "vkDestroyDebugUtilsMessengerEXT");
+        destroy(m_Instance, m_MsgCallback, VULKAN_CPU_ALLOCATOR);
+        m_MsgCallback = VK_NULL_HANDLE;
     }
 }
 

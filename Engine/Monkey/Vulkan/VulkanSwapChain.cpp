@@ -300,6 +300,7 @@ VulkanSwapChain::SwapStatus VulkanSwapChain::Present(std::shared_ptr<VulkanQueue
 
 	if (presentResult != VK_SUCCESS && presentResult != VK_SUBOPTIMAL_KHR) {
 		VERIFYVULKANRESULT(presentResult);
+		return SwapStatus::SurfaceLost;
 	}
 
 	m_NumPresentCalls += 1;

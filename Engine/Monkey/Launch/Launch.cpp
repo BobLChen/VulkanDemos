@@ -2,6 +2,9 @@
 #include "GenericPlatform/GenericPlatformTime.h"
 
 #include "Engine.h"
+#include "Vulkan/VulkanSwapChain.h"
+#include <cstdio>
+#include <cstdlib>
 #include "Launch.h"
 
 #include <string>
@@ -93,6 +96,8 @@ void EngineLoop()
 
 void EngineExit()
 {
+    // Resources referenced by queued work must outlive the last present.
+    VERIFYVULKANRESULT(vkDeviceWaitIdle(g_GameEngine->GetDeviceHandle()));
     g_AppModule->Exist();
     g_AppModule = nullptr;
 
@@ -102,6 +107,26 @@ void EngineExit()
 
 int32 GuardedMain(const std::vector<std::string>& cmdLine)
 {
+    uint32 frameLimit = 0;
+    bool hidden = false;
+    for (const std::string& arg : cmdLine)
+    {
+        if (arg.compare(0, 9, "--frames=") == 0)
+        {
+            const std::string count = arg.substr(9);
+            if (count.empty() || count.size() > 9 || count.find_first_not_of("0123456789") != std::string::npos) {
+                return 4;
+            }
+            frameLimit = static_cast<uint32>(std::strtoul(count.c_str(), nullptr, 10));
+            if (!frameLimit) {
+                return 4;
+            }
+        }
+        hidden |= arg == "--hidden";
+    }
+    if (hidden && !frameLimit) {
+        return 4;
+    }
     g_GameEngine = std::make_shared<Engine>();
 
     g_AppModule = CreateAppMode(cmdLine);
@@ -116,19 +141,27 @@ int32 GuardedMain(const std::vector<std::string>& cmdLine)
         return errorLevel;
     }
 
-    g_LastTime = GenericPlatformTime::Seconds();
-
     errorLevel = EngineInit();
     if (errorLevel)
     {
         return errorLevel;
     }
 
-    while (!g_GameEngine->IsRequestingExit())
+    g_LastTime = GenericPlatformTime::Seconds();
+    uint32 iterations = 0;
+    while (!g_GameEngine->IsRequestingExit() && (!frameLimit || iterations < frameLimit))
     {
         EngineLoop();
+        ++iterations;
     }
 
+    const uint32 presented = g_GameEngine->GetVulkanRHI()->GetSwapChain()->GetPresentCount();
     EngineExit();
+    if (frameLimit) {
+        std::fprintf(stderr, "[Demo] presented=%u\n", presented);
+        if (presented < frameLimit) {
+            return 5;
+        }
+    }
     return errorLevel;
 }

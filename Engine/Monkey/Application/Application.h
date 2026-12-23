@@ -25,7 +25,7 @@ public:
 
     void Shutdown(bool shutdownPlatform);
 
-    std::shared_ptr<GenericWindow> MakeWindow(int32 width, int32 height, const char* title);
+    std::shared_ptr<GenericWindow> MakeWindow(int32 width, int32 height, const char* title, bool show = true);
 
     std::shared_ptr<GenericApplication> GetPlatformApplication();
 

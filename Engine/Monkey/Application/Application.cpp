@@ -60,10 +60,10 @@ void Application::OnRequestingExit()
     m_Engine->RequestExit(true);
 }
 
-std::shared_ptr<GenericWindow> Application::MakeWindow(int32 width, int32 height, const char* title)
+std::shared_ptr<GenericWindow> Application::MakeWindow(int32 width, int32 height, const char* title, bool show)
 {
     m_Window = m_Application->MakeWindow(width, height, title);
-    m_Application->InitializeWindow(m_Window, true);
+    m_Application->InitializeWindow(m_Window, show);
     return m_Window;
 }
 

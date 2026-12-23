@@ -10,20 +10,28 @@
 
 #include <windows.h>
 
-std::vector<std::string> g_CmdLine;
-
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
 {
     g_HInstance = hInstance;
 
+    std::vector<std::string> cmdLine;
     int argc = 0;
-    LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
-    for (int32 i = 0; i < argc; ++i)
-    {
-        char* buf = new char[2048];
-        wcstombs(buf, argv[i], 2048);
-        g_CmdLine.push_back(buf);
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        return 1;
     }
-
-    return GuardedMain(g_CmdLine);
+    for (int i = 0; i < argc; ++i)
+    {
+        const int size = WideCharToMultiByte(CP_UTF8, 0, argv[i], -1, nullptr, 0, nullptr, nullptr);
+        if (!size) {
+            LocalFree(argv);
+            return 1;
+        }
+        std::string value(size, '\0');
+        WideCharToMultiByte(CP_UTF8, 0, argv[i], -1, &value[0], size, nullptr, nullptr);
+        value.pop_back();
+        cmdLine.push_back(value);
+    }
+    LocalFree(argv);
+    return GuardedMain(cmdLine);
 }
