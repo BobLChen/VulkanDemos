@@ -12,7 +12,6 @@ void DemoBase::Setup()
     m_Device        = vulkanDevice->GetInstanceHandle();
     m_VulkanDevice  = vulkanDevice;
     m_GfxQueue      = vulkanDevice->GetGraphicsQueue()->GetHandle();
-    m_PresentQueue  = vulkanDevice->GetPresentQueue()->GetHandle();
 
     m_FrameWidth    = vulkanRHI->GetSwapChain()->GetWidth();
     m_FrameHeight   = vulkanRHI->GetSwapChain()->GetHeight();
@@ -31,18 +30,18 @@ void DemoBase::Present(int backBufferIndex)
     submitInfo.pWaitDstStageMask    = &m_WaitStageMask;
     submitInfo.pWaitSemaphores      = &m_PresentComplete;
     submitInfo.waitSemaphoreCount   = 1;
-    submitInfo.pSignalSemaphores    = &m_RenderComplete;
+    submitInfo.pSignalSemaphores    = &m_SwapChain->GetRenderFinishedSemaphore(backBufferIndex);
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pCommandBuffers      = &(m_CommandBuffers[backBufferIndex]);
     submitInfo.commandBufferCount   = 1;
 
-    vkResetFences(m_Device, 1, &(m_Fences[backBufferIndex]));
+    VERIFYVULKANRESULT(vkResetFences(m_Device, 1, &(m_Fences[backBufferIndex])));
 
     VERIFYVULKANRESULT(vkQueueSubmit(m_GfxQueue, 1, &submitInfo, m_Fences[backBufferIndex]));
-    vkWaitForFences(m_Device, 1, &(m_Fences[backBufferIndex]), true, MAX_uint64);
+    VERIFYVULKANRESULT(vkWaitForFences(m_Device, 1, &(m_Fences[backBufferIndex]), true, MAX_uint64));
 
     // present
-    m_SwapChain->Present(m_VulkanDevice->GetGraphicsQueue(), m_VulkanDevice->GetPresentQueue(), &m_RenderComplete);
+    m_SwapChain->Present();
 }
 
 uint32 DemoBase::GetMemoryTypeFromProperties(uint32 typeBits, VkMemoryPropertyFlags properties)
@@ -83,9 +82,6 @@ void DemoBase::CreateFences()
         VERIFYVULKANRESULT(vkCreateFence(device, &fenceCreateInfo, VULKAN_CPU_ALLOCATOR, &m_Fences[i]));
     }
 
-    VkSemaphoreCreateInfo createInfo;
-    ZeroVulkanStruct(createInfo, VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
-    vkCreateSemaphore(device, &createInfo, VULKAN_CPU_ALLOCATOR, &m_RenderComplete);
 }
 
 void DemoBase::DestroyFences()
@@ -96,8 +92,6 @@ void DemoBase::DestroyFences()
     {
         vkDestroyFence(device, m_Fences[i], VULKAN_CPU_ALLOCATOR);
     }
-
-    vkDestroySemaphore(device, m_RenderComplete, VULKAN_CPU_ALLOCATOR);
 }
 
 void DemoBase::CreateDefaultRes()
@@ -118,7 +112,7 @@ void DemoBase::CreateCommandBuffers()
 
     VkCommandPoolCreateInfo cmdPoolInfo;
     ZeroVulkanStruct(cmdPoolInfo, VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO);
-    cmdPoolInfo.queueFamilyIndex = GetVulkanRHI()->GetDevice()->GetPresentQueue()->GetFamilyIndex();
+    cmdPoolInfo.queueFamilyIndex = GetVulkanRHI()->GetDevice()->GetGraphicsQueue()->GetFamilyIndex();
     cmdPoolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     VERIFYVULKANRESULT(vkCreateCommandPool(device, &cmdPoolInfo, VULKAN_CPU_ALLOCATOR, &m_CommandPool));
 

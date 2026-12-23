@@ -17,7 +17,6 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 	, m_NumPresentCalls(0)
 	, m_NumAcquireCalls(0)
 	, m_LockToVsync(lockToVsync)
-	, m_PresentID(0)
 {
 
 	// 创建Surface
@@ -173,7 +172,7 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 		compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 	}
 	
-	uint32 desiredNumBuffers = surfProperties.maxImageCount > 0 ? MMath::Clamp(*outDesiredNumBackBuffers, surfProperties.minImageCount, surfProperties.maxImageCount) : *outDesiredNumBackBuffers;
+	uint32 desiredNumBuffers = surfProperties.maxImageCount > 0 ? MMath::Clamp(*outDesiredNumBackBuffers, surfProperties.minImageCount, surfProperties.maxImageCount) : MMath::Max(*outDesiredNumBackBuffers, surfProperties.minImageCount);
     uint32 sizeX = surfProperties.currentExtent.width  == 0xFFFFFFFF ? width : surfProperties.currentExtent.width;
 	uint32 sizeY = surfProperties.currentExtent.height == 0xFFFFFFFF ? height : surfProperties.currentExtent.height;
 	
@@ -207,8 +206,19 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
         MLOGE("Present queue not support.")
     }
 
+	const uint32 queueFamilies[] = { m_Device->GetGraphicsQueue()->GetFamilyIndex(), m_Device->GetPresentQueue()->GetFamilyIndex() };
+	if (queueFamilies[0] != queueFamilies[1])
+	{
+		m_SwapChainInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
+		m_SwapChainInfo.queueFamilyIndexCount = 2;
+		m_SwapChainInfo.pQueueFamilyIndices = queueFamilies;
+	}
+
 	// 创建SwapChain
 	VERIFYVULKANRESULT(vkCreateSwapchainKHR(m_Device->GetInstanceHandle(), &m_SwapChainInfo, VULKAN_CPU_ALLOCATOR, &m_SwapChain));
+
+	m_SwapChainInfo.pQueueFamilyIndices = nullptr;
+	m_SwapChainInfo.queueFamilyIndexCount = 0;
 
 	// 获取Backbuffer数量
 	uint32 numSwapChainImages;
@@ -220,16 +230,18 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 	*outDesiredNumBackBuffers = numSwapChainImages;
 	m_BackBufferCount = numSwapChainImages;
 
-	// 创建Fence
+	// Presentation can outlive a submit fence. Reuse its semaphore only after
+	// reacquiring the same swapchain image.
 	m_ImageAcquiredSemaphore.resize(numSwapChainImages);
+	m_RenderFinished.resize(numSwapChainImages);
 	for (int32 index = 0; index < (int32)numSwapChainImages; ++index)
 	{
 		VkSemaphoreCreateInfo createInfo;
 		ZeroVulkanStruct(createInfo, VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
 		VERIFYVULKANRESULT(vkCreateSemaphore(m_Device->GetInstanceHandle(), &createInfo, VULKAN_CPU_ALLOCATOR, &m_ImageAcquiredSemaphore[index]));
+		VERIFYVULKANRESULT(vkCreateSemaphore(m_Device->GetInstanceHandle(), &createInfo, VULKAN_CPU_ALLOCATOR, &m_RenderFinished[index]));
 	}
 	
-	m_PresentID   = 0;
 	m_ColorFormat = currFormat.format;
     MLOG("SwapChain: Backbuffer:%d Format:%d ColorSpace:%d Size:%dx%d Present:%d", m_SwapChainInfo.minImageCount, m_SwapChainInfo.imageFormat, m_SwapChainInfo.imageColorSpace, m_SwapChainInfo.imageExtent.width, m_SwapChainInfo.imageExtent.height, m_SwapChainInfo.presentMode);
 }
@@ -239,7 +251,8 @@ VulkanSwapChain::~VulkanSwapChain()
 	VkDevice device = m_Device->GetInstanceHandle();
 
 	for (int32 index = 0; index < m_ImageAcquiredSemaphore.size(); ++index) {
-		vkDestroySemaphore(m_Device->GetInstanceHandle(), m_ImageAcquiredSemaphore[index], VULKAN_CPU_ALLOCATOR);
+		vkDestroySemaphore(device, m_ImageAcquiredSemaphore[index], VULKAN_CPU_ALLOCATOR);
+		vkDestroySemaphore(device, m_RenderFinished[index], VULKAN_CPU_ALLOCATOR);
 	}
     
 	vkDestroySwapchainKHR(device, m_SwapChain, VULKAN_CPU_ALLOCATOR);
@@ -272,23 +285,24 @@ int32 VulkanSwapChain::AcquireImageIndex(VkSemaphore* outSemaphore)
 	return m_CurrentImageIndex;
 }
 
-VulkanSwapChain::SwapStatus VulkanSwapChain::Present(std::shared_ptr<VulkanQueue> gfxQueue, std::shared_ptr<VulkanQueue> presentQueue, VkSemaphore* doneSemaphore)
+VulkanSwapChain::SwapStatus VulkanSwapChain::Present()
 {
 	if (m_CurrentImageIndex == -1) {
 		return SwapStatus::Healthy;
 	}
 
-	m_PresentID += 1;
 
+	const uint32 index = static_cast<uint32>(m_CurrentImageIndex);
 	VkPresentInfoKHR createInfo;
 	ZeroVulkanStruct(createInfo, VK_STRUCTURE_TYPE_PRESENT_INFO_KHR);
-	createInfo.waitSemaphoreCount = doneSemaphore == nullptr ? 0 : 1;
-	createInfo.pWaitSemaphores    = doneSemaphore;
-	createInfo.swapchainCount	  = 1;
+	createInfo.waitSemaphoreCount = 1;
+	createInfo.pWaitSemaphores    = &m_RenderFinished[index];
+	createInfo.swapchainCount     = 1;
 	createInfo.pSwapchains        = &m_SwapChain;
-	createInfo.pImageIndices      = (uint32*)&m_CurrentImageIndex;
-    
-	VkResult presentResult = vkQueuePresentKHR(presentQueue->GetHandle(), &createInfo);
+	createInfo.pImageIndices      = &index;
+
+	VkResult presentResult = vkQueuePresentKHR(m_Device->GetPresentQueue()->GetHandle(), &createInfo);
+	m_CurrentImageIndex = -1;
 
 	if (presentResult == VK_ERROR_OUT_OF_DATE_KHR) {
 		return SwapStatus::OutOfDate;
@@ -325,14 +339,14 @@ void VulkanDevice::SetupPresentQueue(VkSurfaceKHR surface)
 		return (supportsPresent == VK_TRUE);
 	};
 
-	bool compute = SupportsPresent(m_PhysicalDevice, m_ComputeQueue);
-	if (m_TransferQueue->GetFamilyIndex() != m_GfxQueue->GetFamilyIndex() && m_TransferQueue->GetFamilyIndex() != m_ComputeQueue->GetFamilyIndex()) {
-		SupportsPresent(m_PhysicalDevice, m_TransferQueue);
+	// Keep rendering and presentation in one family whenever possible.
+	for (const auto& queue : {m_GfxQueue, m_ComputeQueue, m_TransferQueue})
+	{
+		if (SupportsPresent(m_PhysicalDevice, queue))
+		{
+			m_PresentQueue = queue;
+			return;
+		}
 	}
-	if (m_ComputeQueue->GetFamilyIndex() != m_GfxQueue->GetFamilyIndex() && compute) {
-		m_PresentQueue = m_ComputeQueue;
-	}
-	else {
-		m_PresentQueue = m_GfxQueue;
-	}
+	m_PresentQueue = m_GfxQueue;
 }

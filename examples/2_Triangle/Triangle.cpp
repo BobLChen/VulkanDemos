@@ -38,7 +38,6 @@ public:
         CreateDepthStencil();
         CreateRenderPass();
         CreateFrameBuffers();
-        CreateSemaphores();
         CreateFences();
         CreateCommandBuffers();
         CreateMeshBuffers();
@@ -65,7 +64,6 @@ public:
         DestroyPipelines();
         DestroyUniformBuffers();
         DestroyMeshBuffers();
-        DestorySemaphores();
         DestroyFences();
     }
 
@@ -134,9 +132,14 @@ private:
     {
         UpdateUniformBuffers(time, delta);
 
-        VkQueue queue = GetVulkanRHI()->GetDevice()->GetPresentQueue()->GetHandle();
+        VkQueue queue = GetVulkanRHI()->GetDevice()->GetGraphicsQueue()->GetHandle();
         VkDevice device = GetVulkanRHI()->GetDevice()->GetInstanceHandle();
-        int32 backBufferIndex = GetVulkanRHI()->GetSwapChain()->AcquireImageIndex(&m_PresentComplete);
+        auto swapChain = GetVulkanRHI()->GetSwapChain();
+        int32 backBufferIndex = swapChain->AcquireImageIndex(&m_PresentComplete);
+        if (backBufferIndex < 0) {
+            Engine::Get()->RequestExit(true);
+            return;
+        }
 
         VkPipelineStageFlags waitStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 
@@ -145,7 +148,7 @@ private:
         submitInfo.pWaitDstStageMask    = &waitStageMask;
         submitInfo.pWaitSemaphores      = &m_PresentComplete;
         submitInfo.waitSemaphoreCount   = 1;
-        submitInfo.pSignalSemaphores    = &m_RenderComplete;
+        submitInfo.pSignalSemaphores    = &swapChain->GetRenderFinishedSemaphore(backBufferIndex);
         submitInfo.signalSemaphoreCount = 1;
         submitInfo.pCommandBuffers      = &(m_CommandBuffers[backBufferIndex]);
         submitInfo.commandBufferCount   = 1;
@@ -153,14 +156,9 @@ private:
         // 提交绘制命令
         vkResetFences(device, 1, &(m_Fences[backBufferIndex]));
         VERIFYVULKANRESULT(vkQueueSubmit(queue, 1, &submitInfo, m_Fences[backBufferIndex]));
-        vkWaitForFences(device, 1, &(m_Fences[backBufferIndex]), true, 200 * 1000 * 1000);
+        VERIFYVULKANRESULT(vkWaitForFences(device, 1, &(m_Fences[backBufferIndex]), true, MAX_uint64));
 
-        // present
-        GetVulkanRHI()->GetSwapChain()->Present(
-            GetVulkanRHI()->GetDevice()->GetGraphicsQueue(),
-            GetVulkanRHI()->GetDevice()->GetPresentQueue(),
-            &m_RenderComplete
-        );
+        swapChain->Present();
     }
 
     void SetupCommandBuffers()
@@ -350,17 +348,19 @@ private:
         std::vector<VkSubpassDependency> dependencies(2);
         dependencies[0].srcSubpass      = VK_SUBPASS_EXTERNAL;
         dependencies[0].dstSubpass      = 0;
-        dependencies[0].srcStageMask    = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-        dependencies[0].dstStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        dependencies[0].srcAccessMask   = VK_ACCESS_MEMORY_READ_BIT;
-        dependencies[0].dstAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        dependencies[0].srcStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                          VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+        dependencies[0].dstStageMask    = dependencies[0].srcStageMask;
+        dependencies[0].srcAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        dependencies[0].dstAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                                          VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
         dependencies[0].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
 
         dependencies[1].srcSubpass      = 0;
         dependencies[1].dstSubpass      = VK_SUBPASS_EXTERNAL;
-        dependencies[1].srcStageMask    = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        dependencies[1].srcStageMask    = dependencies[0].dstStageMask;
         dependencies[1].dstStageMask    = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-        dependencies[1].srcAccessMask   = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        dependencies[1].srcAccessMask   = dependencies[0].srcAccessMask;
         dependencies[1].dstAccessMask   = VK_ACCESS_MEMORY_READ_BIT;
         dependencies[1].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
 
@@ -399,12 +399,6 @@ private:
     {
         VkDevice device = GetVulkanRHI()->GetDevice()->GetInstanceHandle();
 
-        if (m_DepthStencilMemory != VK_NULL_HANDLE)
-        {
-            vkFreeMemory(device, m_DepthStencilMemory, VULKAN_CPU_ALLOCATOR);
-            m_DepthStencilMemory = VK_NULL_HANDLE;
-        }
-
         if (m_DepthStencilView != VK_NULL_HANDLE)
         {
             vkDestroyImageView(device, m_DepthStencilView, VULKAN_CPU_ALLOCATOR);
@@ -415,6 +409,12 @@ private:
         {
             vkDestroyImage(device, m_DepthStencilImage, VULKAN_CPU_ALLOCATOR);
             m_DepthStencilImage = VK_NULL_HANDLE;
+        }
+
+        if (m_DepthStencilMemory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device, m_DepthStencilMemory, VULKAN_CPU_ALLOCATOR);
+            m_DepthStencilMemory = VK_NULL_HANDLE;
         }
     }
 
@@ -634,7 +634,7 @@ private:
 
         VkCommandPoolCreateInfo cmdPoolInfo;
         ZeroVulkanStruct(cmdPoolInfo, VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO);
-        cmdPoolInfo.queueFamilyIndex = GetVulkanRHI()->GetDevice()->GetPresentQueue()->GetFamilyIndex();
+        cmdPoolInfo.queueFamilyIndex = GetVulkanRHI()->GetDevice()->GetGraphicsQueue()->GetFamilyIndex();
         cmdPoolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         VERIFYVULKANRESULT(vkCreateCommandPool(device, &cmdPoolInfo, VULKAN_CPU_ALLOCATOR, &m_CommandPool));
 
@@ -716,7 +716,7 @@ private:
     void CreateMeshBuffers()
     {
         VkDevice device = GetVulkanRHI()->GetDevice()->GetInstanceHandle();
-        VkQueue queue   = GetVulkanRHI()->GetDevice()->GetPresentQueue()->GetHandle();
+        VkQueue queue   = GetVulkanRHI()->GetDevice()->GetGraphicsQueue()->GetHandle();
 
         // 顶点数据
         std::vector<Vertex> vertices = {
@@ -866,20 +866,6 @@ private:
         vkFreeMemory(device, m_IndicesBuffer.memory, VULKAN_CPU_ALLOCATOR);
     }
 
-    void CreateSemaphores()
-    {
-        VkDevice device = GetVulkanRHI()->GetDevice()->GetInstanceHandle();
-        VkSemaphoreCreateInfo createInfo;
-        ZeroVulkanStruct(createInfo, VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
-        vkCreateSemaphore(device, &createInfo, VULKAN_CPU_ALLOCATOR, &m_RenderComplete);
-    }
-
-    void DestorySemaphores()
-    {
-        VkDevice device = GetVulkanRHI()->GetDevice()->GetInstanceHandle();
-        vkDestroySemaphore(device, m_RenderComplete, VULKAN_CPU_ALLOCATOR);
-    }
-
     void CreateFences()
     {
         VkDevice device  = GetVulkanRHI()->GetDevice()->GetInstanceHandle();
@@ -923,7 +909,6 @@ private:
 
     std::vector<VkFence>            m_Fences;
     VkSemaphore                     m_PresentComplete = VK_NULL_HANDLE;
-    VkSemaphore                     m_RenderComplete = VK_NULL_HANDLE;
 
     VertexBuffer                    m_VertexBuffer;
     IndexBuffer                     m_IndicesBuffer;

@@ -663,7 +663,7 @@ private:
             // command pool per thread
             VkCommandPoolCreateInfo cmdPoolInfo;
             ZeroVulkanStruct(cmdPoolInfo, VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO);
-            cmdPoolInfo.queueFamilyIndex = GetVulkanRHI()->GetDevice()->GetPresentQueue()->GetFamilyIndex();
+            cmdPoolInfo.queueFamilyIndex = GetVulkanRHI()->GetDevice()->GetGraphicsQueue()->GetFamilyIndex();
             cmdPoolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
             VERIFYVULKANRESULT(vkCreateCommandPool(m_VulkanDevice->GetInstanceHandle(), &cmdPoolInfo, VULKAN_CPU_ALLOCATOR, &(m_ThreadDatas[i]->commandPool)));
 

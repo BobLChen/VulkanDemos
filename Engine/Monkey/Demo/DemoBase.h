@@ -21,12 +21,10 @@ public:
         , m_Device(VK_NULL_HANDLE)
         , m_VulkanDevice(nullptr)
         , m_GfxQueue(VK_NULL_HANDLE)
-        , m_PresentQueue(VK_NULL_HANDLE)
         , m_FrameWidth(0)
         , m_FrameHeight(0)
         , m_PipelineCache(VK_NULL_HANDLE)
         , m_PresentComplete(VK_NULL_HANDLE)
-        , m_RenderComplete(VK_NULL_HANDLE)
         , m_CommandPool(VK_NULL_HANDLE)
         , m_WaitStageMask(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT)
         , m_SwapChain(VK_NULL_HANDLE)
@@ -129,7 +127,6 @@ protected:
     VkDevice                        m_Device;
     std::shared_ptr<VulkanDevice>   m_VulkanDevice;
     VkQueue                         m_GfxQueue;
-    VkQueue                         m_PresentQueue;
 
     int32                           m_FrameWidth;
     int32                           m_FrameHeight;
@@ -138,7 +135,6 @@ protected:
 
     std::vector<VkFence>            m_Fences;
     VkSemaphore                     m_PresentComplete;
-    VkSemaphore                     m_RenderComplete;
 
     VkCommandPool                   m_CommandPool;
     VkCommandPool                   m_ComputeCommandPool;

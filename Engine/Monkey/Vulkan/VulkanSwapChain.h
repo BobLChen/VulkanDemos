@@ -25,7 +25,12 @@ public:
 
 	virtual ~VulkanSwapChain();
 
-	SwapStatus Present(std::shared_ptr<VulkanQueue> gfxQueue, std::shared_ptr<VulkanQueue> presentQueue, VkSemaphore* complete);
+	SwapStatus Present();
+
+	const VkSemaphore& GetRenderFinishedSemaphore(uint32 imageIndex) const
+	{
+		return m_RenderFinished[imageIndex];
+	}
 
 	int32 AcquireImageIndex(VkSemaphore* outSemaphore);
 
@@ -83,11 +88,11 @@ protected:
 	
 	std::shared_ptr<VulkanDevice>	m_Device;
 	std::vector<VkSemaphore>		m_ImageAcquiredSemaphore;
+	std::vector<VkSemaphore>		m_RenderFinished;
 
 	int32							m_CurrentImageIndex;
 	int32							m_SemaphoreIndex;
 	uint32							m_NumPresentCalls;
 	uint32							m_NumAcquireCalls;
 	int8							m_LockToVsync;
-	uint32							m_PresentID;
 };
