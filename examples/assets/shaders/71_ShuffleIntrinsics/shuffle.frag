@@ -25,18 +25,18 @@ void main()
     }
     else if (type == 1)
     {
-        float s = float(gl_SubGroupInvocationARB) / float(32);
-        outFragColor = vec4(s, s, s, s);
+        float s = float(gl_SubGroupInvocationARB) / float(max(gl_SubGroupSizeARB - 1u, 1u));
+        outFragColor = vec4(s, s, s, 1.0);
     }
     else if (type == 2)
     {
-        float s = float(gl_WarpIDNV % 32) / float(32);
-        outFragColor = vec4(s, s, s, s);
+        float s = float(gl_WarpIDNV) / float(max(gl_WarpsPerSMNV - 1u, 1u));
+        outFragColor = vec4(s, s, s, 1.0);
     }
     else if (type == 3)
     {
-        float s = float(gl_SMIDNV % 32) / float(32);
-        outFragColor = vec4(s, s, s, s);
+        float s = float(gl_SMIDNV) / float(max(gl_SMCountNV - 1u, 1u));
+        outFragColor = vec4(s, s, s, 1.0);
     }
     else if (type == 4)
     {
@@ -44,7 +44,7 @@ void main()
 
         if (firstLaneId == gl_SubGroupInvocationARB)
         {
-            outFragColor = vec4(1, 1, 0, 0);
+            outFragColor = vec4(1, 1, 0, 1);
         }
         else
         {
