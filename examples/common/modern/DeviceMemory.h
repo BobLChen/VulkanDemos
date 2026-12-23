@@ -17,6 +17,7 @@ namespace modern
     {
     protected:
         using Lab::Lab;
+
         Allocation AllocateBuffer(VkDeviceSize size, VkBufferUsageFlags2 usage, bool host = false,
             uint32 allowed = ~0u, VkMemoryAllocateFlags extra = 0, const void* allocationNext = nullptr)
         {
@@ -35,26 +36,43 @@ namespace modern
             alloc.allocationSize = req.size;
             const auto memory = host ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
                                      : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-            try {
+            try
+            {
                 MODERN_CHECK(m_VulkanDevice->GetMemoryManager().GetMemoryTypeFromProperties(
                     req.memoryTypeBits & allowed, memory, &alloc.memoryTypeIndex));
                 MODERN_CHECK(vkAllocateMemory(m_Device, &alloc, nullptr, &b.memory));
                 MODERN_CHECK(vkBindBufferMemory(m_Device, b.buffer, b.memory, 0));
-                if (host) MODERN_CHECK(vkMapMemory(m_Device, b.memory, 0, size, 0, &b.cpu));
-            } catch (...) {
-                vkDestroyBuffer(m_Device,b.buffer,nullptr);
-                if (b.memory) vkFreeMemory(m_Device,b.memory,nullptr);
+                if (host)
+                {
+                    MODERN_CHECK(vkMapMemory(m_Device, b.memory, 0, size, 0, &b.cpu));
+                }
+            }
+            catch (...)
+            {
+                vkDestroyBuffer(m_Device, b.buffer, nullptr);
+                if (b.memory)
+                {
+                    vkFreeMemory(m_Device, b.memory, nullptr);
+                }
                 throw;
             }
-            Defer([this, b]() {
-                if (b.cpu) vkUnmapMemory(m_Device,b.memory);
-                vkDestroyBuffer(m_Device,b.buffer,nullptr);
-                vkFreeMemory(m_Device,b.memory,nullptr);
-            });
+            Defer(
+                [this, b]()
+                {
+                    if (b.cpu)
+                    {
+                        vkUnmapMemory(m_Device, b.memory);
+                    }
+                    vkDestroyBuffer(m_Device, b.buffer, nullptr);
+                    vkFreeMemory(m_Device, b.memory, nullptr);
+                });
             VkBufferDeviceAddressInfo address{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
             address.buffer = b.buffer;
             b.address = MODERN_DEVICE(vkGetBufferDeviceAddress)(m_Device, &address);
-            if (!b.address) throw std::runtime_error("No address for buffer");
+            if (!b.address)
+            {
+                throw std::runtime_error("No address for buffer");
+            }
             return b;
         }
     };

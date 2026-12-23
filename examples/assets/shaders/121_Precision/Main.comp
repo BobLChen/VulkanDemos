@@ -2,9 +2,11 @@
 #extension GL_EXT_bfloat16 : require
 #extension GL_EXT_float_e4m3 : require
 #extension GL_EXT_float_e5m2 : require
-layout(local_size_x=8, local_size_y=8) in;
-layout(binding=0, rgba8) uniform writeonly image2D result;
-layout(push_constant) uniform Settings {
+
+layout (local_size_x = 8, local_size_y = 8) in;
+layout (binding = 0, rgba8) uniform writeonly image2D result;
+layout (push_constant) uniform Settings
+{
     float time;
     float aspect;
     int mode;
@@ -12,22 +14,27 @@ layout(push_constant) uniform Settings {
     vec4 data;
 } pc;
 
-void main() {
-    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dims=imageSize(result);
-    vec2 uv=(vec2(xy)+.5)/vec2(dims);
-    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-    float inputValue=.01+.94*uv.x+.043*sin(uv.x*21.+pc.time);
-    inputValue=clamp(inputValue,0.,1.);
-    float b=float(bfloat16_t(inputValue));
-    float e4=float(floate4m3_t(inputValue));
-    float e5=float(floate5m2_t(inputValue));
-    float quantized=pc.mode==0?b:(pc.mode==1?e4:e5);
-    float v=uv.y<.32?inputValue:quantized;
-    vec3 rgb=.53+.45*cos(vec3(1.,2.4,4.5)+v*6.);
-    if (uv.y>.66) {
-        float error=(quantized-inputValue)*(8.+pc.value*25.);
-        rgb=vec3(.07,.12,.19)+vec3(max(error,0.),abs(error)*.35,max(-error,0.));
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims = imageSize(result);
+    vec2 uv = (vec2(xy) + .5) / vec2(dims);
+    vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+    float inputValue = .01 + .94 * uv.x + .043 * sin(uv.x * 21. + pc.time);
+    inputValue = clamp(inputValue, 0., 1.);
+    float b = float(bfloat16_t(inputValue));
+    float e4 = float(floate4m3_t(inputValue));
+    float e5 = float(floate5m2_t(inputValue));
+    float quantized = pc.mode == 0 ? b : (pc.mode == 1 ? e4 : e5);
+    float v = uv.y < .32 ? inputValue : quantized;
+    vec3 rgb = .53 + .45 * cos(vec3(1., 2.4, 4.5) + v * 6.);
+    if (uv.y > .66)
+    {
+        float error = (quantized - inputValue) * (8. + pc.value * 25.);
+        rgb = vec3(.07, .12, .19) + vec3(max(error, 0.), abs(error) * .35, max(-error, 0.));
     }
-    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+    if (all(lessThan(xy, dims)))
+    {
+        imageStore(result, xy, vec4(rgb, 1));
+    }
 }

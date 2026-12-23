@@ -1,8 +1,9 @@
 #version 460
 
-layout(local_size_x=8, local_size_y=8) in;
-layout(binding=0, rgba8) uniform writeonly image2D result;
-layout(push_constant) uniform Settings {
+layout (local_size_x = 8, local_size_y = 8) in;
+layout (binding = 0, rgba8) uniform writeonly image2D result;
+layout (push_constant) uniform Settings
+{
     float time;
     float aspect;
     int mode;
@@ -10,13 +11,18 @@ layout(push_constant) uniform Settings {
     vec4 data;
 } pc;
 
-void main() {
-    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dims=imageSize(result);
-    vec2 uv=(vec2(xy)+.5)/vec2(dims);
-    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-    float a=atan(p.y,p.x), r=length(p);
-    float v=cos(9.*a+pc.time*2.+(14.+40.*pc.value)*r);
-    vec3 rgb=(.5+.5*cos(a+vec3(1.4,.25,4.7)+r*8.))*(.48+.46*v)*(1.-smoothstep(.35,.93,r));
-    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims = imageSize(result);
+    vec2 uv = (vec2(xy) + .5) / vec2(dims);
+    vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+    float a = atan(p.y, p.x), r = length(p);
+    float v = cos(9. * a + pc.time * 2. + (14. + 40. * pc.value) * r);
+    vec3 rgb = (.5 + .5 * cos(a + vec3(1.4, .25, 4.7) + r * 8.)) * (.48 + .46 * v) *
+               (1. - smoothstep(.35, .93, r));
+    if (all(lessThan(xy, dims)))
+    {
+        imageStore(result, xy, vec4(rgb, 1));
+    }
 }

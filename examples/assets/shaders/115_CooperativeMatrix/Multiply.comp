@@ -4,15 +4,22 @@
 #extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
 #extension GL_EXT_shader_16bit_storage : require
 #pragma use_vulkan_memory_model
-layout(local_size_x=32) in;
-layout(std430,binding=1) buffer Matrices { float16_t a[256]; float16_t b[256]; float result[256]; };
-void main() {
-    coopmat<float16_t,gl_ScopeSubgroup,16,16,gl_MatrixUseA> A;
-    coopmat<float16_t,gl_ScopeSubgroup,16,16,gl_MatrixUseB> B;
-    coopmat<float,gl_ScopeSubgroup,16,16,gl_MatrixUseAccumulator> C=
-        coopmat<float,gl_ScopeSubgroup,16,16,gl_MatrixUseAccumulator>(0.);
-    coopMatLoad(A,a,0,16,gl_CooperativeMatrixLayoutRowMajor);
-    coopMatLoad(B,b,0,16,gl_CooperativeMatrixLayoutRowMajor);
-    C=coopMatMulAdd(A,B,C);
-    coopMatStore(C,result,0,16,gl_CooperativeMatrixLayoutRowMajor);
+layout (local_size_x = 32) in;
+layout (std430, binding = 1) buffer Matrices
+{
+    float16_t a[256];
+    float16_t b[256];
+    float result[256];
+};
+
+void main()
+{
+    coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseA> A;
+    coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseB> B;
+    coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator> C =
+        coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator>(0.);
+    coopMatLoad(A, a, 0, 16, gl_CooperativeMatrixLayoutRowMajor);
+    coopMatLoad(B, b, 0, 16, gl_CooperativeMatrixLayoutRowMajor);
+    C = coopMatMulAdd(A, B, C);
+    coopMatStore(C, result, 0, 16, gl_CooperativeMatrixLayoutRowMajor);
 }

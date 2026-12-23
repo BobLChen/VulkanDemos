@@ -2,9 +2,11 @@
 #extension GL_EXT_null_initializer : require
 #extension GL_KHR_shader_subgroup_basic : require
 #extension GL_KHR_shader_subgroup_arithmetic : require
-layout(local_size_x=8, local_size_y=8) in;
-layout(binding=0, rgba8) uniform writeonly image2D result;
-layout(push_constant) uniform Settings {
+
+layout (local_size_x = 8, local_size_y = 8) in;
+layout (binding = 0, rgba8) uniform writeonly image2D result;
+layout (push_constant) uniform Settings
+{
     float time;
     float aspect;
     int mode;
@@ -14,22 +16,31 @@ layout(push_constant) uniform Settings {
 shared uint red = {};
 shared uint green = {};
 shared uint blue = {};
-void main() {
-    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dims=imageSize(result);
-    vec2 uv=(vec2(xy)+.5)/vec2(dims);
-    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-    float a=atan(p.y,p.x);
-    float pulse=length(p)*(64.+160.*pc.value)+a*9.-pc.time*2.;
-    vec3 src=.51+.47*cos(pulse+vec3(1,2.6,4.4));
-    uvec3 sum=subgroupAdd(uvec3(src*255.));
-    if (subgroupElect()) {
-        atomicAdd(red,sum.x);
-        atomicAdd(green,sum.y);
-        atomicAdd(blue,sum.z);
+
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims = imageSize(result);
+    vec2 uv = (vec2(xy) + .5) / vec2(dims);
+    vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+    float a = atan(p.y, p.x);
+    float pulse = length(p) * (64. + 160. * pc.value) + a * 9. - pc.time * 2.;
+    vec3 src = .51 + .47 * cos(pulse + vec3(1, 2.6, 4.4));
+    uvec3 sum = subgroupAdd(uvec3(src * 255.));
+    if (subgroupElect())
+    {
+        atomicAdd(red, sum.x);
+        atomicAdd(green, sum.y);
+        atomicAdd(blue, sum.z);
     }
     barrier();
-    vec3 rgb=pc.mode==0?src:vec3(red,green,blue)/(64.*255.);
-    if (pc.mode==2) rgb=vec3(sum)/(float(gl_SubgroupSize)*255.);
-    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+    vec3 rgb = pc.mode == 0 ? src : vec3(red, green, blue) / (64. * 255.);
+    if (pc.mode == 2)
+    {
+        rgb = vec3(sum) / (float(gl_SubgroupSize) * 255.);
+    }
+    if (all(lessThan(xy, dims)))
+    {
+        imageStore(result, xy, vec4(rgb, 1));
+    }
 }

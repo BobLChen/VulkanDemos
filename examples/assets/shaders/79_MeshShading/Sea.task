@@ -1,17 +1,21 @@
 #version 460
 #extension GL_EXT_mesh_shader : require
-layout(push_constant) uniform Settings {
+
+layout (push_constant) uniform Settings
+{
     float time;
     float aspect;
     int mode;
     float value;
     vec4 data;
 } pc;
-layout(local_size_x=1) in;
+layout (local_size_x = 1) in;
 taskPayloadSharedEXT uvec2 tile;
-void main() {
-    tile=gl_WorkGroupID.xy;
-    vec2 p=(tile+.5)/vec2(12,8)-1.;
-    bool keep=pc.mode!=2 || length(p)<.42+pc.value*.65+.13*sin(p.x*7.+pc.time);
-    EmitMeshTasksEXT(keep ? 1u : 0u,1,1);
+
+void main()
+{
+    tile = gl_WorkGroupID.xy;
+    vec2 p = (tile + .5) / vec2(12, 8) - 1.;
+    bool keep = pc.mode != 2 || length(p) < .42 + pc.value * .65 + .13 * sin(p.x * 7. + pc.time);
+    EmitMeshTasksEXT(keep ? 1u : 0u, 1, 1);
 }

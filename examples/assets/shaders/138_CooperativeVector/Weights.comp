@@ -3,14 +3,28 @@
 #extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
 #extension GL_EXT_shader_16bit_storage : require
 #pragma use_vulkan_memory_model
-layout(local_size_x=32) in;
-layout(binding=1,std430) buffer Values { float16_t weights[256]; float bins[16]; };
-void main() {
-    coopvecNV<float16_t,16> inputVector;
-    coopvecNV<float16_t,16> outputVector;
-    for (int j=0;j<16;j++) inputVector[j]=float16_t(1+(7*j)%16);
-    coopVecMatMulNV(outputVector,inputVector,gl_ComponentTypeFloat16NV,weights,0,
-                    gl_ComponentTypeFloat16NV,16,16,gl_CooperativeVectorMatrixLayoutRowMajorNV,false,32);
-    if (gl_LocalInvocationIndex==0)
-        for(int i=0;i<16;++i) bins[i]=float(outputVector[i]);
+layout (local_size_x = 32) in;
+layout (binding = 1, std430) buffer Values
+{
+    float16_t weights[256];
+    float bins[16];
+};
+
+void main()
+{
+    coopvecNV<float16_t, 16> inputVector;
+    coopvecNV<float16_t, 16> outputVector;
+    for (int j = 0; j < 16; j++)
+    {
+        inputVector[j] = float16_t(1 + (7 * j) % 16);
+    }
+    coopVecMatMulNV(outputVector, inputVector, gl_ComponentTypeFloat16NV, weights, 0,
+        gl_ComponentTypeFloat16NV, 16, 16, gl_CooperativeVectorMatrixLayoutRowMajorNV, false, 32);
+    if (gl_LocalInvocationIndex == 0)
+    {
+        for (int i = 0; i < 16; ++i)
+        {
+            bins[i] = float(outputVector[i]);
+        }
+    }
 }

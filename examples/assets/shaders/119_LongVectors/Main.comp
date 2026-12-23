@@ -1,38 +1,57 @@
 #version 460
 #extension GL_EXT_long_vector : require
 #extension GL_EXT_spirv_intrinsics : require
-layout(local_size_x=8, local_size_y=8) in;
-layout(binding=0, rgba8) uniform writeonly image2D result;
-layout(push_constant) uniform Settings {
+
+layout (local_size_x = 8, local_size_y = 8) in;
+layout (binding = 0, rgba8) uniform writeonly image2D result;
+layout (push_constant) uniform Settings
+{
     float time;
     float aspect;
     int mode;
     float value;
     vec4 data;
 } pc;
-spirv_instruction(extensions=["SPV_KHR_fma"],capabilities=[6030],id=4427)
-float fused(float a,float b,float c);
-spirv_instruction(extensions=["SPV_EXT_replicated_composites"],capabilities=[6024],id=4463)
+
+spirv_instruction(extensions = ["SPV_KHR_fma"], capabilities = [6030], id = 4427)
+float fused(float a,
+    float b, float c);
+spirv_instruction(extensions = ["SPV_EXT_replicated_composites"], capabilities = [6024], id = 4463)
 vec3 replicate(float value);
-void main() {
-    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dims=imageSize(result);
-    vec2 uv=(vec2(xy)+.5)/vec2(dims);
-    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-    vector<float,8> amplitudes;
-    vector<float,8> weights;
-    float a=atan(p.y,p.x);
-    float r=length(p);
-    for (int i=0; i<8; ++i) {
-        float harmonic=float(i+1);
-        amplitudes[i]=sin(fused(a,harmonic,-pc.time)+harmonic*r*7.);
-        weights[i]=1./(harmonic+pc.value);
+
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims = imageSize(result);
+    vec2 uv = (vec2(xy) + .5) / vec2(dims);
+    vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+    vector<float, 8> amplitudes;
+    vector<float, 8> weights;
+    float a = atan(p.y, p.x);
+    float r = length(p);
+    for (int i = 0; i < 8; ++i)
+    {
+        float harmonic = float(i + 1);
+        amplitudes[i] = sin(fused(a, harmonic, -pc.time) + harmonic * r * 7.);
+        weights[i] = 1. / (harmonic + pc.value);
     }
-    vector<float,8> blend=amplitudes*weights;
-    float wave=0.;
-    for (int i=0; i<8; ++i) wave+=blend[i];
-    if (pc.mode==1) wave=weights[clamp(int(uv.x*8.),0,7)]*7.+p.y;
-    if (pc.mode==2) wave=dot(blend,blend)*3.;
-    vec3 rgb=replicate(.52)+.46*cos(2.*wave+vec3(.2,2.4,4.6)+r*6.);
-    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+    vector<float, 8> blend = amplitudes * weights;
+    float wave = 0.;
+    for (int i = 0; i < 8; ++i)
+    {
+        wave += blend[i];
+    }
+    if (pc.mode == 1)
+    {
+        wave = weights[clamp(int(uv.x * 8.), 0, 7)] * 7. + p.y;
+    }
+    if (pc.mode == 2)
+    {
+        wave = dot(blend, blend) * 3.;
+    }
+    vec3 rgb = replicate(.52) + .46 * cos(2. * wave + vec3(.2, 2.4, 4.6) + r * 6.);
+    if (all(lessThan(xy, dims)))
+    {
+        imageStore(result, xy, vec4(rgb, 1));
+    }
 }

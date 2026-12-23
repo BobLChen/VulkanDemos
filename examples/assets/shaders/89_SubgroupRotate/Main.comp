@@ -1,9 +1,11 @@
 #version 460
 #extension GL_KHR_shader_subgroup_basic : require
 #extension GL_KHR_shader_subgroup_rotate : require
-layout(local_size_x=64) in;
-layout(binding=0, rgba8) uniform writeonly image2D result;
-layout(push_constant) uniform Settings {
+
+layout (local_size_x = 64) in;
+layout (binding = 0, rgba8) uniform writeonly image2D result;
+layout (push_constant) uniform Settings
+{
     float time;
     float aspect;
     int mode;
@@ -11,19 +13,26 @@ layout(push_constant) uniform Settings {
     vec4 data;
 } pc;
 
-void main() {
-    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dims=imageSize(result);
-    vec2 uv=(vec2(xy)+.5)/vec2(dims);
-    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-    uint distanceLanes=1u+uint(pc.value*15.);
-    uint lane=gl_SubgroupInvocationID;
-    uint rotated=subgroupRotate(lane,distanceLanes);
-    uint clustered=subgroupClusteredRotate(lane,distanceLanes,8);
-    uint selected=pc.mode==0?lane:(pc.mode==1?rotated:clustered);
-    float phase=6.283185*(float(selected)/float(gl_SubgroupSize)+uv.y*.32)+pc.time*.28;
-    vec3 rgb=.51+.45*cos(phase+vec3(.1,2,4));
-    rgb*=.4+.6*step(.06,fract(uv.y*8.));
-    if (selected==0) rgb=vec3(1.);
-    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims = imageSize(result);
+    vec2 uv = (vec2(xy) + .5) / vec2(dims);
+    vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+    uint distanceLanes = 1u + uint(pc.value * 15.);
+    uint lane = gl_SubgroupInvocationID;
+    uint rotated = subgroupRotate(lane, distanceLanes);
+    uint clustered = subgroupClusteredRotate(lane, distanceLanes, 8);
+    uint selected = pc.mode == 0 ? lane : (pc.mode == 1 ? rotated : clustered);
+    float phase = 6.283185 * (float(selected) / float(gl_SubgroupSize) + uv.y * .32) + pc.time * .28;
+    vec3 rgb = .51 + .45 * cos(phase + vec3(.1, 2, 4));
+    rgb *= .4 + .6 * step(.06, fract(uv.y * 8.));
+    if (selected == 0)
+    {
+        rgb = vec3(1.);
+    }
+    if (all(lessThan(xy, dims)))
+    {
+        imageStore(result, xy, vec4(rgb, 1));
+    }
 }

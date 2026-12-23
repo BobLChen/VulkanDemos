@@ -2,23 +2,32 @@
 #extension GL_EXT_shader_64bit_indexing : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 #pragma shader_64bit_indexing
-layout(local_size_x=8, local_size_y=8) in;
-layout(binding=0, rgba8) uniform writeonly image2D result;
-layout(push_constant) uniform Settings {
+layout (local_size_x = 8, local_size_y = 8) in;
+layout (binding = 0, rgba8) uniform writeonly image2D result;
+layout (push_constant) uniform Settings
+{
     float time;
     float aspect;
     int mode;
     float value;
     vec4 data;
 } pc;
-layout(binding=1,std430) readonly buffer Table { vec4 colors[]; };
-void main() {
-    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dims=imageSize(result);
-    vec2 uv=(vec2(xy)+.5)/vec2(dims);
-    vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-    float t=uv.x*26.+sin(uv.y*16.+pc.time)*(1.+pc.value*4.);
-    uint64_t i=uint64_t((.5+.49*sin(t))*64.);
-    vec3 rgb=colors[i].rgb;
-    if (all(lessThan(xy,dims))) imageStore(result,xy,vec4(rgb,1));
+layout (binding = 1, std430) readonly buffer Table
+{
+    vec4 colors[];
+};
+
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dims = imageSize(result);
+    vec2 uv = (vec2(xy) + .5) / vec2(dims);
+    vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+    float t = uv.x * 26. + sin(uv.y * 16. + pc.time) * (1. + pc.value * 4.);
+    uint64_t i = uint64_t((.5 + .49 * sin(t)) * 64.);
+    vec3 rgb = colors[i].rgb;
+    if (all(lessThan(xy, dims)))
+    {
+        imageStore(result, xy, vec4(rgb, 1));
+    }
 }
