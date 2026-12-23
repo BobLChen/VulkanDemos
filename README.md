@@ -1,6 +1,6 @@
 # VulkanDemos
 
-[原有 1–72 号](examples/README.md) · [新增 73–155 号](examples/common/modern/README.md) · [Vulkan 特性逐项对照](document/VULKAN_FEATURES.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [Android 构建与真机校验](document/BUILD_Android.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
+[原有 1–72 号](examples/README.md) · [73–155 号图文教程](examples/common/modern/README.md) · [现代示例图集](#现代示例图集) · [Vulkan 特性逐项对照](document/VULKAN_FEATURES.md) · [Windows 构建与校验](document/BUILD_Windows.md) · [Android 构建与真机校验](document/BUILD_Android.md) · [着色器编译工具](tools/compile_shaders.py) · [码云镜像](https://gitee.com/BobLChen/VulkanDemos)
 
 第一次运行可以从 [1 号 ImGui 窗口](examples/1_HelloIMGUI/README.md) 和 [2 号三角形](examples/2_Triangle/README.md) 开始。3 至 8 号逐步引入公共框架。后续示例按主题覆盖模型与材质、离屏渲染、阴影、动画、计算、光线追踪和网格简化。
 
@@ -276,3 +276,113 @@ Reduce 5 float per vertex
 
 ### [72_MeshLOD](examples/72_MeshLOD/README.md)
 ![72_MeshLOD](preview/72_MeshLOD.gif)
+
+## 现代示例图集
+
+展开一个主题，点击截图进入图文教程。每篇都附有分步源码、对照实验和排查方法。[按接口和平台查找](examples/common/modern/README.md) · [浏览全部原图](preview)
+
+83 张主图来自 Windows。标注 Android 的 24 篇另有真机截图。其中 [109 号](examples/109_BoxFilter/README.md) 和 [150 号](examples/150_DensityOffset/README.md) 的桌面图展示参考结果。102、111、142 号还可展开查看早期接口的画面。
+
+<details>
+<summary>73–81　绘制、同步与 GPU 驱动渲染（9 篇）</summary>
+
+| [![73_DynamicRendering](preview/73_DynamicRendering.png)](examples/73_DynamicRendering/README.md)<br>[73 · 动态渲染与多视口构图](examples/73_DynamicRendering/README.md)<br>[Android 真机](preview/73_DynamicRendering_Android.png) | [![74_TimelineSubmission](preview/74_TimelineSubmission.png)](examples/74_TimelineSubmission/README.md)<br>[74 · 时间线信号量与同步 2](examples/74_TimelineSubmission/README.md)<br>[Android 真机](preview/74_TimelineSubmission_Android.png) | [![75_BufferDeviceAddress](preview/75_BufferDeviceAddress.png)](examples/75_BufferDeviceAddress/README.md)<br>[75 · 按设备地址遍历 GPU 粒子链](examples/75_BufferDeviceAddress/README.md)<br>[Android 真机](preview/75_BufferDeviceAddress_Android.png) |
+|:---:|:---:|:---:|
+| [![76_BindlessMaterials](preview/76_BindlessMaterials.png)](examples/76_BindlessMaterials/README.md)<br>[76 · 可变长度描述符数组与非一致索引](examples/76_BindlessMaterials/README.md)<br>[Android 真机](preview/76_BindlessMaterials_Android.png) | [![77_IndirectCount](preview/77_IndirectCount.png)](examples/77_IndirectCount/README.md)<br>[77 · GPU 剔除与间接绘制计数](examples/77_IndirectCount/README.md)<br>[Android 真机](preview/77_IndirectCount_Android.png) | [![78_DynamicVertex](preview/78_DynamicVertex.png)](examples/78_DynamicVertex/README.md)<br>[78 · 动态顶点输入与光栅状态](examples/78_DynamicVertex/README.md)<br>[Android 真机](preview/78_DynamicVertex_Android.png) |
+| [![79_MeshShading](preview/79_MeshShading.png)](examples/79_MeshShading/README.md)<br>[79 · 任务着色器与网格簇剔除](examples/79_MeshShading/README.md) | [![80_Barycentrics](preview/80_Barycentrics.png)](examples/80_Barycentrics/README.md)<br>[80 · 片元重心坐标与解析线框](examples/80_Barycentrics/README.md) | [![81_ShadingRate](preview/81_ShadingRate.png)](examples/81_ShadingRate/README.md)<br>[81 · 可变片元着色率](examples/81_ShadingRate/README.md)<br>[Android 真机](preview/81_ShadingRate_Android.png) |
+
+</details>
+
+<details>
+<summary>82–88　着色器、管线与资源更新（7 篇）</summary>
+
+| [![82_ShaderObjects](preview/82_ShaderObjects.png)](examples/82_ShaderObjects/README.md)<br>[82 · 着色器对象与二进制重用](examples/82_ShaderObjects/README.md) | [![83_DescriptorBuffer](preview/83_DescriptorBuffer.png)](examples/83_DescriptorBuffer/README.md)<br>[83 · 在显存中直接写入描述符](examples/83_DescriptorBuffer/README.md) |
+|:---:|:---:|
+| [![84_PipelineLibraries](preview/84_PipelineLibraries.png)](examples/84_PipelineLibraries/README.md)<br>[84 · 图形管线库分段编译与链接](examples/84_PipelineLibraries/README.md) | [![85_LocalRead](preview/85_LocalRead.png)](examples/85_LocalRead/README.md)<br>[85 · 动态渲染内的局部读取](examples/85_LocalRead/README.md) |
+| [![86_HostImageCopy](preview/86_HostImageCopy.png)](examples/86_HostImageCopy/README.md)<br>[86 · 主机与最优平铺图像直接拷贝](examples/86_HostImageCopy/README.md) | [![87_PushDescriptors](preview/87_PushDescriptors.png)](examples/87_PushDescriptors/README.md)<br>[87 · 推送描述符和维护扩展 6](examples/87_PushDescriptors/README.md)<br>[Android 真机](preview/87_PushDescriptors_Android.png) |
+| [![88_InlineUniform](preview/88_InlineUniform.png)](examples/88_InlineUniform/README.md)<br>[88 · 内联常量块与模板更新](examples/88_InlineUniform/README.md)<br>[Android 真机](preview/88_InlineUniform_Android.png) |   |
+
+</details>
+
+<details>
+<summary>89–99　着色语言、格式与管线反馈（11 篇）</summary>
+
+| [![89_SubgroupRotate](preview/89_SubgroupRotate.png)](examples/89_SubgroupRotate/README.md)<br>[89 · 子组循环移位与簇内交换](examples/89_SubgroupRotate/README.md) | [![90_IntegerDot](preview/90_IntegerDot.png)](examples/90_IntegerDot/README.md)<br>[90 · 整数点积与四通道打包运算](examples/90_IntegerDot/README.md)<br>[Android 真机](preview/90_IntegerDot_Android.png) | [![91_WorkgroupMemory](preview/91_WorkgroupMemory.png)](examples/91_WorkgroupMemory/README.md)<br>[91 · 工作组共享内存清零与子组归约](examples/91_WorkgroupMemory/README.md)<br>[Android 真机](preview/91_WorkgroupMemory_Android.png) |
+|:---:|:---:|:---:|
+| [![92_HelperInvocations](preview/92_HelperInvocations.png)](examples/92_HelperInvocations/README.md)<br>[92 · 片元降级与终止](examples/92_HelperInvocations/README.md)<br>[Android 真机](preview/92_HelperInvocations_Android.png) | [![93_IndexedLines](preview/93_IndexedLines.png)](examples/93_IndexedLines/README.md)<br>[93 · 八位索引、实例分频与线段光栅化](examples/93_IndexedLines/README.md)<br>[Android 真机](preview/93_IndexedLines_Android.png) | [![94_PipelineFeedback](preview/94_PipelineFeedback.png)](examples/94_PipelineFeedback/README.md)<br>[94 · 管线编译反馈、工具及私有数据](examples/94_PipelineFeedback/README.md)<br>[Android 真机](preview/94_PipelineFeedback_Android.png) |
+| [![95_PipelineBinary](preview/95_PipelineBinary.png)](examples/95_PipelineBinary/README.md)<br>[95 · 捕获、导出和重建管线二进制](examples/95_PipelineBinary/README.md) | [![96_RobustDescriptors](preview/96_RobustDescriptors.png)](examples/96_RobustDescriptors/README.md)<br>[96 · 空描述符与逐管线鲁棒性](examples/96_RobustDescriptors/README.md) | [![97_TextureFormats](preview/97_TextureFormats.png)](examples/97_TextureFormats/README.md)<br>[97 · 低位宽纹理与 HDR 块压缩](examples/97_TextureFormats/README.md)<br>[Android 真机](preview/97_TextureFormats_Android.png) |
+| [![98_PlanarColor](preview/98_PlanarColor.png)](examples/98_PlanarColor/README.md)<br>[98 · 双平面 4:4:4 色彩转换](examples/98_PlanarColor/README.md) | [![99_FloatControls](preview/99_FloatControls.png)](examples/99_FloatControls/README.md)<br>[99 · 浮点运算约束与分支提示](examples/99_FloatControls/README.md) |   |
+
+</details>
+
+<details>
+<summary>100–105　光线、时间与能力查询（6 篇）</summary>
+
+| [![100_RayQueries](preview/100_RayQueries.png)](examples/100_RayQueries/README.md)<br>[100 · 光线查询与实例级阴影](examples/100_RayQueries/README.md)<br>[Android 真机](preview/100_RayQueries_Android.png) | [![101_TracePipeline](preview/101_TracePipeline.png)](examples/101_TracePipeline/README.md)<br>[101 · 光追管线、着色器绑定表与位置获取](examples/101_TracePipeline/README.md) | [![102_InvocationReorder](preview/102_InvocationReorder.png)](examples/102_InvocationReorder/README.md)<br>[102 · 光追命中对象与调用重排](examples/102_InvocationReorder/README.md) |
+|:---:|:---:|:---:|
+| [![103_TexelAlignment](preview/103_TexelAlignment.png)](examples/103_TexelAlignment/README.md)<br>[103 · 纹素缓冲区对齐和非语义调试信息](examples/103_TexelAlignment/README.md)<br>[Android 真机](preview/103_TexelAlignment_Android.png) | [![104_QueueTiming](preview/104_QueueTiming.png)](examples/104_QueueTiming/README.md)<br>[104 · 队列优先级查询与校准时间戳](examples/104_QueueTiming/README.md) | [![105_FeatureAtlas](preview/105_FeatureAtlas.png)](examples/105_FeatureAtlas/README.md)<br>[105 · Vulkan 版本差异与实时能力地图](examples/105_FeatureAtlas/README.md)<br>[Android 真机](preview/105_FeatureAtlas_Android.png) |
+
+</details>
+
+<details>
+<summary>106–114　光栅状态与命令录制（9 篇）</summary>
+
+| [![106_ClipVolumes](preview/106_ClipVolumes.png)](examples/106_ClipVolumes/README.md)<br>[106 · 深度裁剪空间和独立钳制](examples/106_ClipVolumes/README.md)<br>[Android 真机](preview/106_ClipVolumes_Android.png) | [![107_MinimumLod](preview/107_MinimumLod.png)](examples/107_MinimumLod/README.md)<br>[107 · 最小纹理层级与边框分量映射](examples/107_MinimumLod/README.md)<br>[Android 真机](preview/107_MinimumLod_Android.png) | [![108_SubgroupFlow](preview/108_SubgroupFlow.png)](examples/108_SubgroupFlow/README.md)<br>[108 · 子组内统一控制流与活跃线程](examples/108_SubgroupFlow/README.md)<br>[Android 真机](preview/108_SubgroupFlow_Android.png) |
+|:---:|:---:|:---:|
+| [![109_BoxFilter](preview/109_BoxFilter.png)](examples/109_BoxFilter/README.md)<br>[109 · 高通图像滤波与实际图块尺寸](examples/109_BoxFilter/README.md)<br>[Android 真机](preview/109_BoxFilter_Android.png) | [![110_MultiDraw](preview/110_MultiDraw.png)](examples/110_MultiDraw/README.md)<br>[110 · 一次提交多组绘制与实际图元计数](examples/110_MultiDraw/README.md) | [![111_DepthRange](preview/111_DepthRange.png)](examples/111_DepthRange/README.md)<br>[111 · 深度钳制区间、偏移单位与可见性](examples/111_DepthRange/README.md) |
+| [![112_NestedCommands](preview/112_NestedCommands.png)](examples/112_NestedCommands/README.md)<br>[112 · 次级命令嵌套和混合渲染](examples/112_NestedCommands/README.md) | [![113_GeneratedCommands](preview/113_GeneratedCommands.png)](examples/113_GeneratedCommands/README.md)<br>[113 · 设备生成的计算命令序列](examples/113_GeneratedCommands/README.md) | [![114_AddressCommands](preview/114_AddressCommands.png)](examples/114_AddressCommands/README.md)<br>[114 · 按设备地址复制、间接复制与调度](examples/114_AddressCommands/README.md) |
+
+</details>
+
+<details>
+<summary>115–124　并行计算、精度与资源布局（10 篇）</summary>
+
+| [![115_CooperativeMatrix](preview/115_CooperativeMatrix.png)](examples/115_CooperativeMatrix/README.md)<br>[115 · 子组协作矩阵乘加与逐元素校验](examples/115_CooperativeMatrix/README.md) | [![116_ComputeDerivatives](preview/116_ComputeDerivatives.png)](examples/116_ComputeDerivatives/README.md)<br>[116 · 计算着色器的空间导数](examples/116_ComputeDerivatives/README.md) |
+|:---:|:---:|
+| [![117_QuadControl](preview/117_QuadControl.png)](examples/117_QuadControl/README.md)<br>[117 · 四线程组投票与强制控制流汇合](examples/117_QuadControl/README.md) | [![118_SplitBarrier](preview/118_SplitBarrier.png)](examples/118_SplitBarrier/README.md)<br>[118 · 分离式屏障与子组分区归约](examples/118_SplitBarrier/README.md) |
+| [![119_LongVectors](preview/119_LongVectors.png)](examples/119_LongVectors/README.md)<br>[119 · 长向量、复制构造和融合乘加](examples/119_LongVectors/README.md) | [![120_DescriptorHeap](preview/120_DescriptorHeap.png)](examples/120_DescriptorHeap/README.md)<br>[120 · 描述符堆与按索引推送数据](examples/120_DescriptorHeap/README.md) |
+| [![121_Precision](preview/121_Precision.png)](examples/121_Precision/README.md)<br>[121 · FP8 与 BF16 精度和量化误差](examples/121_Precision/README.md) | [![122_MutableDescriptors](preview/122_MutableDescriptors.png)](examples/122_MutableDescriptors/README.md)<br>[122 · 可变描述符、运行时常量数组与64位索引](examples/122_MutableDescriptors/README.md) |
+| [![123_PageableMemory](preview/123_PageableMemory.png)](examples/123_PageableMemory/README.md)<br>[123 · 设备分配清零与显存驻留优先级](examples/123_PageableMemory/README.md) | [![124_VolumeViews](preview/124_VolumeViews.png)](examples/124_VolumeViews/README.md)<br>[124 · 三维图像切片视图与通用布局](examples/124_VolumeViews/README.md) |
+
+</details>
+
+<details>
+<summary>125–135　呈现、附件、队列与诊断（11 篇）</summary>
+
+| [![125_PresentWait](preview/125_PresentWait.png)](examples/125_PresentWait/README.md)<br>[125 · 呈现编号、等待和逐帧围栏](examples/125_PresentWait/README.md) | [![126_PresentModes](preview/126_PresentModes.png)](examples/126_PresentModes/README.md)<br>[126 · 动态呈现模式与刷新间隔查询](examples/126_PresentModes/README.md) | [![127_LatencyMarkers](preview/127_LatencyMarkers.png)](examples/127_LatencyMarkers/README.md)<br>[127 · 低延迟标记与呈现节奏](examples/127_LatencyMarkers/README.md) |
+|:---:|:---:|:---:|
+| [![128_AttachmentFeedback](preview/128_AttachmentFeedback.png)](examples/128_AttachmentFeedback/README.md)<br>[128 · 在同一颜色附件上读写](examples/128_AttachmentFeedback/README.md) | [![129_CustomResolve](preview/129_CustomResolve.png)](examples/129_CustomResolve/README.md)<br>[129 · 自定义多重采样解析](examples/129_CustomResolve/README.md) | [![130_VertexCompatibility](preview/130_VertexCompatibility.png)](examples/130_VertexCompatibility/README.md)<br>[130 · 非对齐顶点和自定义重启索引](examples/130_VertexCompatibility/README.md) |
+| [![131_DiscardRegions](preview/131_DiscardRegions.png)](examples/131_DiscardRegions/README.md)<br>[131 · 丢弃矩形与反向裁剪](examples/131_DiscardRegions/README.md) | [![132_CubeSeams](preview/132_CubeSeams.png)](examples/132_CubeSeams/README.md)<br>[132 · 立方体贴图接缝](examples/132_CubeSeams/README.md) | [![133_DepthTransfer](preview/133_DepthTransfer.png)](examples/133_DepthTransfer/README.md)<br>[133 · 线性颜色附件复制到深度图](examples/133_DepthTransfer/README.md) |
+| [![134_QueueThreads](preview/134_QueueThreads.png)](examples/134_QueueThreads/README.md)<br>[134 · 多线程提交到同一队列](examples/134_QueueThreads/README.md) | [![135_DeviceDiagnostics](preview/135_DeviceDiagnostics.png)](examples/135_DeviceDiagnostics/README.md)<br>[135 · 显存绑定、检查点和故障轮询](examples/135_DeviceDiagnostics/README.md) |   |
+
+</details>
+
+<details>
+<summary>136–143　向量、矩阵与光追进阶（8 篇）</summary>
+
+| [![136_AtomicVectors](preview/136_AtomicVectors.png)](examples/136_AtomicVectors/README.md)<br>[136 · 半精度向量原子操作与计算优先级](examples/136_AtomicVectors/README.md) | [![137_ConstantData](preview/137_ConstantData.png)](examples/137_ConstantData/README.md)<br>[137 · SPIR-V 常量数据与字节寻址](examples/137_ConstantData/README.md) | [![138_CooperativeVector](preview/138_CooperativeVector.png)](examples/138_CooperativeVector/README.md)<br>[138 · 协作向量矩阵乘法](examples/138_CooperativeVector/README.md) |
+|:---:|:---:|:---:|
+| [![139_TensorDecode](preview/139_TensorDecode.png)](examples/139_TensorDecode/README.md)<br>[139 · 张量块解码与协作矩阵归约](examples/139_TensorDecode/README.md) | [![140_MotionBlur](preview/140_MotionBlur.png)](examples/140_MotionBlur/README.md)<br>[140 · 快门采样与带时间的射线](examples/140_MotionBlur/README.md) | [![141_RayLibrary](preview/141_RayLibrary.png)](examples/141_RayLibrary/README.md)<br>[141 · 光追库的稳定着色器组句柄](examples/141_RayLibrary/README.md) |
+| [![142_OpacityMap](preview/142_OpacityMap.png)](examples/142_OpacityMap/README.md)<br>[142 · 二态透明度微映射](examples/142_OpacityMap/README.md) | [![143_AccelerationSizes](preview/143_AccelerationSizes.png)](examples/143_AccelerationSizes/README.md)<br>[143 · 三角形簇与分区加速结构的内存需求](examples/143_AccelerationSizes/README.md) |   |
+
+</details>
+
+<details>
+<summary>144–148　视频、光流与解压（5 篇）</summary>
+
+| [![144_VideoDecode](preview/144_VideoDecode.png)](examples/144_VideoDecode/README.md)<br>[144 · 四种视频解码会话](examples/144_VideoDecode/README.md) | [![145_VideoEncode](preview/145_VideoEncode.png)](examples/145_VideoEncode/README.md)<br>[145 · 三种视频编码会话与质量等级](examples/145_VideoEncode/README.md) | [![146_VideoRoundTrip](preview/146_VideoRoundTrip.png)](examples/146_VideoRoundTrip/README.md)<br>[146 · H.264 单帧编码、解码与误差图](examples/146_VideoRoundTrip/README.md) |
+|:---:|:---:|:---:|
+| [![147_OpticalFlow](preview/147_OpticalFlow.png)](examples/147_OpticalFlow/README.md)<br>[147 · 用光流硬件估计位移](examples/147_OpticalFlow/README.md) | [![148_GDeflate](preview/148_GDeflate.png)](examples/148_GDeflate/README.md)<br>[148 · GPU 解压与间接命令](examples/148_GDeflate/README.md) |   |
+
+</details>
+
+<details>
+<summary>149–155　移动端、驱动与调试（7 篇）</summary>
+
+| [![149_SurfaceQuery](preview/149_SurfaceQuery.png)](examples/149_SurfaceQuery/README.md)<br>[149 · 窗口与无窗口呈现能力](examples/149_SurfaceQuery/README.md)<br>[Android 真机](preview/149_SurfaceQuery_Android.png) | [![150_DensityOffset](preview/150_DensityOffset.png)](examples/150_DensityOffset/README.md)<br>[150 · 移动片段密度图的高精度区域](examples/150_DensityOffset/README.md)<br>[Android 真机](preview/150_DensityOffset_Android.png) |
+|:---:|:---:|
+| [![151_IndirectCompute](preview/151_IndirectCompute.png)](examples/151_IndirectCompute/README.md)<br>[151 · 间接计算、复制与进度标记](examples/151_IndirectCompute/README.md) | [![152_CudaLaunch](preview/152_CudaLaunch.png)](examples/152_CudaLaunch/README.md)<br>[152 · 从 Vulkan 调度 PTX 内核](examples/152_CudaLaunch/README.md) |
+| [![153_DriverInterop](preview/153_DriverInterop.png)](examples/153_DriverInterop/README.md)<br>[153 · 指定驱动枚举与外部计算队列](examples/153_DriverInterop/README.md) | [![154_FragmentBounds](preview/154_FragmentBounds.png)](examples/154_FragmentBounds/README.md)<br>[154 · 片段测试、浮点极值与帧边界](examples/154_FragmentBounds/README.md) |
+| [![155_LayerSettings](preview/155_LayerSettings.png)](examples/155_LayerSettings/README.md)<br>[155 · 按实例配置验证层与调试消息](examples/155_LayerSettings/README.md) |   |
+
+</details>
