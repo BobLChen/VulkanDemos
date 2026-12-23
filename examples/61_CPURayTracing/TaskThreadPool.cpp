@@ -14,107 +14,73 @@ TaskThreadPool::~TaskThreadPool()
 
 bool TaskThreadPool::Create(uint32 numThreads)
 {
-    bool success = true;
-
-    std::lock_guard<std::mutex> lock(m_SynchMutex);
-
-    for (int32 i = 0; i < numThreads; ++i)
+    if (numThreads == 0) {
+        return false;
+    }
+    m_TimeToDie = false;
+    for (uint32 i = 0; i < numThreads; ++i)
     {
         TaskThread* thread = new TaskThread();
-        if (thread->Create(this))
-        {
-            m_AllThreads.push_back(thread);
-            m_QueuedThreads.push_back(thread);
+        if (!thread->Create(this)) {
+            delete thread;
+            Destroy();
+            return false;
         }
-        else
-        {
-            success = false;
-            break;
-        }
+        m_AllThreads.push_back(thread);
+        m_QueuedThreads.push_back(thread);
     }
+    return true;
+}
 
-    if (success == false)
-    {
-        Destroy();
-    }
-
-    return success;
+void TaskThreadPool::WaitIdle()
+{
+    std::unique_lock<std::mutex> lock(m_SynchMutex);
+    m_Idle.wait(lock, [this] {
+        return m_QueuedTask.empty() && m_QueuedThreads.size() == m_AllThreads.size();
+    });
 }
 
 void TaskThreadPool::Destroy()
 {
+    std::vector<ThreadTask*> pending;
     {
         std::lock_guard<std::mutex> lock(m_SynchMutex);
-
         m_TimeToDie = true;
-
-        for (int32 i = 0; i < m_QueuedTask.size(); ++i)
-        {
-            m_QueuedTask[i]->Abandon();
-        }
-
-        m_QueuedTask.clear();
+        pending.swap(m_QueuedTask);
     }
-
-    while (true)
+    for (auto* task : pending) {
+        task->Abandon();
+    }
+    WaitIdle();
+    std::vector<TaskThread*> threads;
     {
         std::lock_guard<std::mutex> lock(m_SynchMutex);
-
-        if (m_AllThreads.size() == m_QueuedThreads.size())
-        {
-            break;
-        }
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(m_SynchMutex);
-
-        for (int32 i = 0; i < m_AllThreads.size(); ++i)
-        {
-            m_AllThreads[i]->KillThread();
-            delete m_AllThreads[i];
-        }
-
-        m_AllThreads.clear();
+        threads.swap(m_AllThreads);
         m_QueuedThreads.clear();
+    }
+    for (auto* thread : threads) {
+        thread->KillThread();
+        delete thread;
     }
 }
 
 void TaskThreadPool::AddTask(ThreadTask* task)
 {
-    if (m_TimeToDie)
-    {
+    std::unique_lock<std::mutex> lock(m_SynchMutex);
+    if (m_TimeToDie || m_AllThreads.empty()) {
+        lock.unlock();
         task->Abandon();
-        return;
-    }
-
-    TaskThread* thread = nullptr;
-
-    {
-        std::lock_guard<std::mutex> lock(m_SynchMutex);
-
-        int32 availableThreadCount = m_QueuedThreads.size();
-        if (availableThreadCount == 0)
-        {
-            m_QueuedTask.push_back(task);
-            return;
-        }
-
-        int32 threadIndex = availableThreadCount - 1;
-        thread = m_QueuedThreads[threadIndex];
+    } else if (m_QueuedThreads.empty()) {
+        m_QueuedTask.push_back(task);
+    } else {
+        TaskThread* thread = m_QueuedThreads.back();
         m_QueuedThreads.pop_back();
+        thread->DoWork(task);
     }
-
-    thread->DoWork(task);
 }
 
 bool TaskThreadPool::RetractTask(ThreadTask* task)
 {
-    if (m_TimeToDie)
-    {
-        return false;
-    }
-
     std::lock_guard<std::mutex> lock(m_SynchMutex);
 
     bool retracted = false;
@@ -147,6 +113,9 @@ ThreadTask* TaskThreadPool::ReturnToPoolOrGetNextJob(TaskThread* thread)
     if (task == nullptr)
     {
         m_QueuedThreads.push_back(thread);
+        if (m_QueuedThreads.size() == m_AllThreads.size()) {
+            m_Idle.notify_all();
+        }
     }
 
     return task;

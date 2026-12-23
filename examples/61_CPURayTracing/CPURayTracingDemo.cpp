@@ -8,8 +8,6 @@
 
 #include "Loader/ImageLoader.h"
 
-#include "TaskThread.h"
-#include "ThreadTask.h"
 #include "TaskThreadPool.h"
 #include "RayTracing.h"
 
@@ -18,7 +16,6 @@
 
 #define WIDTH 1400
 #define HEIGHT 900
-#define EPSILON 0.0001
 
 class CPURayTracingDemo : public DemoBase
 {
@@ -70,29 +67,6 @@ public:
 
 private:
 
-    uint8 ToUint8(float f)
-    {
-        if (f < 0.0f)
-        {
-            f = 0.0f;
-        }
-        if (f >= 1.0f)
-        {
-            f = 1.0f;
-        }
-        return 255 * f;
-    }
-
-    Vector4 ToGammaSpace(Vector4 color)
-    {
-        Vector4 ret;
-        ret.x = MMath::Pow(color.x, 1.0f / 2.2f);
-        ret.y = MMath::Pow(color.y, 1.0f / 2.2f);
-        ret.z = MMath::Pow(color.z, 1.0f / 2.2f);
-        ret.w = MMath::Pow(color.w, 1.0f / 2.2f);
-        return ret;
-    }
-
     void CPURayTracing()
     {
         vk_demo::DVKCommandBuffer* cmdBuffer = vk_demo::DVKCommandBuffer::Create(m_VulkanDevice, m_CommandPool);
@@ -101,75 +75,39 @@ private:
         vk_demo::DVKCamera camera;
         camera.Perspective(PI / 4, WIDTH, HEIGHT, 0.01f, 100.0f);
 
-        // tracing
-        std::vector<Raytracing*> raytracings;
-        raytracings.resize(WIDTH * HEIGHT);
+        const Matrix4x4 invProj = camera.GetProjection().Inverse();
+        const Matrix4x4 invView = camera.GetView().Inverse();
 
-        // scene
+        DiffuseMaterial diffuse(Vector4(0.8f, 0.3f, 0.3f, 1.0f));
+        MetalMaterial ground(Vector4(0.8f, 0.8f, 0.0f, 1.0f), 0.0f);
+        MetalMaterial silver(Vector4(0.8f, 0.8f, 0.8f, 1.0f), 0.2f);
+        MetalMaterial gold(Vector4(0.8f, 0.6f, 0.2f, 1.0f), 0.2f);
+
         Scene scene;
-        scene.spheres.push_back(Sphere(Vector3(0, 0, 5), 0.5f, new DiffuseMaterial(Vector4(0.8f, 0.3f, 0.3f, 1.0f))));
-        scene.spheres.push_back(Sphere(Vector3(0, -100.5f, 5), 100.0f, new MetalMaterial(Vector4(0.8f, 0.8f, 0.0f, 1.0f), 0.0f)));
-        scene.spheres.push_back(Sphere(Vector3(-1, 0, 5), 0.5f, new MetalMaterial(Vector4(0.8f, 0.8f, 0.8f, 1.0f), 0.2f)));
-        scene.spheres.push_back(Sphere(Vector3(1, 0, 5), 0.5f, new MetalMaterial(Vector4(0.8f, 0.6f, 0.2f, 1.0f), 0.2f)));
+        scene.spheres.emplace_back(Vector3(0, 0, 5), 0.5f, &diffuse);
+        scene.spheres.emplace_back(Vector3(0, -100.5f, 5), 100.0f, &ground);
+        scene.spheres.emplace_back(Vector3(-1, 0, 5), 0.5f, &silver);
+        scene.spheres.emplace_back(Vector3(1, 0, 5), 0.5f, &gold);
 
-        // prepare work
-        for (int32 h = 0; h < HEIGHT; ++h)
-        {
-            for (int32 w = 0; w < WIDTH; ++w)
-            {
-                int32 index = (h * WIDTH + w);
-                raytracings[index] = new Raytracing(&scene, &camera, w, h, index * 4, WIDTH, HEIGHT);
-            }
+        std::vector<uint8> rgba(WIDTH * HEIGHT * 4);
+        std::vector<Raytracing> rows;
+        rows.reserve(HEIGHT);
+        for (int32 y = 0; y < HEIGHT; ++y) {
+            rows.emplace_back(scene, invProj, invView, y, WIDTH, HEIGHT, rgba.data() + y * WIDTH * 4);
         }
 
-        // start work
-        TaskThreadPool* taskPool = new TaskThreadPool();
-        taskPool->Create(MMath::Max<int32>(std::thread::hardware_concurrency(), 8));
-
-        for (int32 i = 0; i < raytracings.size(); ++i)
-        {
-            taskPool->AddTask(raytracings[i]);
+        TaskThreadPool pool;
+        const uint32 workers = MMath::Clamp<uint32>(std::thread::hardware_concurrency(), 1, HEIGHT);
+        pool.Create(workers);
+        for (auto& row : rows) {
+            pool.AddTask(&row);
         }
+        pool.WaitIdle();
 
-        while (true)
-        {
-            bool complete = true;
-            for (int32 i = 0; i < raytracings.size(); ++i)
-            {
-                if (!raytracings[i]->complete)
-                {
-                    complete = false;
-                    break;
-                }
-            }
-            if (complete)
-            {
-                break;
-            }
-        }
-
-        // output color
-        uint8* rgba = new uint8[WIDTH * HEIGHT * 4];
-
-        for (int32 i = 0; i < raytracings.size(); ++i)
-        {
-            Raytracing* tracing = raytracings[i];
-            tracing->color = ToGammaSpace(tracing->color);
-
-            rgba[tracing->index + 0] = ToUint8(tracing->color.x);
-            rgba[tracing->index + 1] = ToUint8(tracing->color.y);
-            rgba[tracing->index + 2] = ToUint8(tracing->color.z);
-            rgba[tracing->index + 3] = ToUint8(tracing->color.w);
-
-            delete tracing;
-        }
-
-        m_Texture = vk_demo::DVKTexture::Create2D(rgba, WIDTH * HEIGHT * 4, VK_FORMAT_R8G8B8A8_UNORM, WIDTH, HEIGHT, m_VulkanDevice, cmdBuffer);
+        m_Texture = vk_demo::DVKTexture::Create2D(rgba.data(), WIDTH * HEIGHT * 4, VK_FORMAT_R8G8B8A8_UNORM, WIDTH, HEIGHT, m_VulkanDevice, cmdBuffer);
         m_Texture->UpdateSampler(VK_FILTER_LINEAR, VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
 
-        delete[] rgba;
         delete cmdBuffer;
-        delete taskPool;
     }
 
     void Draw(float time, float delta)

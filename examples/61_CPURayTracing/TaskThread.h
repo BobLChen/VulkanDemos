@@ -2,6 +2,7 @@
 
 #include "Runnable.h"
 #include "ThreadEvent.h"
+#include <atomic>
 
 class ThreadTask;
 class TaskThreadPool;
@@ -28,8 +29,8 @@ protected:
 protected:
 
     ThreadEvent*            m_DoWorkEvent;
-    volatile bool           m_TimeToDie;
-    ThreadTask* volatile    m_Task;
+    std::atomic<bool> m_TimeToDie;
+    ThreadTask*             m_Task;
     TaskThreadPool*         m_OwningThreadPool;
     RunnableThread*         m_Thread;
 

@@ -22,7 +22,7 @@ bool TaskThread::Create(TaskThreadPool* pool)
 {
     static int32 TaskThreadIndex = 0;
     char buf[128];
-    sprintf(buf, "TaskThread %d", TaskThreadIndex);
+    snprintf(buf, sizeof(buf), "TaskThread %d", TaskThreadIndex);
     TaskThreadIndex += 1;
 
     m_OwningThreadPool = pool;
@@ -56,10 +56,9 @@ int32 TaskThread::Run()
 {
     while (!m_TimeToDie)
     {
-        bool continueWaiting = true;
-        while (continueWaiting)
-        {
-            continueWaiting = !(m_DoWorkEvent->Wait(5));
+        m_DoWorkEvent->Wait();
+        if (m_TimeToDie) {
+            break;
         }
 
         ThreadTask* localTask = m_Task;

@@ -6,7 +6,7 @@
 #include "ThreadTask.h"
 #include "Material.h"
 
-#define EPSILON 0.0001
+#define EPSILON 0.0001f
 
 struct HitInfo;
 struct Ray;
@@ -41,7 +41,7 @@ struct Sphere
 
     }
 
-    HitInfo HitTest(const Ray& ray);
+    HitInfo HitTest(const Ray& ray) const;
 
 };
 
@@ -50,58 +50,29 @@ struct Scene
     std::vector<Sphere> spheres;
 };
 
+// One task owns a complete scanline. Scene and camera transforms stay immutable while tracing.
 class Raytracing : public ThreadTask
 {
 public:
-
-    Raytracing(Scene* inScene, vk_demo::DVKCamera* inCamera, float iw, float ih, int32 idx, int32 inWidth, int32 inHeight)
-        : scene(inScene)
-        , w(iw)
-        , h(ih)
-        , index(idx)
-        , camera(inCamera)
-        , width(inWidth)
-        , height(inHeight)
-        , complete(false)
+    Raytracing(const Scene& scene, const Matrix4x4& invProj, const Matrix4x4& invView,
+               int32 row, int32 width, int32 height, uint8* pixels)
+        : scene(scene), invProj(invProj), invView(invView), row(row), width(width), height(height), pixels(pixels)
     {
-
     }
 
-    ~Raytracing()
-    {
-
-    }
-
-    Vector4 HitScene();
-
-    virtual void DoThreadedWork() override
-    {
-        HitScene();
-
-        complete = true;
-    }
-
-    virtual void Abandon() override
-    {
-
-    }
+    void DoThreadedWork() override;
+    void Abandon() override {}
 
 private:
+    Vector4 HitScene(int32 column) const;
+    HitInfo IntersectScene(const Ray& ray) const;
+    Vector4 RayHitScene(const Ray& ray, int32 depth) const;
 
-    HitInfo IntersectScene(Scene* scene, const Ray& ray);
-
-    Vector4 RayHitScene(const Ray& ray, int32 depth);
-
-public:
-
-    Scene* scene;
-    float w;
-    float h;
-    int32 index;
-    vk_demo::DVKCamera* camera;
+    const Scene& scene;
+    const Matrix4x4& invProj;
+    const Matrix4x4& invView;
+    int32 row;
     int32 width;
     int32 height;
-    Vector4 color;
-
-    bool complete;
+    uint8* pixels;
 };

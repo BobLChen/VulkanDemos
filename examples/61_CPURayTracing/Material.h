@@ -4,6 +4,10 @@
 #include "Math/Vector3.h"
 #include "Math/Vector4.h"
 
+// Re-seed the sampling sequence per scanline, independent of worker scheduling.
+void SeedSamples(uint32 row);
+float NextSample();
+
 struct Ray;
 struct HitInfo;
 
@@ -17,9 +21,10 @@ protected:
 
     const Vector3 RandomUnit() const
     {
-        Vector3 vec3(MMath::FRandRange(-1.0f, 1.0f), MMath::FRandRange(-1.0f, 1.0f), MMath::FRandRange(-1.0f, 1.0f));
-        vec3 = vec3.GetSafeNormal();
-        return vec3;
+        const float z = 2.0f * NextSample() - 1.0f;
+        const float angle = 2.0f * PI * NextSample();
+        const float radius = MMath::Sqrt(MMath::Max(0.0f, 1.0f - z * z));
+        return Vector3(radius * MMath::Cos(angle), radius * MMath::Sin(angle), z);
     }
 
 };

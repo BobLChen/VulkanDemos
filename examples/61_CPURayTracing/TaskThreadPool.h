@@ -21,6 +21,8 @@ public:
 
     virtual void Destroy();
 
+    void WaitIdle();
+
     virtual void AddTask(ThreadTask* task);
 
     virtual bool RetractTask(ThreadTask* task);
@@ -31,12 +33,14 @@ public:
 
     int32 GetNumQueuedJobs() const
     {
-        return m_QueuedTask.size();
+        std::lock_guard<std::mutex> lock(m_SynchMutex);
+        return static_cast<int32>(m_QueuedTask.size());
     }
 
     int32 GetNumThreads() const
     {
-        return m_AllThreads.size();
+        std::lock_guard<std::mutex> lock(m_SynchMutex);
+        return static_cast<int32>(m_AllThreads.size());
     }
 
 protected:
@@ -45,7 +49,8 @@ protected:
     std::vector<TaskThread*>        m_QueuedThreads;
     std::vector<TaskThread*>        m_AllThreads;
 
-    std::mutex                      m_SynchMutex;
+    mutable std::mutex              m_SynchMutex;
+    std::condition_variable         m_Idle;
     bool                            m_TimeToDie = false;
 
 };

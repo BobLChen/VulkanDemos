@@ -25,7 +25,7 @@ public:
 
     void Reset();
 
-    bool Wait(uint32 waitTime = (uint32) - 1);
+    bool Wait(uint32 waitTime);
 
     bool IsInitialized()
     {

@@ -60,13 +60,13 @@ public:
 
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Material->GetPipeline());
 
-        m_MVPParam.model = m_Model->meshes[0]->linkNode->GetGlobalMatrix();
         m_MVPParam.view  = camera.GetView();
         m_MVPParam.proj  = camera.GetProjection();
 
         {
             std::lock_guard<std::mutex> lockGuard(writeMutex);
 
+            m_MVPParam.model = m_Model->meshes[0]->linkNode->GetGlobalMatrix();
             m_Material->BeginFrame();
 
             m_Material->BeginObject();
@@ -184,7 +184,7 @@ private:
 struct ThreadData
 {
     int32 index;
-    int32 frameID;
+    uint64 frameID;
     VkCommandPool commandPool;
     std::vector<ParticleModel*> particles;
     std::vector<vk_demo::DVKCommandBuffer*> threadCommandBuffers;
@@ -196,8 +196,7 @@ public:
     typedef std::function<void ()> ThreadFunc;
 
     explicit MyThread(ThreadFunc func)
-        : m_ThreadFunc(func)
-        , m_Thread(func)
+        : m_Thread(func)
     {
 
     }
@@ -216,7 +215,6 @@ public:
 
 private:
     std::thread m_Thread;
-    ThreadFunc  m_ThreadFunc;
 };
 
 class ThreadedRenderingDemo : public DemoBase
@@ -290,21 +288,13 @@ private:
 
         UpdateAnimation(time, delta);
 
-        // notify fram start
+        // Publish one generation. A wake-up alone does not start a frame.
         {
-            std::lock_guard<std::mutex> lockGuard(m_FrameStartLock);
-            m_ThreadDoneCount  = 0;
-            m_MainFrameID     += 1;
+            std::unique_lock<std::mutex> guard(m_FrameStartLock);
+            m_ThreadDoneCount = 0;
+            ++m_MainFrameID;
             m_FrameStartCV.notify_all();
-        }
-
-        // wait for thread done
-        {
-            std::unique_lock<std::mutex> lockGuard(m_ThreadDoneLock);
-            while (m_ThreadDoneCount != m_Threads.size())
-            {
-                m_ThreadDoneCV.wait(lockGuard);
-            }
+            m_ThreadDoneCV.wait(guard, [this] { return m_ThreadDoneCount == m_Threads.size(); });
         }
 
         SetupCommandBuffers(bufferIndex);
@@ -443,9 +433,16 @@ private:
 
     void DestroyAssets()
     {
-        m_ThreadRunning = false;
-        vkQueueWaitIdle(m_VulkanDevice->GetPresentQueue()->GetHandle());
+        {
+            std::lock_guard<std::mutex> guard(m_FrameStartLock);
+            m_ThreadRunning = false;
+        }
         m_FrameStartCV.notify_all();
+        // Join before releasing anything a worker can still reference.
+        for (auto* worker : m_Threads) {
+            delete worker;
+        }
+        m_Threads.clear();
 
         delete m_RoleModel;
         delete m_ParticleModel;
@@ -476,11 +473,6 @@ private:
         }
         m_ThreadDatas.clear();
 
-        for (int32 i = 0; i < m_Threads.size(); ++i)
-        {
-            delete m_Threads[i];
-        }
-        m_Threads.clear();
     }
 
     void SetupCommandBuffers(int32 backBufferIndex)
@@ -695,23 +687,22 @@ private:
         {
             {
                 std::unique_lock<std::mutex> guardLock(m_FrameStartLock);
-                if (threadData->frameID == m_MainFrameID)
-                {
-                    m_FrameStartCV.wait(guardLock);
+                m_FrameStartCV.wait(guardLock, [this, threadData] {
+                    return !m_ThreadRunning || threadData->frameID != m_MainFrameID;
+                });
+                if (!m_ThreadRunning) {
+                    break;
                 }
+                threadData->frameID = m_MainFrameID;
             }
 
-            threadData->frameID = m_MainFrameID;
-
-            if (!m_ThreadRunning)
-            {
-                break;
-            }
+            // GetView() updates the camera cache, so each worker needs its own copy.
+            auto camera = m_ViewCamera;
 
             // update particles
             for (int32 i = 0; i < threadData->particles.size(); ++i)
             {
-                threadData->particles[i]->Update(m_BonesData, m_ViewCamera, m_FrameTime, m_FrameDelta);
+                threadData->particles[i]->Update(m_BonesData, camera, m_FrameTime, m_FrameDelta);
             }
 
             // record commands
@@ -753,14 +744,14 @@ private:
 
             for (int32 i = 0; i < threadData->particles.size(); ++i)
             {
-                threadData->particles[i]->Draw(commandBuffer, m_ViewCamera);
+                threadData->particles[i]->Draw(commandBuffer, camera);
             }
 
             VERIFYVULKANRESULT(vkEndCommandBuffer(commandBuffer));
 
             // notify thread done
             {
-                std::lock_guard<std::mutex> lockGuard(m_ThreadDoneLock);
+                std::lock_guard<std::mutex> lockGuard(m_FrameStartLock);
                 m_ThreadDoneCount  += 1;
                 m_ThreadDoneCV.notify_one();
             }
@@ -768,7 +759,7 @@ private:
 
         {
             std::lock_guard<std::mutex> lockGuard(writeMutex);
-            MLOG("Thread exist -> index = %d", threadData->index);
+            MLOG("Thread exit -> index = %d", threadData->index);
         }
     }
 
@@ -805,9 +796,8 @@ private:
     std::mutex                  m_FrameStartLock;
     std::condition_variable     m_FrameStartCV;
 
-    std::mutex                  m_ThreadDoneLock;
     std::condition_variable     m_ThreadDoneCV;
-    int32                       m_ThreadDoneCount;
+    size_t                      m_ThreadDoneCount = 0;
 
     ModelViewProjectionBlock    m_MVPParam;
     std::vector<Matrix4x4>      m_BonesData;
@@ -816,7 +806,7 @@ private:
     std::vector<ThreadData*>    m_ThreadDatas;
     std::vector<MyThread*>      m_Threads;
     bool                        m_ThreadRunning;
-    int32                       m_MainFrameID;
+    uint64                      m_MainFrameID;
 
     float                       m_FrameTime;
     float                       m_FrameDelta;
