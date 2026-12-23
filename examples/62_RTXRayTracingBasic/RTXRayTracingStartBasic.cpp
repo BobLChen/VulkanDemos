@@ -2,6 +2,7 @@
 #include "Common/Log.h"
 
 #include "Demo/DVKCommon.h"
+#include "../common/RayTracingSync.h"
 
 #include "Math/Vector4.h"
 #include "Math/Matrix4x4.h"
@@ -42,10 +43,6 @@ public:
     RTXRayTracingStartBasic(int32 width, int32 height, const char* title, const std::vector<std::string>& cmdLine)
         : DemoBase(width, height, title, cmdLine)
     {
-        deviceExtensions.push_back(VK_NV_RAY_TRACING_EXTENSION_NAME);
-        deviceExtensions.push_back(VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME);
-        instanceExtensions.push_back(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
-
         deviceExtensions.push_back(VK_NV_RAY_TRACING_EXTENSION_NAME);
         deviceExtensions.push_back(VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME);
         instanceExtensions.push_back(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
@@ -354,7 +351,7 @@ private:
         m_StorageImage = vk_demo::DVKTexture::Create2D(
             m_VulkanDevice,
             cmdBuffer,
-            m_SwapChain->GetColorFormat(),
+            VK_FORMAT_R8G8B8A8_UNORM,
             VK_IMAGE_ASPECT_COLOR_BIT,
             m_FrameWidth,
             m_FrameHeight,
@@ -466,7 +463,7 @@ private:
         memoryRequirementsInfo.type = VK_ACCELERATION_STRUCTURE_MEMORY_REQUIREMENTS_TYPE_OBJECT_NV;
         memoryRequirementsInfo.accelerationStructure = m_TopLevelAS;
 
-        VkMemoryRequirements2 memoryRequirements2;
+        VkMemoryRequirements2 memoryRequirements2 = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2 };
         vkGetAccelerationStructureMemoryRequirementsNV(device, &memoryRequirementsInfo, &memoryRequirements2);
 
         uint32 memoryTypeIndex = 0;
@@ -489,7 +486,7 @@ private:
         memoryRequirementsInfo.type = VK_ACCELERATION_STRUCTURE_MEMORY_REQUIREMENTS_TYPE_BUILD_SCRATCH_NV;
         memoryRequirementsInfo.accelerationStructure = m_TopLevelAS;
 
-        VkMemoryRequirements2 topLevelASMemoryRequirements2;
+        VkMemoryRequirements2 topLevelASMemoryRequirements2 = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2 };
         vkGetAccelerationStructureMemoryRequirementsNV(device, &memoryRequirementsInfo, &topLevelASMemoryRequirements2);
 
         vk_demo::DVKBuffer* scratchBuffer = vk_demo::DVKBuffer::CreateBuffer(m_VulkanDevice, VK_BUFFER_USAGE_RAY_TRACING_BIT_NV, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, topLevelASMemoryRequirements2.memoryRequirements.size);
@@ -520,12 +517,7 @@ private:
         );
 
         vkCmdBuildAccelerationStructureNV(cmdBuffer->cmdBuffer, &accelerationStructureInfo, geometryInstanceBuffer->buffer, 0, VK_FALSE, m_TopLevelAS, VK_NULL_HANDLE, scratchBuffer->buffer, 0);
-
-        VkMemoryBarrier memoryBarrier;
-        ZeroVulkanStruct(memoryBarrier, VK_STRUCTURE_TYPE_MEMORY_BARRIER);
-        memoryBarrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_NV | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_NV;
-        memoryBarrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_NV | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_NV;
-        vkCmdPipelineBarrier(cmdBuffer->cmdBuffer, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_NV, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_NV, 0, 1, &memoryBarrier, 0, 0, 0, 0);
+        ray_tracing::FinishBuild(cmdBuffer->cmdBuffer);
 
         cmdBuffer->Submit();
 
@@ -554,7 +546,7 @@ private:
         memoryRequirementsInfo.type = VK_ACCELERATION_STRUCTURE_MEMORY_REQUIREMENTS_TYPE_OBJECT_NV;
         memoryRequirementsInfo.accelerationStructure = m_BottomLevelAS;
 
-        VkMemoryRequirements2 memoryRequirements2;
+        VkMemoryRequirements2 memoryRequirements2 = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2 };
         vkGetAccelerationStructureMemoryRequirementsNV(device, &memoryRequirementsInfo, &memoryRequirements2);
 
         uint32 memoryTypeIndex = 0;
@@ -577,7 +569,7 @@ private:
         // scratch size
         memoryRequirementsInfo.type = VK_ACCELERATION_STRUCTURE_MEMORY_REQUIREMENTS_TYPE_BUILD_SCRATCH_NV;
         memoryRequirementsInfo.accelerationStructure = m_BottomLevelAS;
-        VkMemoryRequirements2 bottomLevelASMemoryRequirements2;
+        VkMemoryRequirements2 bottomLevelASMemoryRequirements2 = { VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2 };
         vkGetAccelerationStructureMemoryRequirementsNV(device, &memoryRequirementsInfo, &bottomLevelASMemoryRequirements2);
 
         vk_demo::DVKBuffer* scratchBuffer = vk_demo::DVKBuffer::CreateBuffer(m_VulkanDevice, VK_BUFFER_USAGE_RAY_TRACING_BIT_NV, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, bottomLevelASMemoryRequirements2.memoryRequirements.size);
@@ -586,13 +578,7 @@ private:
         cmdBuffer->Begin();
 
         vkCmdBuildAccelerationStructureNV(cmdBuffer->cmdBuffer, &accelerationStructureInfo, VK_NULL_HANDLE, 0, VK_FALSE, m_BottomLevelAS, VK_NULL_HANDLE, scratchBuffer->buffer, 0);
-
-        // insert memory barrier
-        VkMemoryBarrier memoryBarrier;
-        ZeroVulkanStruct(memoryBarrier, VK_STRUCTURE_TYPE_MEMORY_BARRIER);
-        memoryBarrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_NV | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_NV;
-        memoryBarrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_NV | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_NV;
-        vkCmdPipelineBarrier(cmdBuffer->cmdBuffer, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_NV, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_NV, 0, 1, &memoryBarrier, 0, 0, 0, 0);
+        ray_tracing::FinishBuild(cmdBuffer->cmdBuffer);
 
         cmdBuffer->Submit();
 
@@ -657,6 +643,7 @@ private:
             m_FrameHeight,
             1
         );
+        ray_tracing::FinishTrace(commandBuffer);
 
         VkViewport viewport = {};
         viewport.x = 0;
