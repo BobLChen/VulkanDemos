@@ -62,6 +62,7 @@ include_directories(
 	Engine/Monkey/
 	external/imgui/
 	external/SPIRV-Cross/
+	"${CMAKE_CURRENT_BINARY_DIR}/external/assimp/include/"
 	external/assimp/include/
 )
 
