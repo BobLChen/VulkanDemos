@@ -190,8 +190,8 @@ private:
         m_Shader = vk_demo::DVKShader::Create(
             m_VulkanDevice,
             true,
-            "assets/shaders/44_ComputeRaytracing/Texture.vert.spv",
-            "assets/shaders/44_ComputeRaytracing/Texture.frag.spv"
+            "assets/shaders/61_CPURayTracing/Texture.vert.spv",
+            "assets/shaders/61_CPURayTracing/Texture.frag.spv"
         );
 
         m_Material = vk_demo::DVKMaterial::Create(

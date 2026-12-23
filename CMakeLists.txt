@@ -4,7 +4,6 @@ project(VulkanDemos)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
 set(CMAKE_CXX_STANDARD 11)
 
 add_definitions(-DDEMO_RES_PATH=\"${CMAKE_SOURCE_DIR}/examples/\")
@@ -36,10 +35,10 @@ elseif (UNIX)
 	)
 endif ()
 
-find_package(Vulkan)
+find_package(Vulkan REQUIRED)
 
 set(ALL_LIBS
-	${Vulkan_LIBRARY}
+	Monkey
 	imgui
 	assimp
 	spirv-cross-glsl
@@ -49,7 +48,7 @@ set(ALL_LIBS
 	spirv-cross-msl
 	spirv-cross-util
 	spirv-cross-core
-	Monkey
+	${Vulkan_LIBRARY}
 )
 
 if (UNIX AND NOT APPLE)
@@ -69,5 +68,8 @@ include_directories(
 add_subdirectory(external/imgui)
 add_subdirectory(external/SPIRV-Cross)
 add_subdirectory(external/assimp)
+if (MSVC)
+	add_compile_options(/utf-8)
+endif()
 add_subdirectory(Engine)
 add_subdirectory(examples)
