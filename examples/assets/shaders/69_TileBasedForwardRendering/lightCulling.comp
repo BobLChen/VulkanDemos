@@ -57,17 +57,15 @@ shared float maxDepth;
 ViewFrustum CreateFrustum(ivec2 tileID)
 {
 	const vec2 ndcUpperLeft  = vec2(-1.0, -1.0);
-	const float ndcNearPlane = 0.0;
-	const float ndcFarPlane  = 1.0;
 
 	mat4 invViewProj = uboCulling.invViewProj;
 	vec2 ndcSizePerTile = 2.0 * vec2(TILE_SIZE, TILE_SIZE) / uboCulling.frameSize.xy;
 
 	vec2 ndcPoints[4];
 	ndcPoints[0] = ndcUpperLeft + tileID * ndcSizePerTile;
-	ndcPoints[1] = vec2(ndcPoints[0].x + ndcSizePerTile.x, ndcPoints[0].y);
-	ndcPoints[2] = ndcPoints[0] + ndcSizePerTile;
-	ndcPoints[3] = vec2(ndcPoints[0].x, ndcPoints[0].y + ndcSizePerTile.y);
+	ndcPoints[2] = min(ndcPoints[0] + ndcSizePerTile, vec2(1.0));
+	ndcPoints[1] = vec2(ndcPoints[2].x, ndcPoints[0].y);
+	ndcPoints[3] = vec2(ndcPoints[0].x, ndcPoints[2].y);
 
 	ViewFrustum frustum;
 
@@ -83,7 +81,7 @@ ViewFrustum CreateFrustum(ivec2 tileID)
 	vec3 tempNormal;
 	for (int i = 0; i < 4; ++i)
 	{
-		tempNormal = cross(frustum.points[i] - uboCulling.pos.xyz, frustum.points[i + 1] - uboCulling.pos.xyz);
+		tempNormal = cross(frustum.points[i] - uboCulling.pos.xyz, frustum.points[(i + 1) % 4] - uboCulling.pos.xyz);
 		tempNormal = normalize(tempNormal);
 		frustum.planes[i] = vec4(tempNormal, -dot(tempNormal, frustum.points[i]));
 	}
@@ -112,76 +110,19 @@ bool IsCollided(PointLight light, ViewFrustum frustum)
 		}
 	}
 
-    if (!result)
-    {
-        return false;
-    }
+	if (!result) {
+		return false;
+	}
 
-    vec3 lightBoxMax = light.pos + vec3(light.radius);
-    vec3 lightBoxMin = light.pos - vec3(light.radius);
-
-    int probe;
-    probe = 0; 
-    for (int i = 0; i < 8; ++i)
-    {
-        probe += ((frustum.points[i].x > lightBoxMax.x) ? 1 : 0); 
-        if (probe == 8) 
-        {
-            return false;
-        }
-    }
-
-    probe = 0; 
-    for (int i = 0; i < 8; ++i) 
-    {
-        probe += ((frustum.points[i].x < lightBoxMin.x) ? 1 : 0); 
-        if (probe == 8) 
-        {
-            return false;
-        }
-    }
-
-    probe = 0; 
-    for (int i = 0; i < 8; ++i) 
-    {
-        probe += ((frustum.points[i].y > lightBoxMax.y) ? 1 : 0); 
-        if (probe == 8) 
-        {
-            return false;
-        }
-    }
-
-    probe=0; 
-    for (int i = 0; i < 8; ++i) 
-    {
-        probe += ((frustum.points[i].y < lightBoxMin.y) ? 1 : 0); 
-        if (probe == 8) 
-        {
-            return false;
-        }
-    }
-
-    probe = 0; 
-    for (int i = 0; i < 8; ++i) 
-    {
-        probe += ((frustum.points[i].z > lightBoxMax.z) ? 1 : 0);
-        if (probe == 8) 
-        {
-            return false;
-        }
-    }
-
-    probe = 0; 
-    for (int i = 0; i < 8; ++i) 
-    {
-        probe += ((frustum.points[i].z < lightBoxMin.z) ? 1 : 0); 
-        if (probe == 8)
-        {
-            return false;
-        }
-    }
-
-	return true;
+	// Reject boxes separated on any world axis.
+	vec3 tileMin = frustum.points[0];
+	vec3 tileMax = tileMin;
+	for (int i = 1; i < 8; ++i) {
+		tileMin = min(tileMin, frustum.points[i]);
+		tileMax = max(tileMax, frustum.points[i]);
+	}
+	return all(lessThanEqual(tileMin, light.pos + light.radius)) &&
+	       all(greaterThanEqual(tileMax, light.pos - light.radius));
 }
 
 void main()
@@ -198,17 +139,15 @@ void main()
 		{
 			for (int x = 0; x < TILE_SIZE; ++x)
 			{
-				vec2 uv = (vec2(TILE_SIZE, TILE_SIZE) * tileID + vec2(x, y)) / uboCulling.frameSize.xy;
-				uv.y = 1.0 - uv.y; // flip y, rtt fliped
-				float depth = texture(depthTexture, uv).x;
+				ivec2 pixel = tileID * TILE_SIZE + ivec2(x, y);
+				if (any(greaterThanEqual(pixel, ivec2(uboCulling.frameSize.xy)))) {
+					continue;
+				}
+				pixel.y = int(uboCulling.frameSize.y) - 1 - pixel.y;
+				float depth = texelFetch(depthTexture, pixel, 0).x;
 				minDepth = min(minDepth, depth);
 				maxDepth = max(maxDepth, depth);
 			}
-		}
-
-		if (minDepth >= maxDepth)
-		{
-			minDepth = maxDepth;
 		}
 
 		frustum = CreateFrustum(tileID);
@@ -217,7 +156,7 @@ void main()
 
 	barrier();
 
-	for (uint i = gl_LocalInvocationIndex; i < uint(uboLights.lightCount.x) && lightCountForTile < LIGHT_SIZE_PER_TILE; i += gl_WorkGroupSize.x)
+	for (uint i = gl_LocalInvocationIndex; i < min(uint(uboLights.lightCount.x), uint(LIGHT_SIZE)); i += gl_WorkGroupSize.x)
 	{
 		if (IsCollided(uboLights.lights[i], frustum))
 		{
@@ -234,6 +173,6 @@ void main()
 
 	if (gl_LocalInvocationIndex == 0)
 	{
-		lightsCullingBuffer.lightVisiblities[tileIndex].count = min(LIGHT_SIZE_PER_TILE, lightCountForTile);
+		lightsCullingBuffer.lightVisiblities[tileIndex].count = min(uint(LIGHT_SIZE_PER_TILE), lightCountForTile);
 	}
 }

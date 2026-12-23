@@ -5,11 +5,15 @@ layout (binding = 0, rgba8) uniform readonly image2D inputImage;
 layout (binding = 1, rgba8) uniform image2D outputImage;
 
 void main()
-{	
-	 
-	vec4 color     = imageLoad(inputImage, ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y));
+{
+	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(pixel, imageSize(inputImage))) ||
+	    any(greaterThanEqual(pixel, imageSize(outputImage)))) {
+		return;
+	}
+	vec4 color     = imageLoad(inputImage, pixel);
 	float contrast = 4;
     color = vec4(((color.rgb - vec3(0.5)) * contrast + vec3(0.5)), color.w);
 
-	imageStore(outputImage, ivec2(gl_GlobalInvocationID.xy), color);
+	imageStore(outputImage, pixel, color);
 }

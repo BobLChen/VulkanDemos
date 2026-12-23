@@ -164,7 +164,7 @@ private:
 
         for (int32 i = 0; i < 3; ++i)
         {
-            m_ComputeProcessors[i]->BindDispatch(cmdBuffer->cmdBuffer, m_ComputeTargets[i]->width / 16, m_ComputeTargets[i]->height / 16, 1);
+            m_ComputeProcessors[i]->BindDispatch(cmdBuffer->cmdBuffer, (m_ComputeTargets[i]->width + 15) / 16, (m_ComputeTargets[i]->height + 15) / 16, 1);
         }
 
         cmdBuffer->End();

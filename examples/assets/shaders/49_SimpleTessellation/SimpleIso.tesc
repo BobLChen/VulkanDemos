@@ -6,7 +6,7 @@ layout (binding = 0) uniform TessParam
     vec4 levelInner;
 } tessParam;
 
-layout (vertices = 2) out;
+layout (vertices = 4) out;
 
 in gl_PerVertex 
 {

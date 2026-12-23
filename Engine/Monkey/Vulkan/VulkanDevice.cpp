@@ -140,6 +140,10 @@ void VulkanDevice::CreateDevice()
 		return;
 	}
 
+	// Shared buffers and render targets are used by graphics and compute in submission order.
+	if (m_QueueFamilyProps[gfxQueueFamilyIndex].queueFlags & VK_QUEUE_COMPUTE_BIT) {
+		computeQueueFamilyIndex = gfxQueueFamilyIndex;
+	}
 	m_GfxQueue = std::make_shared<VulkanQueue>(this, gfxQueueFamilyIndex);
 
 	if (computeQueueFamilyIndex == -1) {

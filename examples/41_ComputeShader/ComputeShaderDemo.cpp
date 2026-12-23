@@ -301,7 +301,7 @@ private:
         {
             vkCmdBindPipeline(cmdBuffer->cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, m_ComputeRes.pipelines[i]);
             vkCmdBindDescriptorSets(cmdBuffer->cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, m_ComputeRes.pipelineLayout, 0, 1, &(m_ComputeRes.descriptorSets[i]), 0, 0);
-            vkCmdDispatch(cmdBuffer->cmdBuffer, m_ComputeRes.targets[i]->width / 16, m_ComputeRes.targets[i]->height / 16, 1);
+            vkCmdDispatch(cmdBuffer->cmdBuffer, (m_ComputeRes.targets[i]->width + 15) / 16, (m_ComputeRes.targets[i]->height + 15) / 16, 1);
         }
 
         cmdBuffer->End();

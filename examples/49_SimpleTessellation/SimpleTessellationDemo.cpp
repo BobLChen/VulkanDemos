@@ -101,12 +101,12 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("SimpleTessellationDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            float level = m_VulkanDevice->GetLimits().maxTessellationGenerationLevel;
+            const float level = static_cast<float>(m_VulkanDevice->GetLimits().maxTessellationGenerationLevel);
 
             ImGui::Separator();
-            ImGui::SliderFloat2("LevelInner:", (float*)&(m_TessParam.levelInner), 0.0f, level);
+            ImGui::SliderFloat2("LevelInner:", (float*)&(m_TessParam.levelInner), 1.0f, level);
             ImGui::Separator();
-            ImGui::SliderFloat4("LevelOuter:", (float*)&(m_TessParam.levelOuter), 0.0f, level);
+            ImGui::SliderFloat4("LevelOuter:", (float*)&(m_TessParam.levelOuter), 1.0f, level);
 
             ImageGUIContext::ShowFrameStats();
             ImGui::End();
@@ -137,7 +137,7 @@ private:
             { VertexAttribute::VA_Position }
         );
 
-        m_PatchQuat = vk_demo::DVKModel::Create(
+        m_PatchQuad = vk_demo::DVKModel::Create(
             m_VulkanDevice,
             cmdBuffer,
             {
@@ -197,17 +197,17 @@ private:
             "assets/shaders/49_SimpleTessellation/SimpleQuad.tese.spv"
         );
 
-        m_MaterialQuat = vk_demo::DVKMaterial::Create(
+        m_MaterialQuad = vk_demo::DVKMaterial::Create(
             m_VulkanDevice,
             m_RenderPass,
             m_PipelineCache,
             m_ShaderQuad
         );
-        m_MaterialQuat->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
-        m_MaterialQuat->pipelineInfo.rasterizationState.polygonMode = VK_POLYGON_MODE_LINE;
-        m_MaterialQuat->pipelineInfo.inputAssemblyState.topology = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
-        m_MaterialQuat->pipelineInfo.tessellationState.patchControlPoints = 4;
-        m_MaterialQuat->PreparePipeline();
+        m_MaterialQuad->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
+        m_MaterialQuad->pipelineInfo.rasterizationState.polygonMode = VK_POLYGON_MODE_LINE;
+        m_MaterialQuad->pipelineInfo.inputAssemblyState.topology = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
+        m_MaterialQuad->pipelineInfo.tessellationState.patchControlPoints = 4;
+        m_MaterialQuad->PreparePipeline();
 
         m_ShaderIso = vk_demo::DVKShader::Create(
             m_VulkanDevice,
@@ -229,7 +229,7 @@ private:
         m_MaterialIso->pipelineInfo.rasterizationState.cullMode = VK_CULL_MODE_NONE;
         m_MaterialIso->pipelineInfo.rasterizationState.polygonMode = VK_POLYGON_MODE_LINE;
         m_MaterialIso->pipelineInfo.inputAssemblyState.topology = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
-        m_MaterialIso->pipelineInfo.tessellationState.patchControlPoints = 2;
+        m_MaterialIso->pipelineInfo.tessellationState.patchControlPoints = 4;
         m_MaterialIso->PreparePipeline();
 
         delete cmdBuffer;
@@ -238,7 +238,7 @@ private:
     void DestroyAssets()
     {
         delete m_PatchTriangle;
-        delete m_PatchQuat;
+        delete m_PatchQuad;
         delete m_PatchIso;
 
         delete m_ShaderTri;
@@ -246,7 +246,7 @@ private:
         delete m_ShaderIso;
 
         delete m_MaterialTri;
-        delete m_MaterialQuat;
+        delete m_MaterialQuad;
         delete m_MaterialIso;
     }
 
@@ -334,7 +334,7 @@ private:
             vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
             vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
 
-            DrawModel(commandBuffer, m_PatchQuat, m_MaterialQuat);
+            DrawModel(commandBuffer, m_PatchQuad, m_MaterialQuad);
         }
 
         {
@@ -355,10 +355,10 @@ private:
 
     void InitParmas()
     {
-        m_TessParam.levelInner.Set(1, 1, 1, 1);
-        m_TessParam.levelOuter.Set(2, 2, 2, 2);
+        m_TessParam.levelInner.Set(5, 5, 5, 5);
+        m_TessParam.levelOuter.Set(5, 5, 5, 5);
 
-        m_ViewCamera.SetPosition(0, 0, -50.0f);
+        m_ViewCamera.SetPosition(0, 0, -34.0f);
         m_ViewCamera.LookAt(0, 0, 0);
         m_ViewCamera.Perspective(PI / 4, (float)GetWidth(), (float)GetHeight(), 1.0f, 1500.0f);
     }
@@ -380,7 +380,7 @@ private:
     bool                            m_Ready = false;
 
     vk_demo::DVKModel*              m_PatchTriangle = nullptr;
-    vk_demo::DVKModel*              m_PatchQuat = nullptr;
+    vk_demo::DVKModel*              m_PatchQuad = nullptr;
     vk_demo::DVKModel*              m_PatchIso = nullptr;
 
     vk_demo::DVKShader*             m_ShaderTri = nullptr;
@@ -388,7 +388,7 @@ private:
     vk_demo::DVKShader*             m_ShaderIso = nullptr;
 
     vk_demo::DVKMaterial*           m_MaterialTri = nullptr;
-    vk_demo::DVKMaterial*           m_MaterialQuat = nullptr;
+    vk_demo::DVKMaterial*           m_MaterialQuad = nullptr;
     vk_demo::DVKMaterial*           m_MaterialIso = nullptr;
 
     vk_demo::DVKCamera              m_ViewCamera;

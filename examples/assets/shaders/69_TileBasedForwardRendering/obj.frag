@@ -126,7 +126,7 @@ vec3 ACESFitted(vec3 color)
 void main() 
 {
     ivec2 screen = ivec2(gl_FragCoord.xy);
-    screen.y = int(uboCulling.frameSize.y - screen.y); // flip y
+    screen.y = int(uboCulling.frameSize.y) - 1 - screen.y; // flip y
     
     ivec2 tileID = ivec2(screen.xy / TILE_SIZE);
     uint tileIndex = tileID.y * uint(uboCulling.tileNum.x) + tileID.x;
@@ -155,7 +155,7 @@ void main()
             continue;
         }
 
-        vec3 N = inNormal;
+        vec3 N = normalize(inNormal);
         vec3 L = normalize(light.pos - inWorldPos);
         vec3 V = normalize(uboCulling.pos.xyz - inWorldPos.xyz);
         vec3 H = normalize(L + V);
@@ -188,7 +188,7 @@ void main()
 	}
 
     color.xyz = ACESFitted(color.xyz);
-    color.xyz = pow(color.xyz, vec3(1.0 / 2.2));
+    color.xyz = pow(max(color.xyz, vec3(0.0)), vec3(1.0 / 2.2));
     color.xyz = saturate(color.xyz);
 
     outFragColor = vec4(color, 1.0);

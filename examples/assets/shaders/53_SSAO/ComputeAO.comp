@@ -109,5 +109,7 @@ void main()
 	ao += sampleWeightTable[2].z * TestSamples(thisIdx, 2, 4, invThisDepth, invThicknessTable[2].z);
 
 	uvec2 outLoc = gl_GlobalInvocationID.xy << 2 | uvec2(gl_GlobalInvocationID.z & 3, gl_GlobalInvocationID.z >> 2);
-    imageStore(outAoImage, ivec2(outLoc), vec4(ao * rcpAccentuation));
+    if (all(lessThan(outLoc, uvec2(imageSize(outAoImage))))) {
+        imageStore(outAoImage, ivec2(outLoc), vec4(ao * rcpAccentuation));
+    }
 }

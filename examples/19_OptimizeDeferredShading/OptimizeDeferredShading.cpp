@@ -364,14 +364,13 @@ private:
 
     void UpdateUniform(float time, float delta)
     {
-        m_ViewCamera.Perspective(PI / 2, GetWidth(), GetHeight(), m_VertFragParam.zNear, m_VertFragParam.zFar);
         m_ViewProjData.view = m_ViewCamera.GetView();
         m_ViewProjData.projection = m_ViewCamera.GetProjection();
         m_ViewProjBuffer->CopyFrom(&m_ViewProjData, sizeof(ViewProjectionBlock));
 
         m_VertFragParam.invView = m_ViewCamera.GetView();
         m_VertFragParam.invView.SetInverse();
-        m_VertFragParam.yMaxFar = m_VertFragParam.zFar * MMath::Tan(MMath::DegreesToRadians(45.0f) / 2);
+        m_VertFragParam.yMaxFar = m_VertFragParam.zFar * MMath::Tan(m_ViewCamera.GetFov() * 0.5f);
         m_VertFragParam.xMaxFar = m_VertFragParam.yMaxFar * (float)GetWidth() / (float)GetHeight();
         m_ParamBuffer->CopyFrom(&m_VertFragParam, sizeof(AttachmentParamBlock));
 
@@ -659,10 +658,10 @@ private:
         m_VertFragParam.zNear   = 10.0f;
         m_VertFragParam.zFar    = 3000.0f;
         m_VertFragParam.one     = 1.0f;
-        m_VertFragParam.yMaxFar = m_VertFragParam.zFar * MMath::Tan(MMath::DegreesToRadians(45.0f) / 2);
+        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), m_VertFragParam.zNear, m_VertFragParam.zFar);
+        m_VertFragParam.yMaxFar = m_VertFragParam.zFar * MMath::Tan(m_ViewCamera.GetFov() * 0.5f);
         m_VertFragParam.xMaxFar = m_VertFragParam.yMaxFar * (float)GetWidth() / (float)GetHeight();
 
-        m_ViewCamera.Perspective(PI / 4, GetWidth(), GetHeight(), m_VertFragParam.zNear, m_VertFragParam.zFar);
         m_ViewCamera.SetPosition(boundCenter.x, boundCenter.y + 1000, boundCenter.z - boundSize.Size());
         m_ViewCamera.LookAt(boundCenter);
 

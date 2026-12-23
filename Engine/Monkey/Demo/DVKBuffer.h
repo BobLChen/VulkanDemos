@@ -25,6 +25,7 @@ namespace vk_demo
     public:
         ~DVKBuffer()
         {
+            UnMap();
             if (buffer != VK_NULL_HANDLE)
             {
                 vkDestroyBuffer(device, buffer, nullptr);
@@ -46,6 +47,7 @@ namespace vk_demo
         VkDescriptorBufferInfo  descriptor;
 
         VkDeviceSize            size = 0;
+        VkDeviceSize            mappedSize = 0;
         VkDeviceSize            alignment = 0;
 
         void*                   mapped = nullptr;

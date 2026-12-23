@@ -47,9 +47,9 @@ namespace vk_demo
             submitInfo.pWaitDstStageMask  = waitFlags.data();
         }
 
-        vkResetFences(vulkanDevice->GetInstanceHandle(), 1, &fence);
-        vkQueueSubmit(queue->GetHandle(), 1, &submitInfo, fence);
-        vkWaitForFences(vulkanDevice->GetInstanceHandle(), 1, &fence, true, MAX_uint64);
+        VERIFYVULKANRESULT(vkResetFences(vulkanDevice->GetInstanceHandle(), 1, &fence));
+        VERIFYVULKANRESULT(vkQueueSubmit(queue->GetHandle(), 1, &submitInfo, fence));
+        VERIFYVULKANRESULT(vkWaitForFences(vulkanDevice->GetInstanceHandle(), 1, &fence, true, MAX_uint64));
     }
 
     void DVKCommandBuffer::Begin()
@@ -64,7 +64,7 @@ namespace vk_demo
         ZeroVulkanStruct(cmdBufBeginInfo, VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO);
         cmdBufBeginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 
-        vkBeginCommandBuffer(cmdBuffer, &cmdBufBeginInfo);
+        VERIFYVULKANRESULT(vkBeginCommandBuffer(cmdBuffer, &cmdBufBeginInfo));
     }
 
     void DVKCommandBuffer::End()
@@ -75,7 +75,7 @@ namespace vk_demo
         }
 
         isBegun = false;
-        vkEndCommandBuffer(cmdBuffer);
+        VERIFYVULKANRESULT(vkEndCommandBuffer(cmdBuffer));
     }
 
     DVKCommandBuffer* DVKCommandBuffer::Create(std::shared_ptr<VulkanDevice> vulkanDevice, VkCommandPool commandPool, VkCommandBufferLevel level, std::shared_ptr<VulkanQueue> inQueue)
@@ -101,12 +101,12 @@ namespace vk_demo
         cmdBufferAllocateInfo.commandPool = commandPool;
         cmdBufferAllocateInfo.level       = level;
         cmdBufferAllocateInfo.commandBufferCount = 1;
-        vkAllocateCommandBuffers(device, &cmdBufferAllocateInfo, &(cmdBuffer->cmdBuffer));
+        VERIFYVULKANRESULT(vkAllocateCommandBuffers(device, &cmdBufferAllocateInfo, &(cmdBuffer->cmdBuffer)));
 
         VkFenceCreateInfo fenceCreateInfo;
         ZeroVulkanStruct(fenceCreateInfo, VK_STRUCTURE_TYPE_FENCE_CREATE_INFO);
         fenceCreateInfo.flags = 0;
-        vkCreateFence(device, &fenceCreateInfo, nullptr, &(cmdBuffer->fence));
+        VERIFYVULKANRESULT(vkCreateFence(device, &fenceCreateInfo, nullptr, &(cmdBuffer->fence)));
 
         return cmdBuffer;
     }

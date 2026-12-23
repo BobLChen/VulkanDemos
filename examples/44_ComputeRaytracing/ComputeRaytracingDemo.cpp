@@ -312,7 +312,7 @@ private:
         m_ComputeCommand->Begin();
 
         m_ComputeProcessor->SetUniform("uboParam", &m_RaytracingParam, sizeof(RaytracingParamBlock));
-        m_ComputeProcessor->BindDispatch(m_ComputeCommand->cmdBuffer, m_ComputeTarget->width / 16, m_ComputeTarget->height / 16, 1);
+        m_ComputeProcessor->BindDispatch(m_ComputeCommand->cmdBuffer, (m_ComputeTarget->width + 15) / 16, (m_ComputeTarget->height + 15) / 16, 1);
 
         m_ComputeCommand->Submit();
     }

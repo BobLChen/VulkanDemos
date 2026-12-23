@@ -69,6 +69,7 @@ namespace vk_demo
                 break;
             }
 
+            case ImageLayoutBarrier::ComputeShaderRead:
             case ImageLayoutBarrier::PixelShaderRead:
             {
                 layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -156,6 +157,14 @@ namespace vk_demo
                 break;
             }
 
+            case ImageLayoutBarrier::ComputeShaderRead:
+            {
+                accessFlags = VK_ACCESS_SHADER_READ_BIT;
+                stageFlags  = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+                layout      = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                break;
+            }
+
             case ImageLayoutBarrier::PixelShaderRead:
             {
                 accessFlags = VK_ACCESS_SHADER_READ_BIT;
@@ -217,7 +226,16 @@ namespace vk_demo
         VkPipelineStageFlags destStages   = (VkPipelineStageFlags)0;
         SetImageBarrierInfo(source, dest, imageBarrier, sourceStages, destStages);
 
-        if (source == ImageLayoutBarrier::Present)
+        // Discarding attachment contents does not finish earlier samples of the same image.
+        if (source == ImageLayoutBarrier::Undefined &&
+            (dest == ImageLayoutBarrier::ColorAttachment || dest == ImageLayoutBarrier::DepthStencilAttachment))
+        {
+            sourceStages = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                           VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                           VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+            imageBarrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        }
+        else if (source == ImageLayoutBarrier::Present)
         {
             sourceStages = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
         }

@@ -21,23 +21,23 @@ namespace vk_demo
         ZeroVulkanStruct(bufferCreateInfo, VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO);
         bufferCreateInfo.usage = usageFlags;
         bufferCreateInfo.size  = size;
-        vkCreateBuffer(vkDevice, &bufferCreateInfo, nullptr, &(dvkBuffer->buffer));
+        VERIFYVULKANRESULT(vkCreateBuffer(vkDevice, &bufferCreateInfo, nullptr, &(dvkBuffer->buffer)));
 
         vkGetBufferMemoryRequirements(vkDevice, dvkBuffer->buffer, &memReqs);
         vulkanDevice->GetMemoryManager().GetMemoryTypeFromProperties(memReqs.memoryTypeBits, memoryPropertyFlags, &memoryTypeIndex);
         memAlloc.allocationSize  = memReqs.size;
         memAlloc.memoryTypeIndex = memoryTypeIndex;
 
-        vkAllocateMemory(vkDevice, &memAlloc, nullptr, &dvkBuffer->memory);
+        VERIFYVULKANRESULT(vkAllocateMemory(vkDevice, &memAlloc, nullptr, &dvkBuffer->memory));
 
-        dvkBuffer->size       = memAlloc.allocationSize;
+        dvkBuffer->size       = size;
         dvkBuffer->alignment  = memReqs.alignment;
         dvkBuffer->usageFlags = usageFlags;
         dvkBuffer->memoryPropertyFlags = memoryPropertyFlags;
 
         if (data != nullptr)
         {
-            dvkBuffer->Map();
+            VERIFYVULKANRESULT(dvkBuffer->Map());
             memcpy(dvkBuffer->mapped, data, size);
             if ((memoryPropertyFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) == 0)
             {
@@ -47,7 +47,7 @@ namespace vk_demo
         }
 
         dvkBuffer->SetupDescriptor();
-        dvkBuffer->Bind();
+        VERIFYVULKANRESULT(dvkBuffer->Bind());
 
         return dvkBuffer;
     }
@@ -58,7 +58,12 @@ namespace vk_demo
         {
             return VK_SUCCESS;
         }
-        return vkMapMemory(device, memory, offset, size, 0, &mapped);
+        if (offset >= this->size || (size != VK_WHOLE_SIZE && size > this->size - offset)) {
+            return VK_ERROR_MEMORY_MAP_FAILED;
+        }
+        const VkResult result = vkMapMemory(device, memory, offset, size, 0, &mapped);
+        mappedSize = result == VK_SUCCESS ? (size == VK_WHOLE_SIZE ? this->size - offset : size) : 0;
+        return result;
     }
 
     void DVKBuffer::UnMap()
@@ -69,6 +74,7 @@ namespace vk_demo
         }
         vkUnmapMemory(device, memory);
         mapped = nullptr;
+        mappedSize = 0;
     }
 
     VkResult DVKBuffer::Bind(VkDeviceSize offset)
@@ -85,11 +91,12 @@ namespace vk_demo
 
     void DVKBuffer::CopyFrom(void* data, VkDeviceSize size)
     {
-        if (!mapped)
+        if (!mapped || !data || size > mappedSize)
         {
+            MLOGE("Invalid mapped buffer copy");
             return;
         }
-        memcpy(mapped, data, size);
+        memcpy(mapped, data, static_cast<size_t>(size));
     }
 
     VkResult DVKBuffer::Flush(VkDeviceSize size, VkDeviceSize offset)

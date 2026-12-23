@@ -158,6 +158,13 @@ float BilateralUpsample(float highDepth, float highAo, vec4 lowDepths, vec4 lowA
     return highAo * WeightedSum / TotalWeight;
 }
 
+void StoreAO(ivec2 pixel, vec4 ao)
+{
+    if (all(greaterThanEqual(pixel, ivec2(0))) && all(lessThan(pixel, imageSize(texOutAO)))) {
+        imageStore(texOutAO, pixel, ao);
+    }
+}
+
 void main()
 {
     invLowResolution    = paramData.data0.xy;
@@ -197,8 +204,8 @@ void main()
     vec4 highDepths = textureGather(texHighDepth, uv1);
     
     ivec2 outUV = ivec2(gl_GlobalInvocationID.xy << 1);
-    imageStore(texOutAO, outUV + ivec2(-1,  0), vec4(BilateralUpsample(highDepths.x, highSSAO.x, lowDepths.xyzw, lowSSAOs.xyzw)));
-    imageStore(texOutAO, outUV + ivec2( 0,  0), vec4(BilateralUpsample(highDepths.y, highSSAO.y, lowDepths.yzwx, lowSSAOs.yzwx)));
-    imageStore(texOutAO, outUV + ivec2( 0, -1), vec4(BilateralUpsample(highDepths.z, highSSAO.z, lowDepths.zwxy, lowSSAOs.zwxy)));
-    imageStore(texOutAO, outUV + ivec2(-1, -1), vec4(BilateralUpsample(highDepths.w, highSSAO.w, lowDepths.wxyz, lowSSAOs.wxyz)));
+    StoreAO(outUV + ivec2(-1,  0), vec4(BilateralUpsample(highDepths.x, highSSAO.x, lowDepths.xyzw, lowSSAOs.xyzw)));
+    StoreAO(outUV + ivec2( 0,  0), vec4(BilateralUpsample(highDepths.y, highSSAO.y, lowDepths.yzwx, lowSSAOs.yzwx)));
+    StoreAO(outUV + ivec2( 0, -1), vec4(BilateralUpsample(highDepths.z, highSSAO.z, lowDepths.zwxy, lowSSAOs.zwxy)));
+    StoreAO(outUV + ivec2(-1, -1), vec4(BilateralUpsample(highDepths.w, highSSAO.w, lowDepths.wxyz, lowSSAOs.wxyz)));
 }

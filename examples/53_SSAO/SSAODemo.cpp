@@ -244,8 +244,8 @@ private:
             cmdBuffer,
             VK_FORMAT_R32_SFLOAT,
             VK_IMAGE_ASPECT_COLOR_BIT,
-            m_TexSourceColor->width / 2,
-            m_TexSourceColor->height / 2,
+            (m_TexSourceColor->width + 1) / 2,
+            (m_TexSourceColor->height + 1) / 2,
             VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
             VK_SAMPLE_COUNT_1_BIT,
             ImageLayoutBarrier::ComputeGeneralRW
@@ -287,8 +287,8 @@ private:
             cmdBuffer,
             VK_FORMAT_R8_UNORM,
             VK_IMAGE_ASPECT_COLOR_BIT,
-            m_TexSourceColor->width / 2,
-            m_TexSourceColor->height / 2,
+            (m_TexSourceColor->width + 1) / 2,
+            (m_TexSourceColor->height + 1) / 2,
             VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
             VK_SAMPLE_COUNT_1_BIT,
             ImageLayoutBarrier::ComputeGeneralRW
@@ -527,11 +527,25 @@ private:
 
         ScenePass(commandBuffer);
         PrepareDepthPass(commandBuffer);
+        FinishComputePass(commandBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
         ComputeAoPass(commandBuffer);
+        FinishComputePass(commandBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
         BlurAndUpsamplePass(commandBuffer);
+        FinishComputePass(commandBuffer, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         CombinePass(commandBuffer, backBufferIndex);
 
         VERIFYVULKANRESULT(vkEndCommandBuffer(commandBuffer));
+    }
+
+    // These images stay in GENERAL. Make each producer visible to the next shader.
+    static void FinishComputePass(VkCommandBuffer commandBuffer, VkPipelineStageFlags consumer)
+    {
+        VkMemoryBarrier barrier = {};
+        barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                             consumer, 0, 1, &barrier, 0, nullptr, 0, nullptr);
     }
 
     void BlurAndUpsamplePass(VkCommandBuffer commandBuffer)

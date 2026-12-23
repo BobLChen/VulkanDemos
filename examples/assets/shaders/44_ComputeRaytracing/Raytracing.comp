@@ -242,7 +242,10 @@ vec4 RenderScene(vec3 pos, vec3 ray)
 void main()
 {	
 	ivec2 dim = imageSize(outputImage);
-	vec2 clip = vec2(gl_GlobalInvocationID.xy) / dim;
+	if (any(greaterThanEqual(ivec2(gl_GlobalInvocationID.xy), dim))) {
+        return;
+    }
+    vec2 clip = (vec2(gl_GlobalInvocationID.xy) + 0.5) / vec2(dim);
 
 	vec3 pos = uboParam.cameraPos.xyz;
 	vec3 ray = vec3(clip.x * 2.0 - 1.0, -(clip.y * 2.0 - 1.0), 1.0);

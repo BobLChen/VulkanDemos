@@ -30,6 +30,10 @@ shared float g_CacheDepth[256];
 
 float Linearize(uvec2 uv)
 {
+    // All lanes must still reach the workgroup barrier for a partial tile.
+    if (any(greaterThanEqual(uv, uvec2(imageSize(depthImage))))) {
+        return 1.0;
+    }
     float depth = imageLoad(depthImage, ivec2(uv)).x;
     depth = 1.0 - depth;
     float dist = 1.0 / (paramData.data.x * depth + 1.0);
@@ -56,6 +60,9 @@ void main()
     float depth   = g_CacheDepth[ldsIndex];
     
     uvec2 uv = gl_GlobalInvocationID.xy;
+    if (any(greaterThanEqual(uv, uvec2(imageSize(down2xImage))))) {
+        return;
+    }
     uint slice = (uv.x & 3) | ((uv.y & 3) << 2);
     
     imageStore(down2xImage, ivec2(uv), vec4(depth));

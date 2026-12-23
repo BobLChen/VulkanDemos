@@ -27,6 +27,7 @@ def validate(name, args):
     start = time.monotonic()
     env = os.environ.copy()
     env["VK_LAYER_VALIDATE_SYNC"] = "1"
+    env["VK_LAYER_SYNCVAL_SHADER_ACCESSES_HEURISTIC"] = "1"
     with log.open("wb") as output:
         try:
             code = subprocess.run(command, cwd=args.logs, stdout=output, stderr=subprocess.STDOUT,

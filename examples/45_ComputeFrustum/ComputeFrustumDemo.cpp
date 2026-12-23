@@ -318,6 +318,12 @@ private:
         m_ComputeProcessor->SetUniform("paramData", &m_FrustumParam, sizeof(FrustumParamBlock));
         m_ComputeProcessor->BindDispatch(m_ComputeCommand->cmdBuffer, 32, 32, 1);
 
+        VkMemoryBarrier readback = {};
+        readback.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        readback.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        readback.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(m_ComputeCommand->cmdBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &readback, 0, nullptr, 0, nullptr);
         m_ComputeCommand->Submit();
     }
 

@@ -30,6 +30,7 @@ enum class ImageLayoutBarrier
     TransferSource,
     Present,
     PixelShaderRead,
+    ComputeShaderRead,
     PixelDepthStencilRead,
     ComputeGeneralRW,
     PixelGeneralRW,

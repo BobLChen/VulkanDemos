@@ -276,6 +276,7 @@ private:
 
         vk_demo::DVKRenderPassInfo passInfo(m_PreDepthTexture, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE);
         m_PreDepthRTT = vk_demo::DVKRenderTarget::Create(m_VulkanDevice, passInfo);
+        m_PreDepthRTT->depthLayout = ImageLayoutBarrier::ComputeShaderRead;
 
         m_DepthShader = vk_demo::DVKShader::Create(
             m_VulkanDevice,
@@ -328,8 +329,8 @@ private:
 
         delete m_DepthShader;
         delete m_DepthMaterial;
-        delete m_PreDepthTexture;
         delete m_PreDepthRTT;
+        delete m_PreDepthTexture;
 
         delete m_ComputeShader;
         delete m_ComputeProcessor;
@@ -441,8 +442,8 @@ private:
         bufferBarrier.size   = m_LightsCullingBuffer->size;
         bufferBarrier.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
         bufferBarrier.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-        bufferBarrier.srcQueueFamilyIndex = m_VulkanDevice->GetGraphicsQueue()->GetFamilyIndex();
-        bufferBarrier.dstQueueFamilyIndex = m_VulkanDevice->GetComputeQueue()->GetFamilyIndex();
+        bufferBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        bufferBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 
         vkCmdPipelineBarrier(
             commandBuffer,
@@ -463,8 +464,8 @@ private:
 
         bufferBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         bufferBarrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        bufferBarrier.srcQueueFamilyIndex = m_VulkanDevice->GetComputeQueue()->GetFamilyIndex();
-        bufferBarrier.dstQueueFamilyIndex = m_VulkanDevice->GetGraphicsQueue()->GetFamilyIndex();
+        bufferBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        bufferBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 
         vkCmdPipelineBarrier(
             commandBuffer,
