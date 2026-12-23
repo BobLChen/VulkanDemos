@@ -207,19 +207,17 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
         MLOGE("Present queue not support.")
     }
 
-	const uint32 queueFamilies[] = { m_Device->GetGraphicsQueue()->GetFamilyIndex(), m_Device->GetPresentQueue()->GetFamilyIndex() };
-	if (queueFamilies[0] != queueFamilies[1])
+	m_QueueFamilies[0] = m_Device->GetGraphicsQueue()->GetFamilyIndex();
+	m_QueueFamilies[1] = m_Device->GetPresentQueue()->GetFamilyIndex();
+	if (m_QueueFamilies[0] != m_QueueFamilies[1])
 	{
 		m_SwapChainInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
 		m_SwapChainInfo.queueFamilyIndexCount = 2;
-		m_SwapChainInfo.pQueueFamilyIndices = queueFamilies;
+		m_SwapChainInfo.pQueueFamilyIndices = m_QueueFamilies;
 	}
 
 	// 创建SwapChain
 	VERIFYVULKANRESULT(vkCreateSwapchainKHR(m_Device->GetInstanceHandle(), &m_SwapChainInfo, VULKAN_CPU_ALLOCATOR, &m_SwapChain));
-
-	m_SwapChainInfo.pQueueFamilyIndices = nullptr;
-	m_SwapChainInfo.queueFamilyIndexCount = 0;
 
 	// 获取Backbuffer数量
 	uint32 numSwapChainImages;
@@ -276,6 +274,12 @@ int32 VulkanSwapChain::AcquireImageIndex(VkSemaphore* outSemaphore)
 
 	if (result == VK_ERROR_SURFACE_LOST_KHR) {
 		m_SemaphoreIndex = prev;
+		return (int32)SwapStatus::SurfaceLost;
+	}
+
+	if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+		m_SemaphoreIndex = prev;
+		VERIFYVULKANRESULT(result);
 		return (int32)SwapStatus::SurfaceLost;
 	}
 

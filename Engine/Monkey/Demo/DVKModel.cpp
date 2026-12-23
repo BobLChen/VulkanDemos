@@ -89,7 +89,7 @@ namespace vk_demo
         DVKPrimitive* primitive = new DVKPrimitive();
         primitive->vertices     = vertices;
         primitive->indices      = indices;
-        primitive->vertexCount  = (int32)vertices.size() / stride * 4;
+        primitive->vertexCount  = stride > 0 ? static_cast<int32>(vertices.size() * sizeof(float) / stride) : 0;
 
         if (cmdBuffer)
         {

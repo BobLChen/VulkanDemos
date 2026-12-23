@@ -99,41 +99,33 @@ private:
 
         UpdateUniformBuffers(time, delta);
 
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
         DemoBase::Present(bufferIndex);
     }
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
-        bool yes = true;
+        bool colorChanged = false;
         {
-            static float f = 0.0f;
-            static Vector3 color(0, 0, 0);
-            static int counter = 0;
-
             ImGui::SetNextWindowPos(ImVec2(0, 0));
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("ImGUI!", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
             ImGui::Checkbox("AutoRotate", &m_EnableRotate);
 
-            ImGui::Text("This is some useful text.");
-            ImGui::Checkbox("Demo Window", &yes);
-            ImGui::Checkbox("Another Window", &yes);
-
-            ImGui::SliderFloat("float", &f, 0.0f, 1.0f);
-            ImGui::ColorEdit3("clear color", (float*)&color);
-
-            if (ImGui::Button("Button"))
+            ImGui::SliderFloat("Degrees per second", &m_RotationSpeed, -180.0f, 180.0f);
+            colorChanged = ImGui::ColorEdit3("Clear color", m_ClearColor);
+            if (ImGui::Button("Reset rotation"))
             {
-                counter++;
+                m_EnableRotate = false;
+                m_MVPData.model.SetIdentity();
             }
 
-            ImGui::SameLine();
-            ImGui::Text("counter = %d", counter);
-
-            ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 
@@ -141,7 +133,7 @@ private:
 
         m_GUI->EndFrame();
 
-        if (m_GUI->Update())
+        if (m_GUI->Update() || colorChanged)
         {
             SetupCommandBuffers();
         }
@@ -156,7 +148,7 @@ private:
 
         VkClearValue clearValues[2];
         clearValues[0].color        = {
-            {0.2f, 0.2f, 0.2f, 1.0f}
+            {m_ClearColor[0], m_ClearColor[1], m_ClearColor[2], 1.0f}
         };
         clearValues[1].depthStencil = { 1.0f, 0 };
 
@@ -405,7 +397,7 @@ private:
     {
         if (m_EnableRotate)
         {
-            m_MVPData.model.AppendRotation(90.0f * delta, Vector3::UpVector);
+            m_MVPData.model.AppendRotation(m_RotationSpeed * delta, Vector3::UpVector);
         }
 
         m_MVPData.view = m_ViewCamera.GetView();
@@ -523,6 +515,8 @@ private:
 
 private:
     bool                            m_EnableRotate = false;
+    float                           m_RotationSpeed = 90.0f;
+    float                           m_ClearColor[3] = { 0.2f, 0.2f, 0.2f };
     bool                            m_Ready = false;
 
     vk_demo::DVKCamera              m_ViewCamera;

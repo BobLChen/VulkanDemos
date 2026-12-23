@@ -96,7 +96,6 @@ ImageGUIContext::ImageGUIContext()
     , m_FontView(VK_NULL_HANDLE)
     , m_FontSampler(VK_NULL_HANDLE)
     , m_Visible(false)
-    , m_Updated(false)
     , m_Scale(1.0f)
     , m_FontPath("")
 {
@@ -156,8 +155,8 @@ void ImageGUIContext::PreparePipeline(VkRenderPass renderPass, int32 subpass, Vk
     blendAttachmentState.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
     blendAttachmentState.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     blendAttachmentState.colorBlendOp        = VK_BLEND_OP_ADD;
-    blendAttachmentState.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    blendAttachmentState.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+    blendAttachmentState.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    blendAttachmentState.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     blendAttachmentState.alphaBlendOp        = VK_BLEND_OP_ADD;
 
     VkPipelineColorBlendStateCreateInfo colorBlendState;
@@ -343,9 +342,9 @@ void ImageGUIContext::Destroy()
     vkDestroyPipelineLayout(device, m_PipelineLayout, VULKAN_CPU_ALLOCATOR);
     vkDestroyPipeline(device, m_Pipeline, VULKAN_CPU_ALLOCATOR);
     vkDestroyPipelineCache(device, m_PipelineCache, VULKAN_CPU_ALLOCATOR);
-    vkFreeMemory(device, m_FontMemory, VULKAN_CPU_ALLOCATOR);
-    vkDestroyImage(device, m_FontImage, VULKAN_CPU_ALLOCATOR);
     vkDestroyImageView(device, m_FontView, VULKAN_CPU_ALLOCATOR);
+    vkDestroyImage(device, m_FontImage, VULKAN_CPU_ALLOCATOR);
+    vkFreeMemory(device, m_FontMemory, VULKAN_CPU_ALLOCATOR);
     vkDestroySampler(device, m_FontSampler, VULKAN_CPU_ALLOCATOR);
 }
 
@@ -360,8 +359,17 @@ void ImageGUIContext::PrepareFontResources()
     // load font file
     uint8* dataPtr  = nullptr;
     uint32 dataSize = 0;
-    FileManager::ReadFile(m_FontPath, dataPtr, dataSize);
-    io.Fonts->AddFontFromMemoryTTF(dataPtr, dataSize, 16.0f);
+    if (FileManager::ReadFile(m_FontPath, dataPtr, dataSize))
+    {
+        // FileManager uses new[], while ImGui releases owned fonts with its allocator.
+        void* font = ImGui::MemAlloc(dataSize);
+        memcpy(font, dataPtr, dataSize);
+        delete[] dataPtr;
+        io.Fonts->AddFontFromMemoryTTF(font, static_cast<int>(dataSize), 16.0f);
+    }
+    else {
+        io.Fonts->AddFontDefault();
+    }
 
     // get font image data
     uint8* fontData = nullptr;
@@ -615,12 +623,19 @@ void ImageGUIContext::Resize(uint32 width, uint32 height)
     io.DisplaySize = ImVec2((float)(width), (float)(height));
 }
 
-void ImageGUIContext::StartFrame()
+void ImageGUIContext::ShowFrameStats()
+{
+    const float fps = ImGui::GetIO().Framerate;
+    ImGui::Text("%.3f ms/frame (%.1f FPS)", fps > 0.0f ? 1000.0f / fps : 0.0f, fps);
+}
+
+void ImageGUIContext::StartFrame(float delta)
 {
     const Vector2& mousePos = InputManager::GetMousePosition();
     ImGuiIO& io = ImGui::GetIO();
+    io.DeltaTime = delta > 0.0f ? delta : 1.0f / 60.0f;
     io.MouseWheel  += InputManager::GetMouseDelta();
-    io.MousePos     = ImVec2(mousePos.x * io.DisplayFramebufferScale.x, mousePos.y * io.DisplayFramebufferScale.y);
+    io.MousePos     = ImVec2(mousePos.x, mousePos.y);
     io.MouseDown[0] = InputManager::IsMouseDown(MouseType::MOUSE_BUTTON_LEFT);
     io.MouseDown[1] = InputManager::IsMouseDown(MouseType::MOUSE_BUTTON_RIGHT);
     io.MouseDown[2] = InputManager::IsMouseDown(MouseType::MOUSE_BUTTON_MIDDLE);
@@ -652,14 +667,15 @@ bool ImageGUIContext::Update()
     VkDeviceSize vertexBufferSize = imDrawData->TotalVtxCount * sizeof(ImDrawVert);
     VkDeviceSize indexBufferSize  = imDrawData->TotalIdxCount * sizeof(ImDrawIdx);
 
-    // Update buffers only if vertex or index count has been changed compared to current buffer size
     if ((vertexBufferSize == 0) || (indexBufferSize == 0))
     {
-        return false;
+        const bool hadDraws = !m_DrawRanges.empty();
+        m_DrawRanges.clear();
+        return hadDraws;
     }
 
     // Vertex buffer
-    if ((m_VertexBuffer.buffer == VK_NULL_HANDLE) || (m_VertexCount != imDrawData->TotalVtxCount))
+    if ((m_VertexBuffer.buffer == VK_NULL_HANDLE) || (m_VertexCount < imDrawData->TotalVtxCount))
     {
         m_VertexCount = imDrawData->TotalVtxCount;
         m_VertexBuffer.Unmap();
@@ -684,9 +700,26 @@ bool ImageGUIContext::Update()
     ImDrawVert* vtxDst = (ImDrawVert*)m_VertexBuffer.mapped;
     ImDrawIdx* idxDst  = (ImDrawIdx*)m_IndexBuffer.mapped;
 
+    size_t rangeIndex = 0;
+    int32 vertexOffset = 0;
     for (int n = 0; n < imDrawData->CmdListsCount; n++)
     {
         const ImDrawList* cmdList = imDrawData->CmdLists[n];
+        for (const ImDrawCmd& cmd : cmdList->CmdBuffer)
+        {
+            const DrawRange range = { cmd.ClipRect, cmd.ElemCount, vertexOffset };
+            if (rangeIndex == m_DrawRanges.size()) {
+                m_DrawRanges.push_back(range);
+                updateCmdBuffers = true;
+            } else {
+                DrawRange& prev = m_DrawRanges[rangeIndex];
+                updateCmdBuffers |= prev.vertexOffset != vertexOffset || prev.count != cmd.ElemCount ||
+                    memcmp(&prev.clip, &cmd.ClipRect, sizeof(ImVec4)) != 0 || cmd.UserCallback != nullptr;
+                prev = range;
+            }
+            ++rangeIndex;
+        }
+        vertexOffset += cmdList->VtxBuffer.Size;
         memcpy(vtxDst, cmdList->VtxBuffer.Data, cmdList->VtxBuffer.Size * sizeof(ImDrawVert));
         memcpy(idxDst, cmdList->IdxBuffer.Data, cmdList->IdxBuffer.Size * sizeof(ImDrawIdx));
         vtxDst += cmdList->VtxBuffer.Size;
@@ -696,7 +729,9 @@ bool ImageGUIContext::Update()
     m_VertexBuffer.Flush();
     m_IndexBuffer.Flush();
 
-    return updateCmdBuffers || m_Updated;
+    updateCmdBuffers |= m_DrawRanges.size() != rangeIndex;
+    m_DrawRanges.resize(rangeIndex);
+    return updateCmdBuffers;
 }
 
 void ImageGUIContext::CreateBuffer(UIBuffer& buffer, VkBufferUsageFlags usageFlags, VkMemoryPropertyFlags memoryPropertyFlags, VkDeviceSize size)
@@ -758,8 +793,8 @@ void ImageGUIContext::BindDrawCmd(const VkCommandBuffer& commandBuffer, const Vk
     VkViewport viewport = {};
     viewport.x        = 0;
     viewport.y        = 0;
-    viewport.width    = imDrawData->DisplaySize.x;
-    viewport.height   = imDrawData->DisplaySize.y;
+    viewport.width    = imDrawData->DisplaySize.x * io.DisplayFramebufferScale.x;
+    viewport.height   = imDrawData->DisplaySize.y * io.DisplayFramebufferScale.y;
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
 
@@ -788,19 +823,20 @@ void ImageGUIContext::BindDrawCmd(const VkCommandBuffer& commandBuffer, const Vk
             }
             else
             {
-                VkRect2D scissorRect = {};
-                scissorRect.offset.x = (int32_t)(pcmd->ClipRect.x - displayPos.x) > 0 ? (int32_t)(pcmd->ClipRect.x - displayPos.x) : 0;
-                scissorRect.offset.y = (int32_t)(pcmd->ClipRect.y - displayPos.y) > 0 ? (int32_t)(pcmd->ClipRect.y - displayPos.y) : 0;
-                scissorRect.extent.width  = (uint32_t)(pcmd->ClipRect.z - pcmd->ClipRect.x);
-                scissorRect.extent.height = (uint32_t)(pcmd->ClipRect.w - pcmd->ClipRect.y);
-                vkCmdSetScissor(commandBuffer, 0, 1, &scissorRect);
-
-                vkCmdDrawIndexed(commandBuffer, pcmd->ElemCount, 1, indexOffset, vertexOffset, 0);
+                const ImVec2 scale = io.DisplayFramebufferScale;
+                const int32 x0 = int32(MMath::Max(0.0f, (pcmd->ClipRect.x - displayPos.x) * scale.x));
+                const int32 y0 = int32(MMath::Max(0.0f, (pcmd->ClipRect.y - displayPos.y) * scale.y));
+                const int32 x1 = int32(MMath::Min(viewport.width, (pcmd->ClipRect.z - displayPos.x) * scale.x));
+                const int32 y1 = int32(MMath::Min(viewport.height, (pcmd->ClipRect.w - displayPos.y) * scale.y));
+                if (x1 > x0 && y1 > y0) {
+                    VkRect2D scissorRect = { { x0, y0 }, { uint32(x1 - x0), uint32(y1 - y0) } };
+                    vkCmdSetScissor(commandBuffer, 0, 1, &scissorRect);
+                    vkCmdDrawIndexed(commandBuffer, pcmd->ElemCount, 1, indexOffset, vertexOffset, 0);
+                }
             }
             indexOffset += pcmd->ElemCount;
         }
         vertexOffset += cmdList->VtxBuffer.Size;
     }
 
-    m_Updated = false;
 }

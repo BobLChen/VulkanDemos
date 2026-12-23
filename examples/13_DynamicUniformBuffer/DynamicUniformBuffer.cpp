@@ -85,7 +85,10 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
@@ -100,7 +103,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -127,7 +130,7 @@ private:
             ColorBlock* selectedColorBlock = (ColorBlock*)(m_ColorDatas.data() + m_Selected * colorAlign);
             ImGui::ColorEdit4("Mesh Color", (float*)&(selectedColorBlock->color), ImGuiColorEditFlags_AlphaBar);
 
-            ImGui::Text("%.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

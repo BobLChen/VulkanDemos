@@ -124,9 +124,10 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
-
-        UpdateFPS(time, delta);
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
@@ -161,7 +162,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -169,10 +170,10 @@ private:
             ImGui::Begin("TileBasedForwardRenderingDemo", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
             int index = m_Debug.x;
-            ImGui::Combo("Debug", &index, "None\0Normal\0\Tile\0");
+            ImGui::Combo("Debug", &index, "None\0Normal\0Tile\0");
             m_Debug.x = index;
 
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

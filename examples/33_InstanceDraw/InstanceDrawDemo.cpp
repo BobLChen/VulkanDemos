@@ -71,14 +71,15 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         if (m_AutoSpin)
         {
             UpdateAnim(time, delta);
         }
-
-        UpdateFPS(time, delta);
 
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
@@ -110,7 +111,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         vk_demo::DVKPrimitive* primitive = m_RoleModel->meshes[0]->primitives[0];
 
@@ -124,7 +125,7 @@ private:
 
             ImGui::Text("DrawCall:1");
             ImGui::Text("Triangle:%d", primitive->triangleNum * primitive->indexBuffer->instanceCount);
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

@@ -223,9 +223,10 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
-
-        UpdateFPS(time, delta);
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
@@ -241,7 +242,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -252,7 +253,7 @@ private:
             ImGui::SliderInt("NumberOfBounces", &m_CameraParam.samplesAndSeed.y, 1, 128);
             ImGui::SliderInt("Seed", &m_CameraParam.samplesAndSeed.z, 1, 65535);
 
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

@@ -67,6 +67,7 @@ protected:
 
         void Destroy()
         {
+            Unmap();
             if (buffer)
             {
                 vkDestroyBuffer(device, buffer, VULKAN_CPU_ALLOCATOR);
@@ -99,7 +100,9 @@ public:
 
     bool Update();
 
-    void StartFrame();
+    void StartFrame(float delta);
+
+    static void ShowFrameStats();
 
     void EndFrame();
 
@@ -153,7 +156,14 @@ protected:
     PushConstBlock          m_PushData;
 
     bool                    m_Visible;
-    bool                    m_Updated;
+    // Cached command buffers also depend on clip rectangles and per-list offsets.
+    struct DrawRange
+    {
+        ImVec4 clip;
+        uint32 count;
+        int32 vertexOffset;
+    };
+    std::vector<DrawRange>  m_DrawRanges;
     float                   m_Scale;
 
     std::string             m_FontPath;

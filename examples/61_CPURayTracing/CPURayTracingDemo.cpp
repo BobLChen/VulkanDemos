@@ -174,7 +174,10 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         SetupGfxCommand(bufferIndex);
 

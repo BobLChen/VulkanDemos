@@ -267,9 +267,10 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
-
-        UpdateFPS(time, delta);
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         const Matrix4x4 previousView = m_ViewCamera.GetTransform();
         const Vector4 previousSettings = m_GlobalParam.samplingData;
@@ -294,7 +295,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -308,7 +309,7 @@ private:
                 m_GlobalParam.samplingData.z = static_cast<float>(maxBounces);
             }
 
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

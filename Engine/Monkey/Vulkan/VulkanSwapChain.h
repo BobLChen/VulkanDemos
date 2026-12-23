@@ -79,6 +79,7 @@ protected:
 	friend class VulkanQueue;
     
 protected:
+	uint32                          m_QueueFamilies[2] = {};
 	VkInstance						m_Instance;
 	VkSwapchainKHR					m_SwapChain;
 	VkSurfaceKHR					m_Surface;

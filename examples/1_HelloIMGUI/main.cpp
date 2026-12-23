@@ -21,13 +21,12 @@ public:
 
     void Loop(float time, float delta) override
     {
-        const int32 index = AcquireBackbufferIndex();
-        if (index < 0) {
-            Engine::Get()->RequestExit(true);
+        int32 index;
+        if (!AcquireBackbufferIndex(index)) {
             return;
         }
 
-        m_GUI.StartFrame();
+        m_GUI.StartFrame(delta);
         DrawControls();
         m_GUI.EndFrame();
         m_GUI.Update();
@@ -62,7 +61,7 @@ private:
         }
         ImGui::SameLine();
         ImGui::Text("Clicks: %u", m_Clicks);
-        ImGui::Text("%.1f FPS", ImGui::GetIO().Framerate);
+        ImageGUIContext::ShowFrameStats();
         ImGui::End();
 
         if (m_ShowAnother)

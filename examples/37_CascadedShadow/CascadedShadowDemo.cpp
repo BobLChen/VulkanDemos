@@ -491,14 +491,14 @@ private:
         // calc cascade projection
         for (int32 cascadeIndex = 0; cascadeIndex < 4; ++cascadeIndex)
         {
-            float frustumIntervalEnd   = m_CascadePartitions[cascadeIndex] / cascadePartitionsMax * cameraNearFarRange;
-            float frustumIntervalBegin = frustumIntervalBegin = 0.0f / cascadePartitionsMax * cameraNearFarRange;
+            const float frustumIntervalBegin = m_ViewCamera.GetNear();
+            const float frustumIntervalEnd = frustumIntervalBegin + m_CascadePartitions[cascadeIndex] / cascadePartitionsMax * cameraNearFarRange;
 
             Vector4 frustumPoints[8];
             CreateFrustumPointsFromCascadeInterval(frustumIntervalBegin, frustumIntervalEnd, m_ViewCamera.GetProjection(), frustumPoints);
 
             Vector4 lightCameraOrthographicMin(MAX_flt, MAX_flt, MAX_flt, MAX_flt);
-            Vector4 lightCameraOrthographicMax(MIN_flt, MIN_flt, MIN_flt, MIN_flt);
+            Vector4 lightCameraOrthographicMax(-MAX_flt, -MAX_flt, -MAX_flt, -MAX_flt);
             Vector4 tempTranslatedCornerPoint(0, 0, 0, 0);
 
             for (int32 icpIndex = 0; icpIndex < 8; ++icpIndex)
@@ -509,43 +509,18 @@ private:
                 lightCameraOrthographicMax = VectorMax(tempTranslatedCornerPoint, lightCameraOrthographicMax);
             }
 
-            Vector4 worldUnitsPerTexelVector(0, 0, 0, 0);
+            // Each cascade occupies one quadrant. Snap only the projected axes.
+            const float diagonal = MMath::Max((frustumPoints[0] - frustumPoints[6]).Size3(), KINDA_SMALL_NUMBER);
+            const Vector4 padding = (Vector4(diagonal, diagonal, diagonal, diagonal) -
+                (lightCameraOrthographicMax - lightCameraOrthographicMin)) * vectorHalf * vector1100;
+            lightCameraOrthographicMax += padding;
+            lightCameraOrthographicMin -= padding;
 
-            // fit to scene
-            {
-                float diagonal        = (frustumPoints[0] - frustumPoints[6]).Size3();
-                float cascadeBound    = diagonal;
-                Vector4 boarderOffset = (Vector4(diagonal, diagonal, diagonal, diagonal) - (lightCameraOrthographicMax - lightCameraOrthographicMin)) * vectorHalf;
-
-                boarderOffset *= vector1100;
-
-                lightCameraOrthographicMax += boarderOffset;
-                lightCameraOrthographicMin -= boarderOffset;
-
-                float worldUnitsPerTexel = cascadeBound / m_ShadowMap->width;
-                worldUnitsPerTexelVector.Set(worldUnitsPerTexel, worldUnitsPerTexel, 0.0f, 0.0f);
-            }
-
-            // fit light size
-            {
-                lightCameraOrthographicMin /= worldUnitsPerTexelVector;
-                lightCameraOrthographicMin  = Vector4(
-                    MMath::FloorToFloat(lightCameraOrthographicMin.x),
-                    MMath::FloorToFloat(lightCameraOrthographicMin.y),
-                    MMath::FloorToFloat(lightCameraOrthographicMin.z),
-                    MMath::FloorToFloat(lightCameraOrthographicMin.w)
-                );
-                lightCameraOrthographicMin *= worldUnitsPerTexelVector;
-
-                lightCameraOrthographicMax /= worldUnitsPerTexelVector;
-                lightCameraOrthographicMax  = Vector4(
-                    MMath::FloorToFloat(lightCameraOrthographicMax.x),
-                    MMath::FloorToFloat(lightCameraOrthographicMax.y),
-                    MMath::FloorToFloat(lightCameraOrthographicMax.z),
-                    MMath::FloorToFloat(lightCameraOrthographicMax.w)
-                );
-                lightCameraOrthographicMax *= worldUnitsPerTexelVector;
-            }
+            const float texel = diagonal / (0.5f * m_ShadowMap->width);
+            lightCameraOrthographicMin.x = MMath::FloorToFloat(lightCameraOrthographicMin.x / texel) * texel;
+            lightCameraOrthographicMin.y = MMath::FloorToFloat(lightCameraOrthographicMin.y / texel) * texel;
+            lightCameraOrthographicMax.x = lightCameraOrthographicMin.x + diagonal;
+            lightCameraOrthographicMax.y = lightCameraOrthographicMin.y + diagonal;
 
             float nearPlane = 0.0f;
             float farPlane  = 10000.0f;
@@ -577,9 +552,11 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
-        UpdateFPS(time, delta);
         bool hovered = UpdateUI(time, delta);
 
         if (!hovered)
@@ -595,7 +572,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -619,10 +596,10 @@ private:
 
             // Cascade
 
-            ImGui::SliderFloat("Level1", &m_CascadePartitions[0], 1, 100);
-            ImGui::SliderFloat("Level2", &m_CascadePartitions[1], 1, 100);
-            ImGui::SliderFloat("Level3", &m_CascadePartitions[2], 1, 100);
-            ImGui::SliderFloat("Level4", &m_CascadePartitions[3], 1, 100);
+            ImGui::SliderFloat("Level1", &m_CascadePartitions[0], 1.0f, m_CascadePartitions[1] - 1.0f);
+            ImGui::SliderFloat("Level2", &m_CascadePartitions[1], m_CascadePartitions[0] + 1.0f, m_CascadePartitions[2] - 1.0f);
+            ImGui::SliderFloat("Level3", &m_CascadePartitions[2], m_CascadePartitions[1] + 1.0f, m_CascadePartitions[3] - 1.0f);
+            ImGui::SliderFloat("Level4", &m_CascadePartitions[3], m_CascadePartitions[2] + 1.0f, 100.0f);
 
             ImGui::Separator();
 
@@ -633,7 +610,7 @@ private:
             ImGui::Separator();
 
             ImGui::Text("ShadowMap:%dx%d", m_ShadowMap->width, m_ShadowMap->height);
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

@@ -64,18 +64,6 @@ public:
 
     }
 
-    virtual void UpdateFPS(float time, float delta)
-    {
-        m_FrameCounter  += 1;
-        m_LastFrameTime += delta;
-        if (m_LastFrameTime >= 1.0f)
-        {
-            m_LastFPS       = m_FrameCounter;
-            m_FrameCounter  = 0;
-            m_LastFrameTime = 0.0f;
-        }
-    }
-
     void Setup();
 
     // Geometry writes color and depth in pass 0. Pass 1 reads them and writes the swapchain.
@@ -101,7 +89,7 @@ public:
 
     void Present(int backBufferIndex);
 
-    int32 AcquireBackbufferIndex();
+    bool AcquireBackbufferIndex(int32& index);
 
     uint32 GetMemoryTypeFromProperties(uint32 typeBits, VkMemoryPropertyFlags properties);
 
@@ -147,7 +135,4 @@ protected:
 
     VulkanSwapChainRef              m_SwapChain;
 
-    int32                           m_FrameCounter = 0;
-    float                           m_LastFrameTime = 0.0f;
-    int32                           m_LastFPS = 0;
 };

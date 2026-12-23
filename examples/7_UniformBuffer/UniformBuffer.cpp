@@ -109,13 +109,16 @@ private:
 
         UpdateUniformBuffers(time, delta);
 
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
         DemoBase::Present(bufferIndex);
     }
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -126,6 +129,7 @@ private:
             ImGui::SliderFloat("k##02",      &(m_Params.k),      0.0f, 20.0f);
             ImGui::SliderFloat("cutoff##03", &(m_Params.cutoff), 0.0f, 5.0f);
 
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

@@ -84,9 +84,11 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
-        UpdateFPS(time, delta);
         UpdateUI(time, delta);
 
         m_LightCamera.position = m_LightPosition;
@@ -154,7 +156,7 @@ private:
 
     void UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -172,7 +174,7 @@ private:
             ImGui::SliderFloat("Light Range", &m_LightPosition.w, 100.0f, 500.0f);
 
             ImGui::Text("ShadowMap:%dx%d", m_RTColor->width, m_RTColor->height);
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

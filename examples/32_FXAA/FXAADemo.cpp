@@ -89,7 +89,10 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
@@ -128,7 +131,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -141,7 +144,7 @@ private:
             ImGui::Combo("Quality", &select, m_FilterNames.data(), m_FilterNames.size());
             m_Select = (FXAATypes)select;
 
-            ImGui::Text("%.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

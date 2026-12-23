@@ -109,7 +109,10 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
@@ -139,16 +142,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
-
-        m_FrameCounter  += 1;
-        m_LastFrameTime += delta;
-        if (m_LastFrameTime >= 1.0f)
-        {
-            m_LastFPS = m_FrameCounter;
-            m_FrameCounter  = 0;
-            m_LastFrameTime = 0.0f;
-        }
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -167,7 +161,7 @@ private:
             }
 
             ImGui::Text("DrawCall:1");
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 
@@ -474,9 +468,6 @@ private:
     float                       m_AnimTime = 0.0f;
     int32                       m_AnimIndex = 0;
 
-    int32                       m_FrameCounter = 0;
-    float                       m_LastFrameTime = 0.0f;
-    float                       m_LastFPS = 0.0f;
 };
 
 std::shared_ptr<AppModuleBase> CreateAppMode(const std::vector<std::string>& cmdLine)

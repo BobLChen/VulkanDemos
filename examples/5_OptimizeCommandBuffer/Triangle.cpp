@@ -88,7 +88,10 @@ private:
     {
         m_ViewCamera.Update(time, delta);
         UpdateUniformBuffers(time, delta);
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
         DemoBase::Present(bufferIndex);
     }
 

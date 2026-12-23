@@ -77,9 +77,11 @@ private:
 
     void Draw(float time, float delta)
     {
-        int32 bufferIndex = DemoBase::AcquireBackbufferIndex();
+        int32 bufferIndex;
+        if (!AcquireBackbufferIndex(bufferIndex)) {
+            return;
+        }
 
-        UpdateFPS(time, delta);
         bool hovered = UpdateUI(time, delta);
 
         if (!hovered)
@@ -102,7 +104,7 @@ private:
 
     bool UpdateUI(float time, float delta)
     {
-        m_GUI->StartFrame();
+        m_GUI->StartFrame(delta);
 
         {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -112,7 +114,7 @@ private:
             ImGui::Checkbox("Compute", &m_UseGPU);
             ImGui::Text("DrawCall:%d", m_DrawCall);
 
-            ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
+            ImageGUIContext::ShowFrameStats();
             ImGui::End();
         }
 

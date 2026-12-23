@@ -156,12 +156,14 @@ private:
         vk_demo::FrameCapture capture(submitInfo, m_CommandPool, backBufferIndex);
 
         // 提交绘制命令
-        vkResetFences(device, 1, &(m_Fences[backBufferIndex]));
+        VERIFYVULKANRESULT(vkResetFences(device, 1, &(m_Fences[backBufferIndex])));
         VERIFYVULKANRESULT(vkQueueSubmit(queue, 1, &submitInfo, m_Fences[backBufferIndex]));
         VERIFYVULKANRESULT(vkWaitForFences(device, 1, &(m_Fences[backBufferIndex]), true, MAX_uint64));
 
         capture.Write();
-        swapChain->Present();
+        if (swapChain->Present() != VulkanSwapChain::SwapStatus::Healthy) {
+            Engine::Get()->RequestExit(true);
+        }
     }
 
     void SetupCommandBuffers()

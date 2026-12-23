@@ -40,10 +40,14 @@ std::vector<VkSubpassDependency> DemoBase::InputAttachmentDependencies()
     };
 }
 
-int32 DemoBase::AcquireBackbufferIndex()
+bool DemoBase::AcquireBackbufferIndex(int32& index)
 {
-    int32 backBufferIndex = m_SwapChain->AcquireImageIndex(&m_PresentComplete);
-    return backBufferIndex;
+    index = m_SwapChain->AcquireImageIndex(&m_PresentComplete);
+    if (index < 0) {
+        Engine::Get()->RequestExit(true);
+        return false;
+    }
+    return true;
 }
 
 void DemoBase::Present(int backBufferIndex)
@@ -66,7 +70,9 @@ void DemoBase::Present(int backBufferIndex)
 
     // present
     capture.Write();
-    m_SwapChain->Present();
+    if (m_SwapChain->Present() != VulkanSwapChain::SwapStatus::Healthy) {
+        Engine::Get()->RequestExit(true);
+    }
 }
 
 uint32 DemoBase::GetMemoryTypeFromProperties(uint32 typeBits, VkMemoryPropertyFlags properties)
