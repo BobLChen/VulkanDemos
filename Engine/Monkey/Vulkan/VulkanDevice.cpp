@@ -3,6 +3,7 @@
 #include "VulkanGlobals.h"
 #include "VulkanFence.h"
 #include "Application/Application.h"
+#include <cstdio>
 
 VulkanDevice::VulkanDevice(VkPhysicalDevice physicalDevice)
     : m_Device(VK_NULL_HANDLE)
@@ -27,7 +28,50 @@ VulkanDevice::~VulkanDevice()
     }
 }
 
-void VulkanDevice::CreateDevice()
+#if defined(VK_VERSION_1_2) && (PLATFORM_WINDOWS || PLATFORM_LINUX)
+namespace
+{
+    // GPU-assisted instrumentation uses these features. Keep the normal demo path at Vulkan 1.1.
+    struct ValidationFeatures
+    {
+        VkPhysicalDeviceTimelineSemaphoreFeatures timeline = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES };
+        VkPhysicalDeviceVulkanMemoryModelFeatures memory = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES };
+        VkPhysicalDeviceBufferDeviceAddressFeatures address = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES };
+        VkPhysicalDeviceScalarBlockLayoutFeatures scalar = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES };
+        VkPhysicalDevice8BitStorageFeatures storage8 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES };
+        VkPhysicalDeviceShaderFloat16Int8Features arithmetic = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES };
+        VkPhysicalDevice16BitStorageFeatures storage16 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES };
+
+        bool Enable(VkPhysicalDevice device, VkPhysicalDeviceFeatures2* appFeatures)
+        {
+            VkPhysicalDeviceFeatures2 supported = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
+            supported.pNext = &timeline;
+            timeline.pNext = &memory;
+            memory.pNext = &address;
+            address.pNext = &scalar;
+            scalar.pNext = &storage8;
+            storage8.pNext = &arithmetic;
+            arithmetic.pNext = &storage16;
+            vkGetPhysicalDeviceFeatures2(device, &supported);
+            if (!timeline.timelineSemaphore || !memory.vulkanMemoryModel || !memory.vulkanMemoryModelDeviceScope ||
+                !address.bufferDeviceAddress || !scalar.scalarBlockLayout || !storage8.storageBuffer8BitAccess ||
+                !arithmetic.shaderInt8 || !storage16.storageBuffer16BitAccess) {
+                return false;
+            }
+
+            memory.vulkanMemoryModelAvailabilityVisibilityChains = VK_FALSE;
+            address.bufferDeviceAddressCaptureReplay = address.bufferDeviceAddressMultiDevice = VK_FALSE;
+            storage8.uniformAndStorageBuffer8BitAccess = storage8.storagePushConstant8 = VK_FALSE;
+            arithmetic.shaderFloat16 = VK_FALSE;
+            storage16.uniformAndStorageBuffer16BitAccess = storage16.storagePushConstant16 = storage16.storageInputOutput16 = VK_FALSE;
+            storage16.pNext = appFeatures;
+            return true;
+        }
+    };
+}
+#endif
+
+void VulkanDevice::CreateDevice(bool gpuAssisted)
 {
 	std::vector<const char*> deviceExtensions;
 	GetDeviceExtensions(deviceExtensions);
@@ -133,12 +177,31 @@ void VulkanDevice::CreateDevice()
 	deviceInfo.queueCreateInfoCount = uint32_t(queueFamilyInfos.size());
 	deviceInfo.pQueueCreateInfos    = queueFamilyInfos.data();
 	
-	VkResult result = vkCreateDevice(m_PhysicalDevice, &deviceInfo, VULKAN_CPU_ALLOCATOR, &m_Device);
-	if (result == VK_ERROR_INITIALIZATION_FAILED)
-	{
-		MLOG("%s", "Cannot create a Vulkan device. Try updating your video driver to a more recent version.\n");
-		return;
-	}
+    if (gfxQueueFamilyIndex < 0) {
+        std::fprintf(stderr, "[Demo] No graphics queue family\n");
+        return;
+    }
+
+#if defined(VK_VERSION_1_2) && (PLATFORM_WINDOWS || PLATFORM_LINUX)
+    ValidationFeatures validation;
+    if (gpuAssisted) {
+        if (!validation.Enable(m_PhysicalDevice, m_PhysicalDeviceFeatures2)) {
+            std::fprintf(stderr, "[Demo] Required features for GPU-assisted validation are unavailable\n");
+            return;
+        }
+        deviceInfo.pNext = &validation.timeline;
+    }
+#else
+    if (gpuAssisted) {
+        return;
+    }
+#endif
+    VkResult result = vkCreateDevice(m_PhysicalDevice, &deviceInfo, VULKAN_CPU_ALLOCATOR, &m_Device);
+    if (result != VK_SUCCESS) {
+        m_Device = VK_NULL_HANDLE;
+        std::fprintf(stderr, "[Demo] vkCreateDevice failed (%d)\n", int(result));
+        return;
+    }
 
 	// Shared buffers and render targets are used by graphics and compute in submission order.
 	if (m_QueueFamilyProps[gfxQueueFamilyIndex].queueFlags & VK_QUEUE_COMPUTE_BIT) {
@@ -393,12 +456,15 @@ bool VulkanDevice::QueryGPU(int32 deviceIndex)
     return discrete;
 }
 
-void VulkanDevice::InitGPU(int32 deviceIndex)
+void VulkanDevice::InitGPU(int32 deviceIndex, bool gpuAssisted)
 {
 	vkGetPhysicalDeviceFeatures(m_PhysicalDevice, &m_PhysicalDeviceFeatures);
 	MLOG("Using Device %d: Geometry %d Tessellation %d", deviceIndex, m_PhysicalDeviceFeatures.geometryShader, m_PhysicalDeviceFeatures.tessellationShader);
 
-	CreateDevice();
+	CreateDevice(gpuAssisted);
+	if (m_Device == VK_NULL_HANDLE) {
+		return;
+	}
 	SetupFormats();
     
     m_MemoryManager = new VulkanDeviceMemoryManager();

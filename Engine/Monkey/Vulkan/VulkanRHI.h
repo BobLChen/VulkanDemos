@@ -19,7 +19,7 @@ public:
 
 	virtual ~VulkanRHI();
 
-	void Init();
+	void Init(bool gpuAssisted = false);
 
 	void PostInit();
 
@@ -120,6 +120,7 @@ protected:
 	std::vector<const char*>			m_AppInstanceExtensions;
 	VkPhysicalDeviceFeatures2*			m_PhysicalDeviceFeatures2 = nullptr;
 
+    bool                                m_GPUAssisted = false;
     std::shared_ptr<VulkanDevice>		m_Device;
 
     std::shared_ptr<VulkanSwapChain>	m_SwapChain;

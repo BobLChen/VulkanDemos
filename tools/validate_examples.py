@@ -28,6 +28,12 @@ def validate(name, args):
     env = os.environ.copy()
     env["VK_LAYER_VALIDATE_SYNC"] = "1"
     env["VK_LAYER_SYNCVAL_SHADER_ACCESSES_HEURISTIC"] = "1"
+    if args.gpu_assisted:
+        command.append("--gpu-assisted")
+        env["VK_LAYER_GPUAV_ENABLE"] = "1"
+        # None of the examples uses EXT_mesh_shader or KHR_ray_tracing_pipeline (62-68 use NV).
+        env["VK_LAYER_GPUAV_MESH_SHADING"] = "0"
+        env["VK_LAYER_GPUAV_VALIDATE_TRACE_RAY"] = "0"
     with log.open("wb") as output:
         try:
             code = subprocess.run(command, cwd=args.logs, stdout=output, stderr=subprocess.STDOUT,
@@ -39,6 +45,7 @@ def validate(name, args):
     elapsed = time.monotonic() - start
     text = log.read_text(encoding="utf-8", errors="replace")
     messages = MESSAGES.findall(text)
+    hardware = re.search(r"^\[Demo\] device=(.+)$", text, re.MULTILINE)
     presented = re.search(r"^\[Demo\] presented=(\d+)$", text, re.MULTILINE)
     frames = int(presented.group(1)) if presented else 0
     active = "[Vulkan] active layer: VK_LAYER_KHRONOS_validation" in text
@@ -47,6 +54,7 @@ def validate(name, args):
     image_ok = bool(capture and image.is_file() and image.stat().st_size > 0)
     passed = code == 0 and active and clean and frames == args.frames and (not args.capture or image_ok)
     return dict(sample=name, passed=passed, seconds=round(elapsed, 3), exit=code,
+                gpu_assisted=args.gpu_assisted, device=hardware.group(1) if hardware else None,
                 validation=active, presented=frames, messages=messages, rebuilt=args.rebuilt,
                 capture=image.name if image_ok else None, resolution=capture.group(1) if capture else None)
 
@@ -61,6 +69,7 @@ def main():
     parser.add_argument("--visible", action="store_true", help="Show windows while testing")
     parser.add_argument("--capture", action="store_true", help="Save the last frame and reject flat colors")
     parser.add_argument("--rebuilt", action="store_true", help="Use SPIR-V produced by tools/compile_shaders.py")
+    parser.add_argument("--gpu-assisted", action="store_true", help="Request GPU-assisted validation (Vulkan 1.2)")
     args = parser.parse_args()
     if args.rebuilt and not (ROOT / "build/shader-audit").is_dir():
         parser.error("run tools/compile_shaders.py first")

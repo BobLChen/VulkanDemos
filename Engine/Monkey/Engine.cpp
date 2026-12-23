@@ -74,7 +74,11 @@ int32 Engine::PreInit(const std::vector<std::string>& cmdLine, int32 width, int3
 
     m_VulkanRHI->SetPhysicalDeviceFeatures(m_PhysicalDeviceFeatures2);
 
-    m_VulkanRHI->Init();
+    m_VulkanRHI->Init(std::find(cmdLine.begin(), cmdLine.end(), "--gpu-assisted") != cmdLine.end());
+    if (!m_VulkanRHI->GetSwapChain()) {
+        Exist();
+        return 2;
+    }
 
     ParseAppPath(cmdLine);
 

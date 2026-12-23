@@ -13,7 +13,9 @@
 #include "VulkanQueue.h"
 #include "VulkanMemory.h"
 #include "VulkanSwapChain.h"
-#include "VulkanMemory.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
 
 VulkanRHI::VulkanRHI()
 	: m_Instance(VK_NULL_HANDLE)
@@ -29,8 +31,9 @@ VulkanRHI::~VulkanRHI()
 
 }
 
-void VulkanRHI::Init()
+void VulkanRHI::Init(bool gpuAssisted)
 {
+    m_GPUAssisted = gpuAssisted;
 	if (!VulkanPlatform::LoadVulkanLibrary()) {
 		MLOG("%s\n", "Failed load vulkan libarary.");
 		return;
@@ -47,18 +50,24 @@ void VulkanRHI::PostInit()
 void VulkanRHI::Shutdown()
 {
     DestorySwapChain();
-    m_Device->Destroy();
+    if (m_Device && m_Device->GetInstanceHandle() != VK_NULL_HANDLE) {
+        m_Device->Destroy();
+    }
     m_Device = nullptr;
+    if (m_Instance == VK_NULL_HANDLE) {
+        return;
+    }
 #if MONKEY_DEBUG
     RemoveDebugLayerCallback();
 #endif
     vkDestroyInstance(m_Instance, VULKAN_CPU_ALLOCATOR);
+    m_Instance = VK_NULL_HANDLE;
 }
 
 void VulkanRHI::InitInstance()
 {
 	CreateInstance();
-	if (!VulkanPlatform::LoadVulkanInstanceFunctions(m_Instance)) {
+	if (m_Instance == VK_NULL_HANDLE || !VulkanPlatform::LoadVulkanInstanceFunctions(m_Instance)) {
 		MLOG("%s\n", "Failed load vulkan instance functions.");
 		return;
 	}
@@ -66,7 +75,9 @@ void VulkanRHI::InitInstance()
     SetupDebugLayerCallback();
 #endif
     SelectAndInitDevice();
-    RecreateSwapChain();
+    if (m_Device && m_Device->GetInstanceHandle() != VK_NULL_HANDLE) {
+        RecreateSwapChain();
+    }
 }
 
 void VulkanRHI::RecreateSwapChain()
@@ -132,6 +143,11 @@ void VulkanRHI::CreateInstance()
     appInfo.apiVersion         = VK_API_VERSION_1_0;
 #else
     appInfo.apiVersion         = VK_API_VERSION_1_1;
+#if defined(VK_VERSION_1_2) && (PLATFORM_WINDOWS || PLATFORM_LINUX)
+    if (m_GPUAssisted) {
+        appInfo.apiVersion = VK_API_VERSION_1_2;
+    }
+#endif
 #endif
 	
 	VkInstanceCreateInfo instanceCreateInfo;
@@ -195,7 +211,7 @@ void VulkanRHI::SelectAndInitDevice()
 	uint32_t gpuCount = 0;
     VkResult result = vkEnumeratePhysicalDevices(m_Instance, &gpuCount, nullptr);
 
-    if (result == VK_ERROR_INITIALIZATION_FAILED) {
+    if (result != VK_SUCCESS) {
         MLOG("%s\n", "Cannot find a compatible Vulkan device or driver. Try updating your video driver to a more recent version and make sure your video card supports Vulkan.");
         return;
     }
@@ -208,68 +224,57 @@ void VulkanRHI::SelectAndInitDevice()
 	MLOG("Found %d device(s)", gpuCount);
 
     std::vector<VkPhysicalDevice> physicalDevices(gpuCount);
-    vkEnumeratePhysicalDevices(m_Instance, &gpuCount, physicalDevices.data());
-	
-	struct DeviceInfo
-	{
-		std::shared_ptr<VulkanDevice> device;
-		uint32 deviceIndex;
-	};
-	std::vector<DeviceInfo> discreteDevices;
-	std::vector<DeviceInfo> integratedDevices;
-
-	for (uint32 index = 0; index < gpuCount; ++index)
-	{
-		std::shared_ptr<VulkanDevice> newDevice = std::make_shared<VulkanDevice>(physicalDevices[index]);
-		bool isDiscrete = newDevice->QueryGPU(index);
-        if (isDiscrete) {
-            discreteDevices.push_back({newDevice, index});
-        }
-        else {
-            integratedDevices.push_back({newDevice, index});
-        }
-	}
-    
-    for (int32 index = 0; index < integratedDevices.size(); ++index) {
-        discreteDevices.push_back(integratedDevices[index]);
-    }
-    
-    int32 deviceIndex = -1;
-    if (discreteDevices.size() > 0)
-    {
-		int32 preferredVendor = -1;
-        if (discreteDevices.size() > 1 && preferredVendor != -1)
-        {
-            for (int32 index = 0; index < discreteDevices.size(); ++index)
-            {
-                if (discreteDevices[index].device->GetDeviceProperties().vendorID == preferredVendor)
-                {
-                    m_Device = discreteDevices[index].device;
-                    deviceIndex = discreteDevices[index].deviceIndex;
-                    break;
-                }
-            }
-        }
-        
-        if (deviceIndex == -1)
-        {
-            m_Device = discreteDevices[0].device;
-            deviceIndex = discreteDevices[0].deviceIndex;
-        }
-    }
-    else
-    {
-        MLOG("%s", "No devices found!");
-        deviceIndex = -1;
+    if (vkEnumeratePhysicalDevices(m_Instance, &gpuCount, physicalDevices.data()) != VK_SUCCESS) {
         return;
     }
 
-	for (int32 i = 0; i < m_AppDeviceExtensions.size(); ++i)
-	{
-		m_Device->AddAppDeviceExtensions(m_AppDeviceExtensions[i]);
-	}
+    // Prefer a discrete GPU, but only among devices that support this example's extensions.
+    int32 deviceIndex = -1;
+    for (uint32 index = 0; index < gpuCount; ++index)
+    {
+        uint32 count = 0;
+        if (vkEnumerateDeviceExtensionProperties(physicalDevices[index], nullptr, &count, nullptr) != VK_SUCCESS) {
+            continue;
+        }
+        std::vector<VkExtensionProperties> extensions(count);
+        if (vkEnumerateDeviceExtensionProperties(physicalDevices[index], nullptr, &count, extensions.data()) != VK_SUCCESS) {
+            continue;
+        }
+        const auto supports = [&extensions](const char* name) {
+            return std::any_of(extensions.begin(), extensions.end(), [name](const VkExtensionProperties& ext) {
+                return std::strcmp(name, ext.extensionName) == 0;
+            });
+        };
+        if (!supports(VK_KHR_SWAPCHAIN_EXTENSION_NAME) ||
+            !std::all_of(m_AppDeviceExtensions.begin(), m_AppDeviceExtensions.end(), supports)) {
+            continue;
+        }
 
-	m_Device->SetPhysicalDeviceFeatures(m_PhysicalDeviceFeatures2);
-
-    m_Device->InitGPU(deviceIndex);
+        auto candidate = std::make_shared<VulkanDevice>(physicalDevices[index]);
+        const bool discrete = candidate->QueryGPU(index);
+        if (m_GPUAssisted && candidate->GetDeviceProperties().apiVersion < VK_MAKE_VERSION(1, 2, 0)) {
+            continue;
+        }
+        if (!m_Device || discrete) {
+            m_Device = candidate;
+            deviceIndex = static_cast<int32>(index);
+        }
+        if (discrete) {
+            break;
+        }
+    }
+    if (!m_Device) {
+        std::fprintf(stderr, "[Demo] No compatible Vulkan device. Required extensions:");
+        for (const char* name : m_AppDeviceExtensions) {
+            std::fprintf(stderr, " %s", name);
+        }
+        std::fprintf(stderr, "\n");
+        return;
+    }
+    std::fprintf(stderr, "[Demo] device=%s\n", m_Device->GetDeviceProperties().deviceName);
+    for (const char* name : m_AppDeviceExtensions) {
+        m_Device->AddAppDeviceExtensions(name);
+    }
+    m_Device->SetPhysicalDeviceFeatures(m_PhysicalDeviceFeatures2);
+    m_Device->InitGPU(deviceIndex, m_GPUAssisted);
 }
