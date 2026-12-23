@@ -2,10 +2,6 @@
 
 #include "Common/Common.h"
 
-#if defined (PF_MAX)
-#undef PF_MAX
-#endif
-
 enum PixelFormat
 {
     PF_Unknown = 0,
@@ -75,7 +71,7 @@ enum PixelFormat
     PF_PLATFORM_HDR_0 = 64,
     PF_PLATFORM_HDR_1 = 65,
     PF_PLATFORM_HDR_2 = 66,
-    PF_MAX = PF_PLATFORM_HDR_2 + 1,
+    PF_Count = PF_PLATFORM_HDR_2 + 1,
 };
 
 #define FOREACH_ENUM_EPIXELFORMAT(op) \
@@ -158,4 +154,4 @@ struct PixelFormatInfo
     PixelFormat pixelFormat;
 };
 
-extern PixelFormatInfo G_PixelFormats[PF_MAX];
+extern PixelFormatInfo G_PixelFormats[PF_Count];

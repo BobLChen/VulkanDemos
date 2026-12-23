@@ -113,7 +113,7 @@ private:
     
     void SetComponentMapping(PixelFormat format, VkComponentSwizzle r, VkComponentSwizzle g, VkComponentSwizzle b, VkComponentSwizzle a);
     
-    void GetDeviceExtensionsAndLayers(std::vector<const char*>& outDeviceExtensions, std::vector<const char*>& outDeviceLayers, bool& bOutDebugMarkers);
+    void GetDeviceExtensions(std::vector<const char*>& outDeviceExtensions);
     
     void SetupFormats();
     
@@ -127,9 +127,9 @@ private:
     VkPhysicalDeviceFeatures                m_PhysicalDeviceFeatures;
     std::vector<VkQueueFamilyProperties>    m_QueueFamilyProps;
     
-    VkFormatProperties                      m_FormatProperties[PF_MAX];
+    VkFormatProperties                      m_FormatProperties[PF_Count];
     std::map<VkFormat, VkFormatProperties>  m_ExtensionFormatProperties;
-	VkComponentMapping                      m_PixelFormatComponentMapping[PF_MAX];
+	VkComponentMapping                      m_PixelFormatComponentMapping[PF_Count];
 
     std::shared_ptr<VulkanQueue>            m_GfxQueue;
     std::shared_ptr<VulkanQueue>            m_ComputeQueue;

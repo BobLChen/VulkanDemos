@@ -29,10 +29,8 @@ VulkanDevice::~VulkanDevice()
 
 void VulkanDevice::CreateDevice()
 {
-	bool debugMarkersFound = false;
 	std::vector<const char*> deviceExtensions;
-	std::vector<const char*> validationLayers;
-	GetDeviceExtensionsAndLayers(deviceExtensions, validationLayers, debugMarkersFound);
+	GetDeviceExtensions(deviceExtensions);
 
 	if (m_AppDeviceExtensions.size() > 0)
 	{
@@ -48,8 +46,6 @@ void VulkanDevice::CreateDevice()
     ZeroVulkanStruct(deviceInfo, VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO);
 	deviceInfo.enabledExtensionCount   = uint32_t(deviceExtensions.size());
 	deviceInfo.ppEnabledExtensionNames = deviceExtensions.data();
-	deviceInfo.enabledLayerCount       = uint32_t(validationLayers.size());
-	deviceInfo.ppEnabledLayerNames     = validationLayers.data();
 
 	if (m_PhysicalDeviceFeatures2) {
 		deviceInfo.pNext            = m_PhysicalDeviceFeatures2;
@@ -64,7 +60,7 @@ void VulkanDevice::CreateDevice()
     
 	std::vector<VkDeviceQueueCreateInfo> queueFamilyInfos;
 	
-	uint32 numPriorities 		   = 0;
+	const float queuePriority = 1.0f;
 	int32 gfxQueueFamilyIndex 	   = -1;
 	int32 computeQueueFamilyIndex  = -1;
 	int32 transferQueueFamilyIndex = -1;
@@ -127,25 +123,13 @@ void VulkanDevice::CreateDevice()
 		VkDeviceQueueCreateInfo currQueue;
         ZeroVulkanStruct(currQueue, VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO);
 		currQueue.queueFamilyIndex = familyIndex;
-		currQueue.queueCount       = currProps.queueCount;
-		numPriorities             += currProps.queueCount;
+		currQueue.queueCount       = 1;
+		currQueue.pQueuePriorities = &queuePriority;
 		queueFamilyInfos.push_back(currQueue);
         
-		MLOG("Initializing Queue Family %d: %d queues%s", familyIndex,  currProps.queueCount, GetQueueInfoString(currProps).c_str());
+		MLOG("Initializing Queue Family %d: %d queue%s", familyIndex, currQueue.queueCount, GetQueueInfoString(currProps).c_str());
 	}
     
-	std::vector<float> queuePriorities(numPriorities);
-	float* CurrentPriority = queuePriorities.data();
-	for (int32 index = 0; index < queueFamilyInfos.size(); ++index)
-	{
-		VkDeviceQueueCreateInfo& currQueue = queueFamilyInfos[index];
-		currQueue.pQueuePriorities = CurrentPriority;
-		const VkQueueFamilyProperties& currProps = m_QueueFamilyProps[currQueue.queueFamilyIndex];
-		for (int32 queueIndex = 0; queueIndex < (int32)currProps.queueCount; ++queueIndex) {
-			*CurrentPriority++ = 1.0f;
-		}
-	}
-
 	deviceInfo.queueCreateInfoCount = uint32_t(queueFamilyInfos.size());
 	deviceInfo.pQueueCreateInfos    = queueFamilyInfos.data();
 	
@@ -171,14 +155,14 @@ void VulkanDevice::CreateDevice()
 
 void VulkanDevice::SetupFormats()
 {
-	for (uint32 index = 0; index < PF_MAX; ++index)
+	for (uint32 index = 0; index < PF_Count; ++index)
 	{
 		const VkFormat format = (VkFormat)index;
-		memset(&m_FormatProperties[index], 0, sizeof(VkFormat));
+		m_FormatProperties[index] = {};
 		vkGetPhysicalDeviceFormatProperties(m_PhysicalDevice, format, &m_FormatProperties[index]);
 	}
     
-	for (int32 index = 0; index < PF_MAX; ++index)
+	for (int32 index = 0; index < PF_Count; ++index)
 	{
 		G_PixelFormats[index].platformFormat = VK_FORMAT_UNDEFINED;
 		G_PixelFormats[index].supported = false;
@@ -439,7 +423,7 @@ bool VulkanDevice::IsFormatSupported(VkFormat format)
 		return (prop.bufferFeatures != 0) || (prop.linearTilingFeatures != 0) || (prop.optimalTilingFeatures != 0);
 	};
 
-	if (format >= 0 && format < PF_MAX)
+	if (format >= 0 && format < PF_Count)
 	{
 		const VkFormatProperties& prop = m_FormatProperties[format];
 		return ArePropertiesSupported(prop);

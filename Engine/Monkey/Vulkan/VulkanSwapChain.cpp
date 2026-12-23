@@ -67,7 +67,7 @@ VulkanSwapChain::VulkanSwapChain(VkInstance instance, std::shared_ptr<VulkanDevi
 	{
 		for (int32 index = 0; index < formats.size(); ++index)
 		{
-			for (int32 pfIndex = 0; pfIndex < PF_MAX; ++pfIndex)
+			for (int32 pfIndex = 0; pfIndex < PF_Count; ++pfIndex)
 			{
 				if (formats[index].format == G_PixelFormats[pfIndex].platformFormat)
 				{

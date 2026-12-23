@@ -41,31 +41,6 @@ static const char* G_ValidationLayersInstance[] =
 	nullptr
 };
 
-static const char* G_ValidationLayersDevice[] =
-{
-#if PLATFORM_WINDOWS
-	"VK_LAYER_KHRONOS_validation",
-#elif PLATFORM_IOS
-    "MoltenVK",
-#elif PLATFORM_MAC
-    "VK_LAYER_LUNARG_standard_validation",
-    "VK_LAYER_GOOGLE_unique_objects",
-    "VK_LAYER_GOOGLE_threading",
-    "VK_LAYER_LUNARG_core_validation",
-    "VK_LAYER_LUNARG_parameter_validation",
-    "VK_LAYER_LUNARG_object_tracker",
-#elif PLATFORM_ANDROID
-	"VK_LAYER_GOOGLE_threading",
-	"VK_LAYER_LUNARG_parameter_validation",
-	"VK_LAYER_LUNARG_object_tracker",
-	"VK_LAYER_LUNARG_core_validation",
-	"VK_LAYER_GOOGLE_unique_objects",
-#elif PLATFORM_LINUX
-	"VK_LAYER_KHRONOS_validation",
-#endif
-	nullptr
-};
-
 static const char* G_InstanceExtensions[] =
 {
 #if PLATFORM_WINDOWS
@@ -285,86 +260,14 @@ void VulkanRHI::GetInstanceLayersAndExtensions(std::vector<const char*>& outInst
 	}
 }
 
-void VulkanDevice::GetDeviceExtensionsAndLayers(std::vector<const char*>& outDeviceExtensions, std::vector<const char*>& outDeviceLayers, bool& bOutDebugMarkers)
+void VulkanDevice::GetDeviceExtensions(std::vector<const char*>& outDeviceExtensions)
 {
-    bOutDebugMarkers = false;
-    
-    uint32 count = 0;
-    vkEnumerateDeviceLayerProperties(m_PhysicalDevice, &count, nullptr);
-    std::vector<VkLayerProperties> properties(count);
-    vkEnumerateDeviceLayerProperties(m_PhysicalDevice, &count, properties.data());
-    
-    std::vector<VulkanLayerExtension> deviceLayerExtensions(count + 1);
-    for (int32 index = 1; index < deviceLayerExtensions.size(); ++index) {
-        deviceLayerExtensions[index].layerProps = properties[index - 1];
-    }
-    
-    std::vector<std::string> foundUniqueLayers;
-    std::vector<std::string> foundUniqueExtensions;
-    for (int32 index = 0; index < deviceLayerExtensions.size(); ++index)
-    {
-        if (index == 0) {
-            EnumerateDeviceExtensionProperties(m_PhysicalDevice, nullptr, deviceLayerExtensions[index]);
-        }
-        else {
-            StringUtils::AddUnique(foundUniqueLayers, deviceLayerExtensions[index].layerProps.layerName);
-            EnumerateDeviceExtensionProperties(m_PhysicalDevice, deviceLayerExtensions[index].layerProps.layerName, deviceLayerExtensions[index]);
-        }
-        
-        deviceLayerExtensions[index].AddUniqueExtensionNames(foundUniqueExtensions);
-    }
-    
-    for (const std::string& name : foundUniqueLayers) {
-        MLOG("- Found device layer %s", name.c_str());
-    }
-    
-    for (const std::string& name : foundUniqueExtensions) {
-        MLOG("- Found device extension %s", name.c_str());
-    }
-
-#if MONKEY_DEBUG
-    for (uint32 layerIndex = 0; G_ValidationLayersDevice[layerIndex] != nullptr; ++layerIndex)
-    {
-        bool bValidationFound = false;
-        const char* currValidationLayer = G_ValidationLayersDevice[layerIndex];
-        for (int32 index = 1; index < deviceLayerExtensions.size(); ++index)
-        {
-            if (strcmp(deviceLayerExtensions[index].layerProps.layerName, currValidationLayer) == 0)
-            {
-                bValidationFound = true;
-                outDeviceLayers.push_back(currValidationLayer);
-                break;
-            }
-        }
-        
-        if (!bValidationFound) {
-            MLOG("Unable to find Vulkan device validation layer '%s'", currValidationLayer);
-        }
-    }
-#endif
-    
+    // Instance layers also intercept device calls. Vulkan reserves device layer fields.
+    VulkanLayerExtension deviceExtensions;
+    EnumerateDeviceExtensionProperties(m_PhysicalDevice, nullptr, deviceExtensions);
     std::vector<const char*> availableExtensions;
-    for (int32 extIndex = 0; extIndex < deviceLayerExtensions[0].extensionProps.size(); ++extIndex) {
-        availableExtensions.push_back(deviceLayerExtensions[0].extensionProps[extIndex].extensionName);
-    }
-    
-    for (int32 layerIndex = 0; layerIndex < outDeviceLayers.size(); ++layerIndex)
-    {
-        int32 findLayerIndex;
-        for (findLayerIndex = 1; findLayerIndex < deviceLayerExtensions.size(); ++findLayerIndex)
-        {
-            if (strcmp(deviceLayerExtensions[findLayerIndex].layerProps.layerName, outDeviceLayers[layerIndex]) == 0) {
-                break;
-            }
-        }
-        
-        if (findLayerIndex < deviceLayerExtensions.size()) {
-            deviceLayerExtensions[findLayerIndex].AddUniqueExtensionNames(availableExtensions);
-        }
-    }
-    
-    TrimDuplicates(availableExtensions);
-    
+    deviceExtensions.AddUniqueExtensionNames(availableExtensions);
+
     auto ListContains = [](const std::vector<const char*>& arr, const char* name) -> bool
     {
         for (const char* element : arr)
@@ -383,7 +286,6 @@ void VulkanDevice::GetDeviceExtensionsAndLayers(std::vector<const char*>& outDev
         if (ListContains(availableExtensions, platformExtension))
         {
             outDeviceExtensions.push_back(platformExtension);
-            break;
         }
     }
     
@@ -399,14 +301,6 @@ void VulkanDevice::GetDeviceExtensionsAndLayers(std::vector<const char*>& outDev
         MLOG("Using device extensions");
         for (const char* extension : outDeviceExtensions) {
             MLOG("* %s", extension);
-        }
-    }
-    
-    if (outDeviceLayers.size() > 0)
-    {
-        MLOG("Using device layers");
-        for (const char* layer : outDeviceLayers) {
-            MLOG("* %s", layer);
         }
     }
 }

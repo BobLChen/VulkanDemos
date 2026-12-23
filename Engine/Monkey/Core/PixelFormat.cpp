@@ -1,6 +1,6 @@
 ﻿#include "PixelFormat.h"
 
-PixelFormatInfo G_PixelFormats[PF_MAX] =
+PixelFormatInfo G_PixelFormats[PF_Count] =
 {
     // Name					BlockSizeX	BlockSizeY	BlockSizeZ	BlockBytes	NumComponents	PlatformFormat	Supported		Format
     { ("unknown"),          0,          0,          0,          0,          0,              0,              0,              PF_Unknown          },
