@@ -12,47 +12,51 @@ Windows · NVIDIA GeForce RTX 4080 · `Mint`
 
 图像和缓冲区的描述符可以编码在同一段资源堆中。着色器按描述符类型和数组下标解释地址，因此必须把图像占用的字节数换算成缓冲描述符的槽数。只要事先写好三种样式，切换颜色与花瓣数时就只需传递一个索引。
 
+**设备准备**　对照 [83 号](../83_DescriptorBuffer/README.md)按偏移选择记录的做法。这里启用 `descriptorHeap` 和 `shaderUntypedPointers`，沿着堆基址、记录步幅和着色器收到的索引计算目标位置。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L19) → [查询和启用特性](Demo.cpp#L22-L66) → [准备资源](Demo.cpp#L68-L123) → [录制命令](Demo.cpp#L125-L137)
+
 ## 实现步骤
 
 ### 1. 申请堆访问能力
 
-本例使用核心 1.4、无类型指针、维护特性、缓冲区设备地址和描述符堆。创建管线和分配内存时都要用到这套能力，不能只改着色器声明。 [Demo.cpp · L13–21](Demo.cpp#L13-L21)
+本例使用核心 1.4、无类型指针、维护特性、缓冲区设备地址和描述符堆。创建管线和分配内存时都要用到这套能力，不能只改着色器声明。 [Demo.cpp · L22–66](Demo.cpp#L22-L66)
 
 ### 2. 计算有效区长度
 
-令缓冲描述符大小为步幅。图像占用槽数向上取整得到 `first`，再为三种样式保留三槽。将有效区末尾对齐后，额外留出设备要求的保留区。 [Demo.cpp · L36–40](Demo.cpp#L36-L40)
+令缓冲描述符大小为步幅。图像占用槽数向上取整得到 `first`，再为三种样式保留三槽。将有效区末尾对齐后，额外留出设备要求的保留区。 [Demo.cpp · L72–76](Demo.cpp#L72-L76)
 
 ```cpp
 const auto align = limits.resourceHeapAlignment;
 const auto stride = limits.bufferDescriptorSize;
-const auto first = (limits.imageDescriptorSize+stride-1) / stride;
-const auto used = ((first+3)*stride + align-1) & ~(align-1);
+const auto first = (limits.imageDescriptorSize + stride - 1) / stride;
+const auto used = ((first + 3) * stride + align - 1) & ~(align - 1);
 const auto length = used + limits.minResourceHeapReservedRange;
 ```
 
 ### 3. 对齐两种地址
 
-多分配最多一个对齐单位减一的空间，向上对齐 GPU 起始地址。把相同的位移加到 CPU 映射指针上，保证主机写的位置与 GPU 绑定的位置一致。 [Demo.cpp · L41–47](Demo.cpp#L41-L47)
+多分配最多一个对齐单位减一的空间，向上对齐 GPU 起始地址。把相同的位移加到 CPU 映射指针上，保证主机写的位置与 GPU 绑定的位置一致。 [Demo.cpp · L77–83](Demo.cpp#L77-L83)
 
 ### 4. 编码四条资源记录
 
-在堆首写入画布的二维存储图像描述符。另建三块 16 字节参数缓冲，前三个浮点数是颜色，第四个控制角向频率。调用 `vkWriteResourceDescriptorsEXT` 将各自的地址范围编码到目标槽。 [Demo.cpp · L49–71](Demo.cpp#L49-L71)
+在堆首写入画布的二维存储图像描述符。另建三块 16 字节参数缓冲，前三个浮点数是颜色，第四个控制角向频率。调用 `vkWriteResourceDescriptorsEXT` 将各自的地址范围编码到目标槽。 [Demo.cpp · L85–108](Demo.cpp#L85-L108)
 
 ### 5. 绑定并选择样式
 
-用堆管线标志和空管线布局创建计算管线。绑定资源堆后，先把所选槽号作为浮点数存入 `data[0]`，再用 `vkCmdPushDataEXT` 推送整份参数。 [Demo.cpp · L75–89](Demo.cpp#L75-L89)
+用堆管线标志和空管线布局创建计算管线。绑定资源堆后，先把所选槽号作为浮点数存入 `data[0]`，再用 `vkCmdPushDataEXT` 推送整份参数。 [Demo.cpp · L112–135](Demo.cpp#L112-L135)
 
 ### 6. 按类型解释下标
 
-从 `styles` 取样式，把极角乘上第四个分量，再用径向扰动生成花形。输出始终写入 `outputs[0]`，所以切换模式只影响输入的缓冲描述符。 [Heap.comp · L19–24](../assets/shaders/120_DescriptorHeap/Heap.comp#L19-L24)
+从 `styles` 取样式，把极角乘上第四个分量，再用径向扰动生成花形。输出始终写入 `outputs[0]`，所以切换模式只影响输入的缓冲描述符。 [Heap.comp · L29–34](../assets/shaders/120_DescriptorHeap/Heap.comp#L29-L34)
 
 ```glsl
-vec4 style=styles[int(pc.data.x)].palette;
-float w=atan(p.y,p.x), r=length(p);
-float bands=cos(w*style.w+pc.time*1.4+sin(22.*r)*pc.value*3.);
-float d=abs(r-.28-bands*.095);
-vec3 rgb=vec3(.01,.025,.071)+style.rgb*(.055/(.04+d)+.24*exp(-2.*r)*cos(d*148.));
-imageStore(outputs[0],xy,vec4(rgb,1));
+vec4 style = styles[int(pc.data.x)].palette;
+float w = atan(p.y, p.x), r = length(p);
+float bands = cos(w * style.w + pc.time * 1.4 + sin(22. * r) * pc.value * 3.);
+float d = abs(r - .28 - bands * .095);
+vec3 rgb = vec3(.01, .025, .071) + style.rgb * (.055 / (.04 + d) + .24 * exp(-2. * r) * cos(d * 148.));
+imageStore(outputs[0], xy, vec4(rgb, 1));
 ```
 
 ## 动手验证

@@ -12,52 +12,58 @@ Windows · NVIDIA GeForce RTX 4080 · `Regular`
 
 一次延迟测量需要把不同阶段的事件归到同一帧。程序用递增编号关联驱动唤醒、模拟标记、绘制提交和最终呈现。低延迟模式影响 CPU 开始下一段工作的时机，成对呈现影响提交节奏。能否量化延迟，还取决于驱动是否返回带时间戳的记录。
 
+**设备准备**　从 `presentId` 找到各阶段共用的帧号。再对照 `timelineSemaphore` 与 `presentMetering`，分清 CPU 何时可以继续和呈现节奏怎样设置。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L27) → [查询和启用特性](Demo.cpp#L30-L74) → [准备资源](Demo.cpp#L84-L108) → [录制命令](Demo.cpp#L110-L165)
+
 ## 实现步骤
 
 ### 1. 启用交换链功能
 
-申请时间线信号量、呈现编号、低延迟和节奏配置功能。将低延迟创建信息接到现有交换链创建链上，保证后续操作使用同一条交换链。 [Demo.cpp · L13–25](Demo.cpp#L13-L25)
+申请时间线信号量、呈现编号、低延迟和节奏配置功能。将低延迟创建信息接到现有交换链创建链上，保证后续操作使用同一条交换链。 [Demo.cpp · L10–27](Demo.cpp#L10-L27)
 
 ### 2. 准备共同的帧编号
 
-标记函数同时填写编号和阶段。创建时间线信号量，将呈现编号指针指向 `serial`，并设定每批两个呈现。这样等待值和时间报告可以按同一编号追踪。 [Demo.cpp · L43–63](Demo.cpp#L43-L63)
+标记函数同时填写编号和阶段。创建时间线信号量，将呈现编号指针指向 `m_Serial`，并设定每批两个呈现。这样等待值和时间报告可以按同一编号追踪。 [Demo.cpp · L76–104](Demo.cpp#L76-L104)
 
 ### 3. 等待驱动唤醒
 
-递增编号，只在档位变化时设置低延迟开关。低延迟档把时间线信号量与目标值交给驱动，再在主机端等待该值。等待成功后才进入模拟标记区间。 [Demo.cpp · L68–85](Demo.cpp#L68-L85)
+递增编号，只在档位变化时设置低延迟开关。低延迟档把时间线信号量与目标值交给驱动，再在主机端等待该值。等待成功后才进入模拟标记区间。 [Demo.cpp · L112–131](Demo.cpp#L112-L131)
 
 ### 4. 只在批次开头附加配置
 
-每帧先清空编号结构的后继指针。到了新批次才挂上节奏配置，再把下一次允许配置的编号向前移动两帧。连续停留在第三档才能清楚观察这个规律。 [Demo.cpp · L86–92](Demo.cpp#L86-L92)
+每帧先清空编号结构的后继指针。到了新批次才挂上节奏配置，再把下一次允许配置的编号向前移动两帧。连续停留在第三档才能清楚观察这个规律。 [Demo.cpp · L132–139](Demo.cpp#L132-L139)
 
 ```cpp
 Mark(VK_LATENCY_MARKER_SIMULATION_START_NV);
-id.pNext=nullptr;
-if (mode==2 && serial>=nextBatch) {
-    batch.presentConfigFeedback=0;
-    id.pNext=&batch;
-    nextBatch=serial+batch.numFramesPerBatch;
+m_Id.pNext = nullptr;
+if (m_Mode == 2 && m_Serial >= m_NextBatch)
+{
+    m_Batch.presentConfigFeedback = 0;
+    m_Id.pNext = &m_Batch;
+    m_NextBatch = m_Serial + m_Batch.numFramesPerBatch;
 }
 ```
 
 ### 5. 标出模拟与提交边界
 
-挂好呈现信息后结束模拟标记，录制图形命令。提交开始标记在录制末尾，结束标记放在呈现后的回调。理解这些位置有助于解释标记实际包围了哪些代码。 [Demo.cpp · L93–103](Demo.cpp#L93-L103)
+挂好呈现信息后结束模拟标记，录制图形命令。提交开始标记在录制末尾，结束标记放在呈现后的回调。理解这些位置有助于解释标记实际包围了哪些代码。 [Demo.cpp · L140–169](Demo.cpp#L140-L169)
 
 ### 6. 按数量取回报告
 
-先向驱动查询条目数，按返回值构造报告数组。非空时再执行第二次查询。界面显示帧编号和条数，普通档额外读取旧版睡眠状态。 [Demo.cpp · L105–113](Demo.cpp#L105-L113)
+先向驱动查询条目数，按返回值构造报告数组。非空时再执行第二次查询。界面显示帧编号和条数，普通档额外读取旧版睡眠状态。 [Demo.cpp · L171–180](Demo.cpp#L171-L180)
 
 ```cpp
-auto timings=MODERN_DEVICE(vkGetLatencyTimingsNV);
-timings(m_Device,swap,&info);
+auto timings = MODERN_DEVICE(vkGetLatencyTimingsNV);
+timings(m_Device, m_Swap, &info);
 std::vector<VkLatencyTimingsFrameReportNV> records(info.timingCount,
     {VK_STRUCTURE_TYPE_LATENCY_TIMINGS_FRAME_REPORT_NV});
-if (!records.empty()) {
-    info.pTimings=records.data();
-    timings(m_Device,swap,&info);
+if (!records.empty())
+{
+    info.pTimings = records.data();
+    timings(m_Device, m_Swap, &info);
 }
-stats="Frame "+std::to_string(serial)+" / reports "+std::to_string(info.timingCount);
+m_Stats = "Frame " + std::to_string(m_Serial) + " / reports " + std::to_string(info.timingCount);
 ```
 
 ## 动手验证

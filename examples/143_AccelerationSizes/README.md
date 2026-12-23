@@ -12,44 +12,48 @@ Windows · NVIDIA GeForce RTX 4080 · `Triangle clusters`
 
 给定几何或实例数量，驱动可以在创建加速结构前返回目标空间和构建暂存空间。三种请求中的 n 分别代表待生成的三角形簇数、待组织的簇数和待分区的实例数。先统一计数口径，才能理解量级和分组带来的变化。
 
+**设备准备**　对照 `clusterAccelerationStructure` 与 `partitionedAccelerationStructure`，先确定各次查询的计数单位。这里止于空间估算，不能据此推断实际构建耗时。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L21) → [查询和启用特性](Demo.cpp#L24-L77) → [准备资源](Demo.cpp#L79-L100) → [录制命令](Demo.cpp#L149-L185)
+
 ## 实现步骤
 
 ### 1. 限制每组输入规模
 
-取设备支持值与 64 的较小者作为每簇的三角形及顶点上限。最大实验有 4096 个实例，每 64 个一组，因此要求至少支持 64 个分区。 [Demo.cpp · L32–40](Demo.cpp#L32-L40)
+取设备支持值与 64 的较小者作为每簇的三角形及顶点上限。最大实验有 4096 个实例，每 64 个一组，因此要求至少支持 64 个分区。 [Demo.cpp · L81–96](Demo.cpp#L81-L96)
 
 ### 2. 描述三角形簇
 
-选择构建三角形簇操作，指定三分量单精度顶点，每簇最多包含一类几何。总三角形和顶点上限分别由 n 乘上各自的单簇上限得到。 [Demo.cpp · L60–69](Demo.cpp#L60-L69)
+选择构建三角形簇操作，指定三分量单精度顶点，每簇最多包含一类几何。总三角形和顶点上限分别由 n 乘上各自的单簇上限得到。 [Demo.cpp · L124–134](Demo.cpp#L124-L134)
 
 ### 3. 计算底层结构数量
 
-切到由多个簇组成的底层结构时，总簇数仍为 n，每个底层结构最多装 64 个簇，因此输出结构数为 n/64。与上一档共用簇构建尺寸查询入口。 [Demo.cpp · L71–77](Demo.cpp#L71-L77)
+切到由多个簇组成的底层结构时，总簇数仍为 n，每个底层结构最多装 64 个簇，因此输出结构数为 n/64。与上一档共用簇构建尺寸查询入口。 [Demo.cpp · L138–144](Demo.cpp#L138-L144)
 
 ### 4. 切换到分区顶层结构
 
-将 n 解释为实例数量，设每个分区容纳 64 个实例，分区数为 n/64。该分支使用另一套查询接口，返回值仍能填入通用的尺寸结构。 [Demo.cpp · L49–52](Demo.cpp#L49-L52)
+将 n 解释为实例数量，设每个分区容纳 64 个实例，分区数为 n/64。该分支使用另一套查询接口，返回值仍能填入通用的尺寸结构。 [Demo.cpp · L110–113](Demo.cpp#L110-L113)
 
 ```cpp
-scene.instanceCount=n;
-scene.maxInstancePerPartitionCount=64;
-scene.partitionCount=n/64;
-MODERN_DEVICE(vkGetPartitionedAccelerationStructuresBuildSizesNV)(m_Device,&scene,&sizes);
+scene.instanceCount = n;
+scene.maxInstancePerPartitionCount = 64;
+scene.partitionCount = n / 64;
+MODERN_DEVICE(vkGetPartitionedAccelerationStructuresBuildSizesNV)(m_Device, &scene, &sizes);
 ```
 
 ### 5. 对每个模式单独定标
 
-由滑块产生 64 到 4096 的二次幂序列。每帧同时查询当前数量与 4096 项的需求。用最大规模的结构和暂存空间之和作分母，界面上的 KB 数值只统计当前目标结构。 [Demo.cpp · L84–94](Demo.cpp#L84-L94)
+由滑块产生 64 到 4096 的二次幂序列。每帧同时查询当前数量与 4096 项的需求。用最大规模的结构和暂存空间之和作分母，界面上的 KB 数值只统计当前目标结构。 [Demo.cpp · L151–164](Demo.cpp#L151-L164)
 
 ### 6. 解读三条横条
 
-第一行绿色对应结构大小，第二行橙色对应暂存大小，第三行蓝色对应项目数占 4096 的比例。片元用横坐标与三项比例分别比较，绘出亮暗分段。 [Budget.frag · L16–19](../assets/shaders/143_AccelerationSizes/Budget.frag#L16-L19)
+第一行绿色对应结构大小，第二行橙色对应暂存大小，第三行蓝色对应项目数占 4096 的比例。片元用横坐标与三项比例分别比较，绘出亮暗分段。 [Budget.frag · L20–23](../assets/shaders/143_AccelerationSizes/Budget.frag#L20-L23)
 
 ```glsl
-int row=int(3.*p.y);
-vec3 c=row==0?vec3(.09,.83,.69):row==1?vec3(1.,.55,.21):vec3(.35,.57,1.);
-float mask=step(abs(fract(3.*p.y)-.5),.32)*step(.095,fract(48.*p.x));
-ink+=mask*c*(.16+.84*step(p.x,pc.data[row]));
+int row = int(3. * p.y);
+vec3 c = row == 0 ? vec3(.09, .83, .69) : row == 1 ? vec3(1., .55, .21) : vec3(.35, .57, 1.);
+float mask = step(abs(fract(3. * p.y) - .5), .32) * step(.095, fract(48. * p.x));
+ink += mask * c * (.16 + .84 * step(p.x, pc.data[row]));
 ```
 
 ## 动手验证

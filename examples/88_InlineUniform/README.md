@@ -27,15 +27,32 @@ python tools/validate.py --only 88 --exercise --frames 7 --logs build/validation
 
 常见的常量缓冲描述符保存资源引用。内联常量块直接把少量字节存在描述符集中，着色器仍按常量块读取。本例只传一个暗色和一个亮色，两组四分量浮点数一共 32 字节，正好适合用更新模板一次覆盖。
 
+**设备准备**　`inlineUniformBlock` 允许将常量直接放在描述符中。对照布局、池和写入操作，跟踪同一段常量占多少字节。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L9-L16) → [查询和启用特性](Demo.cpp#L19-L40) → [准备资源](Demo.cpp#L42-L96) → [录制命令](Demo.cpp#L98-L127)
+
 ## 实现步骤
 
 ### 1. 同时预算字节与绑定数
 
-布局里的 32 表示字节数。池里的 32 也是字节容量，另一个结构中的 `maxInlineUniformBlockBindings` 才表示允许多少个内联块绑定。这里的预算为一套集合、一个绑定、32 字节。 [Demo.cpp · L23–31](Demo.cpp#L23-L31)
+布局里的 32 表示字节数。池里的 32 也是字节容量，另一个结构中的 `maxInlineUniformBlockBindings` 才表示允许多少个内联块绑定。这里的预算为一套集合、一个绑定、32 字节。 [Demo.cpp · L44–65](Demo.cpp#L44-L65)
 
 ```cpp
-auto set = SetLayout({{0, VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK, 32, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}});
-VkDescriptorPoolInlineUniformBlockCreateInfo blocks{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_INLINE_UNIFORM_BLOCK_CREATE_INFO};
+const VkDescriptorSetLayoutBinding descriptorBindings[] = {
+    {0, VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK, 32, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
+VkDescriptorSetLayoutCreateInfo layoutInfo = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+layoutInfo.bindingCount = 1;
+layoutInfo.pBindings = descriptorBindings;
+VkDescriptorSetLayout set = VK_NULL_HANDLE;
+MODERN_CHECK(vkCreateDescriptorSetLayout(m_Device, &layoutInfo, nullptr, &set));
+Defer(
+    [this, set]()
+    {
+        vkDestroyDescriptorSetLayout(m_Device, set, nullptr);
+    });
+
+VkDescriptorPoolInlineUniformBlockCreateInfo blocks{
+    VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_INLINE_UNIFORM_BLOCK_CREATE_INFO};
 blocks.maxInlineUniformBlockBindings = 1;
 VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK, 32};
 VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, &blocks};
@@ -47,11 +64,11 @@ MODERN_CHECK(vkCreateDescriptorPool(m_Device, &poolInfo, nullptr, &pool));
 
 ### 2. 分配集合
 
-从刚才创建的池中按相同布局分配 `table`。此时已经有保存内联数据的地方，无需另建常量缓冲或映射相应内存。 [Demo.cpp · L33–37](Demo.cpp#L33-L37)
+从刚才创建的池中按相同布局分配 `m_Table`。此时已经有保存内联数据的地方，无需另建常量缓冲或映射相应内存。 [Demo.cpp · L71–75](Demo.cpp#L71-L75)
 
 ### 3. 固定更新规则
 
-模板条目选中绑定 0、目标起点 0、长度 32，输入数据从偏移 0 开始。把模板与目标布局关联起来。后续切换主题就只需要提供新的数据地址。 [Demo.cpp · L38–43](Demo.cpp#L38-L43)
+模板条目选中绑定 0、目标起点 0、长度 32，输入数据从偏移 0 开始。把模板与目标布局关联起来。后续切换主题就只需要提供新的数据地址。 [Demo.cpp · L76–81](Demo.cpp#L76-L81)
 
 ```cpp
 VkDescriptorUpdateTemplateEntry entry{0, 0, 32, VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK, 0, 1};
@@ -59,16 +76,16 @@ VkDescriptorUpdateTemplateCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_UPDATE_TE
 info.descriptorUpdateEntryCount = 1;
 info.pDescriptorUpdateEntries = &entry;
 info.descriptorSetLayout = set;
-MODERN_CHECK(MODERN_DEVICE(vkCreateDescriptorUpdateTemplate)(m_Device, &info, nullptr, &update));
+MODERN_CHECK(MODERN_DEVICE(vkCreateDescriptorUpdateTemplate)(m_Device, &info, nullptr, &m_Update));
 ```
 
 ### 4. 选择一行颜色
 
-每行 8 个浮点数，前四个是暗色，后四个是亮色。`vkUpdateDescriptorSetWithTemplate` 在绘制前将整行写入集合。绘制时仍通过普通集合绑定接口让片元阶段访问它。 [Demo.cpp · L51–59](Demo.cpp#L51-L59)
+每行 8 个浮点数，前四个是暗色，后四个是亮色。`vkUpdateDescriptorSetWithTemplate` 在绘制前将整行写入集合。绘制时仍通过普通集合绑定接口让片元阶段访问它。 [Demo.cpp · L100–126](Demo.cpp#L100-L126)
 
 ### 5. 解释画面上的颜色变化
 
-五轮正弦扰动改变渐变坐标，着色器再用这个坐标插值两端颜色。日轮和地面遮挡在插值后计算，因而切换色表时山脊形状可以保持不变。 [Cloud.frag · L11–22](../assets/shaders/88_InlineUniform/Cloud.frag#L11-L22)
+五轮正弦扰动改变渐变坐标，着色器再用这个坐标插值两端颜色。日轮和地面遮挡在插值后计算，因而切换色表时山脊形状可以保持不变。 [Cloud.frag · L13–31](../assets/shaders/88_InlineUniform/Cloud.frag#L13-L31)
 
 ## 动手验证
 

@@ -27,43 +27,48 @@ python tools/validate_examples.py --only 142 --predecessor --exercise --frames 7
 
 一块三角形表面可以预先记录哪些微小区域允许射线穿过。每细分一级，微三角形数量乘四。第三级得到 64 个区域，两态格式每区只需要一个比特。把它挂到几何上后，遍历阶段即可处理空洞，最近命中着色器只负责给实际命中点着色。
 
+**设备准备**　用 `--predecessor` 对照 EXT 与 KHR 两条路径。两边都检查 `micromap`，KHR 路径还会启用 `deviceAddressCommands`。然后追踪微映射怎样挂到三角形数据上。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L11-L37) → [查询和启用特性](Demo.cpp#L40-L158) → [准备资源](Demo.cpp#L290-L295) → [录制命令](Demo.cpp#L358-L367)
+
 ## 实现步骤
 
 ### 1. 选择构建接口
 
-默认路径开启 KHR 设备地址命令和不透明度微映射。传入 `--predecessor` 时改用 EXT 的独立微映射对象。两条路径复用同一组掩码和场景，适合在同一设备上比较。 [Demo.cpp · L13–25](Demo.cpp#L13-L25)
+默认路径开启 KHR 设备地址命令和不透明度微映射。传入 `--predecessor` 时改用 EXT 的独立微映射对象。两条路径复用同一组掩码和场景，适合在同一设备上比较。 [Demo.cpp · L11–37](Demo.cpp#L11-L37)
 
 ### 2. 打包二十四个面的数据
 
-每个面的记录包含字节偏移、细分等级和两态格式。一个面使用两个 32 位字，第二个字为第一个字逐位取反。奇偶面使用不同花纹，但每个面都恰好有 32 位为 1。 [Demo.cpp · L91–99](Demo.cpp#L91-L99)
+每个面的记录包含字节偏移、细分等级和两态格式。一个面使用两个 32 位字，第二个字为第一个字逐位取反。奇偶面使用不同花纹，但每个面都恰好有 32 位为 1。 [Demo.cpp · L221–230](Demo.cpp#L221-L230)
 
 ```cpp
-constexpr uint32 count=24;
+constexpr uint32 count = 24;
 VkMicromapTriangleKHR triangles[count]{};
-uint32 bits[count*2]{};
-for (uint32 i=0;i<count;++i) {
+uint32 bits[count * 2]{};
+for (uint32 i = 0; i < count; ++i)
+{
     // Level 3 gives 64 one-bit microtriangles, or 8 bytes per face.
-    triangles[i]={8*i,3,VK_OPACITY_MICROMAP_FORMAT_2_STATE_KHR};
-    bits[2*i]=i%2 ? 0x3c3cc3c3u : 0xf0f00f0fu;
-    bits[2*i+1]=~bits[2*i];
+    triangles[i] = {8 * i, 3, VK_OPACITY_MICROMAP_FORMAT_2_STATE_KHR};
+    bits[2 * i] = i % 2 ? 0x3c3cc3c3u : 0xf0f00f0fu;
+    bits[2 * i + 1] = ~bits[2 * i];
 }
 ```
 
 ### 3. 上传并对齐
 
-多留 127 字节，将设备地址向上对齐到 128 字节边界。把相同的位移加到映射指针再复制。掩码与三角形记录分别上传，各自满足起点对齐要求。 [Demo.cpp · L40–48](Demo.cpp#L40-L48)
+多留 127 字节，将设备地址向上对齐到 128 字节边界。把相同的位移加到映射指针再复制。掩码与三角形记录分别上传，各自满足起点对齐要求。 [Demo.cpp · L160–169](Demo.cpp#L160-L169)
 
 ### 4. 建立微映射结构
 
-将使用计数、掩码地址、记录地址与记录步幅写入几何数据。指定微映射加速结构类型，查询大小后按 256 字节对齐选择存储地址，再由地址范围创建对象。 [Demo.cpp · L104–126](Demo.cpp#L104-L126)
+将使用计数、掩码地址、记录地址与记录步幅写入几何数据。指定微映射加速结构类型，查询大小后按 256 字节对齐选择存储地址，再由地址范围创建对象。 [Demo.cpp · L236–262](Demo.cpp#L236-L262)
 
 ### 5. 提交构建并建立读取依赖
 
-按设备属性对齐暂存地址，发出构建命令。用屏障将本次结构写入同步到下一次结构构建读取。随后把微映射引用接到原始三角形的扩展链上。 [Demo.cpp · L128–143](Demo.cpp#L128-L143)
+按设备属性对齐暂存地址，发出构建命令。用屏障将本次结构写入同步到下一次结构构建读取。随后把微映射引用接到原始三角形的扩展链上。 [Demo.cpp · L268–287](Demo.cpp#L268-L287)
 
 ### 6. 对照早期接口
 
-EXT 分支使用单独的大小查询、对象创建和构建命令，并把微映射写入同步到加速结构构建读取。两条路径都选择无额外索引缓冲的顺序关联方式。 [Demo.cpp · L51–86](Demo.cpp#L51-L86)
+EXT 分支使用单独的大小查询、对象创建和构建命令，并把微映射写入同步到加速结构构建读取。两条路径都选择无额外索引缓冲的顺序关联方式。 [Demo.cpp · L172–216](Demo.cpp#L172-L216)
 
 ### 7. 在底层构建前插入数据
 
@@ -76,7 +81,7 @@ const auto bottom = BuildTree(VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, g
 
 ### 8. 观察保留下来的表面
 
-通过实例号、原始图元号和重心坐标绘制三种外观。线框档描绘的是原始三角形边界，微小空洞仍由微映射决定，二者分属不同粒度。 [Facet.rchit · L21–27](../assets/shaders/142_OpacityMap/Facet.rchit#L21-L27)
+通过实例号、原始图元号和重心坐标绘制三种外观。线框档描绘的是原始三角形边界，微小空洞仍由微映射决定，二者分属不同粒度。 [Facet.rchit · L25–37](../assets/shaders/142_OpacityMap/Facet.rchit#L25-L37)
 
 ## 动手验证
 

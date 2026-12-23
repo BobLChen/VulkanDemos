@@ -16,25 +16,37 @@
 
 | 想解决的问题 | 建议顺序 |
 |---|---|
-| 一帧怎样画出来，GPU 如何知道什么时候可以读写 | [73 动态渲染与多视口构图](../../73_DynamicRendering/README.md) → [74 时间线信号量与同步 2](../../74_TimelineSubmission/README.md) → [75 按设备地址遍历 GPU 粒子链](../../75_BufferDeviceAddress/README.md) → [77 GPU 剔除与间接绘制计数](../../77_IndirectCount/README.md) |
+| 一帧怎样画出来，GPU 如何知道什么时候可以读写 | [73 动态渲染与分栏构图](../../73_DynamicRendering/README.md) → [74 时间线信号量与同步 2](../../74_TimelineSubmission/README.md) → [75 按设备地址遍历 GPU 粒子链](../../75_BufferDeviceAddress/README.md) → [77 GPU 剔除与间接绘制计数](../../77_IndirectCount/README.md) |
 | 怎样把材质、缓冲和图像交给着色器 | [76 可变长度描述符数组与非一致索引](../../76_BindlessMaterials/README.md) → [83 在显存中直接写入描述符](../../83_DescriptorBuffer/README.md) → [120 描述符堆与按索引推送数据](../../120_DescriptorHeap/README.md) → [122 可变描述符、运行时常量数组与64位索引](../../122_MutableDescriptors/README.md) |
 | 怎样比较 GPU 结果与手算值 | [115 子组协作矩阵乘加与逐元素校验](../../115_CooperativeMatrix/README.md) → [138 协作向量矩阵乘法](../../138_CooperativeVector/README.md) → [139 张量块解码与协作矩阵归约](../../139_TensorDecode/README.md) |
 | 从一次相交查询到整张光追图像 | [100 光线查询与实例级阴影](../../100_RayQueries/README.md) → [101 光追管线、着色器绑定表与位置获取](../../101_TracePipeline/README.md) → [140 快门采样与带时间的射线](../../140_MotionBlur/README.md) → [142 二态透明度微映射](../../142_OpacityMap/README.md) |
 | 视频从配置到像素还原要经过哪些步骤 | [144 四种视频解码会话](../../144_VideoDecode/README.md) → [145 三种视频编码会话与质量等级](../../145_VideoEncode/README.md) → [146 H.264 单帧编码、解码与误差图](../../146_VideoRoundTrip/README.md) |
 | 如何比较桌面和手机上的同一功能 | [97 低位宽纹理与 HDR 块压缩](../../97_TextureFormats/README.md) → [109 高通图像滤波与实际图块尺寸](../../109_BoxFilter/README.md) → [149 窗口与无窗口呈现能力](../../149_SurfaceQuery/README.md) → [150 移动片段密度图的高精度区域](../../150_DensityOffset/README.md) |
 
+## 从 72 号读到 73 号
+
+先打开 [72 号的 MeshLodDemo.cpp](../../72_MeshLOD/MeshLodDemo.cpp)，找到 `vkCmdBeginRenderPass` 和 `vkCmdEndRenderPass`。接着打开 [73 号的 Demo.cpp](../../73_DynamicRendering/Demo.cpp)，沿下表逐段读。建议在创建管线和开始渲染处各停一次，比较两个结构体分别知道哪些信息。
+
+| 顺序 | 在示例里看什么 | 读完应能回答 |
+|---|---|---|
+| 1 | [构造函数](../../73_DynamicRendering/Demo.cpp#L11-L18) 和 [EnableDeviceFeatures](../../73_DynamicRendering/Demo.cpp#L21-L40) | 为什么 API 版本达到 1.3 后，仍要查询并启用 `dynamicRendering`？ |
+| 2 | [Build 和管线布局](../../73_DynamicRendering/Demo.cpp#L42-L66) 与 [图形管线](../../73_DynamicRendering/Demo.cpp#L68-L143) | 还没有图像视图，怎样告诉管线将来要写的颜色格式？ |
+| 3 | [PrepareColorAttachment](../../73_DynamicRendering/Demo.cpp#L145-L171) | 首帧和后续帧分别从什么布局开始？谁负责转换？ |
+| 4 | [Record](../../73_DynamicRendering/Demo.cpp#L173-L199) 和 [DrawPanels](../../73_DynamicRendering/Demo.cpp#L201-L227) | 为什么三联画要设置三次视口，却只清屏一次？ |
+
+后面的示例沿用这个阅读顺序。先找构造函数声明的版本与扩展，再看 `EnableDeviceFeatures` 里查询和启用的功能位。`Build` 准备可以跨帧复用的资源，`Record` 录制本帧的命令。计算示例可从 `vkCmdDispatch` 反查着色器如何取得输入。学习光追时，先读 [100 号的加速结构构建](../../100_RayQueries/Demo.cpp)，再跟进 [101 号的着色器组和绑定表](../../101_TracePipeline/Demo.cpp)。视频部分从 [144 号的解码会话](../../144_VideoDecode/Demo.cpp) 开始。
+
 ## 跟一帧走完公共框架
 
-1. **核对设备能力。** 示例构造函数通过 [Profile.h](Profile.h#L36-L95) 的 `Attach` 与 `Need` 记录结构和功能位。检查阶段先查询支持情况，再为创建设备保留请求项及框架依赖。如果初始化失败，先查看日志中的第一项缺失能力。
-2. **建好画布。** [Lab::Init](Lab.cpp#L24-L63) 准备一张 RGBA8 画布和显示材质。校验模式还分配像素回读缓冲。随后进入各例的 `Build`，可从 [Resources.cpp](Resources.cpp#L137-L280) 追踪图形与计算管线创建。
-3. **录制这一帧。** [Controls](Lab.cpp#L82-L102) 先更新模式和参数，[Loop](Lab.cpp#L105-L116) 再调用 `Record`。图形示例通常用 [Begin 和 End](Lab.cpp#L233-L255) 包围绘制。使用 [Kernel](Kernel.h#L18-L30) 的计算示例则把画布转为通用布局再调度。
-4. **将场景和面板分开检查。** [录制尾部](Lab.cpp#L117-L139) 在首轮各模式及帧号 5 把画布复制到回读缓冲，然后才合成界面并呈现。左上角的统计文字在录制前生成，自动遍历时可能显示前一帧的数据。逐帧核对应读同帧的 `scene frame` 日志。
-5. **解释校验结果。** [Inspect](Lab.cpp#L146-L160) 中的 `changed` 统计颜色不同于本帧首像素的位置数，`rgb` 是三通道总和。基础检查要求前者大于 16 且后者大于 0。这个检查能发现单色空图。矩阵、视频、解压等示例还会在 `AfterPresent` 或 `CheckResult` 核对具体数值。
-6. **结束时释放资源。** [Lab::Exist](Lab.cpp#L71-L80) 先释放显示对象，再逆序执行登记的清理函数。理解这一步有助于检查依赖关系，例如要先销毁视图再释放底层图像。
+1. **选设备。** [启动代码](../../../Engine/Monkey/Launch/Launch.cpp#L36-L46) 把扩展列表和特性请求传给引擎。引擎[检查候选设备](../../../Engine/Monkey/Vulkan/VulkanRHI.cpp#L281-L286) 时，[Profile::Check](Profile.h#L25-L103) 为每块 GPU 重新准备特性链，启用公共依赖，再调用当前示例的 `EnableDeviceFeatures`。最后把[请求链交给设备创建信息](../../../Engine/Monkey/Vulkan/VulkanDevice.cpp#L89-L100)，调用 [vkCreateDevice](../../../Engine/Monkey/Vulkan/VulkanDevice.cpp#L199)。
+2. **建画布。** [Lab::Init](Lab.cpp#L23-L63) 取得设备函数地址，准备 RGBA8 画布和窗口合成所用的材质，随后调用示例的 `Build`。[Resources.cpp](Resources.cpp#L7-L179) 提供缓冲、图像、着色器模块和描述符等工具。73 号写全了管线状态，后续图形示例可以复用[固定功能状态的初值](Resources.cpp#L181-L218)。
+3. **录制和呈现。** [Controls](Lab.cpp#L89-L114) 更新模式和参数，[Loop](Lab.cpp#L116-L161) 调用 `Record`。校验模式会在首轮各模式及帧号 5 复制场景像素，之后才[叠加界面](Lab.cpp#L191-L212)并呈现。左上角的统计文字可能滞后一帧，逐帧核对应看同帧的 `scene frame` 日志。
+4. **核对结果。** [Inspect](Lab.cpp#L170-L188) 中的 `changed` 统计颜色不同于首像素的位置数，`rgb` 是三通道总和。前者大于 16 且后者大于 0 才通过基础检查。这可以发现单色空图。矩阵、视频、解压等示例还会在 `AfterPresent` 或 `CheckResult` 核对具体数值。
+5. **释放资源。** [Lab::Exist](Lab.cpp#L75-L87) 先释放显示对象，再逆序执行登记的清理函数。检查资源寿命时，可以从这里确认视图是否在底层图像之前销毁。
 
 ## 运行
 
-Windows 需要 C++17 和 1.4.370 或更新的 SDK 头文件。运行时至少需要 Vulkan 1.3，包括动态渲染、同步 2 和 maintenance4。单项示例还会在 [构造函数](../../73_DynamicRendering/Demo.cpp) 中声明所需扩展及功能位，部分需要 1.4。支持的条目随 GPU、驱动、队列和格式而变。运行前由 [Profile.h](Profile.h) 逐块查询特性，扩展特性链只保留申请的位和框架依赖。Vulkan 1.0 的基础功能位沿用引擎原本的启用方式。Android 通过同一份配置筛选下面标记的 24 个项目。
+Windows 需要 C++17 和 1.4.370 或更新的 SDK 头文件。运行时公共依赖为 Vulkan 1.3、`synchronization2` 和 `maintenance4`。使用动态渲染的示例还会自行请求 `dynamicRendering`。部分示例需要 1.4 或特定扩展，实际支持情况还取决于队列和格式。Vulkan 1.0 基础功能位沿用引擎的启用方式。Android 版包含下表标记的 24 个项目，启动时也会检查设备能力。
 
 在仓库根目录执行下列命令。建好解决方案后也可以直接选择单个目标。
 
@@ -69,7 +81,7 @@ python tools/validate.py --only 73 74 105 109 149 150 --exercise --frames 7 --lo
 
 | 工程与说明 | 主题 | 主要接口 | 平台 |
 |---|---|---|---|
-| [73_DynamicRendering](../../73_DynamicRendering/README.md) | 动态渲染与多视口构图 | `vkCmdBeginRendering / EndRendering` | Windows · Android |
+| [73_DynamicRendering](../../73_DynamicRendering/README.md) | 动态渲染与分栏构图 | `vkCmdBeginRendering / EndRendering` | Windows · Android |
 | [74_TimelineSubmission](../../74_TimelineSubmission/README.md) | 时间线信号量与同步 2 | `vkQueueSubmit2 / vkCmdCopyBuffer2` | Windows · Android |
 | [75_BufferDeviceAddress](../../75_BufferDeviceAddress/README.md) | 按设备地址遍历 GPU 粒子链 | `bufferDeviceAddress / scalarBlockLayout` | Windows · Android |
 | [76_BindlessMaterials](../../76_BindlessMaterials/README.md) | 可变长度描述符数组与非一致索引 | `descriptorIndexing / nonuniformEXT` | Windows · Android |

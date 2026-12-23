@@ -70,7 +70,7 @@
 70_SDFFont	有符号距离场字体
 71_ShuffleIntrinsics	子组内调用与选举可视化
 72_MeshLOD	网格简化与细节层级
-73_DynamicRendering	动态渲染与多视口构图
+73_DynamicRendering	动态渲染与分栏构图
 74_TimelineSubmission	时间线信号量与同步 2
 75_BufferDeviceAddress	按设备地址遍历 GPU 粒子链
 76_BindlessMaterials	可变长度描述符数组与非一致索引

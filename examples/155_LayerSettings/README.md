@@ -12,53 +12,59 @@ Windows · NVIDIA GeForce RTX 4080 · `One event`
 
 验证层可以为单个 Vulkan 实例接收配置。先向目标层查询它提供的扩展，再通过实例创建链提交选项。调试信使在同一个实例上接收应用主动提交的事件，筛选指定名字后再计数。这样能验证本地消息投递，并且不会改变主窗口实例的设置。
 
+**设备准备**　`dynamicRendering` 用来画出统计结果。学习验证层设置时要继续跟到独立实例的创建信息，查看 `VK_EXT_layer_settings` 如何配置目标层，以及调试信使如何筛选消息。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L11-L18) → [查询和启用特性](Demo.cpp#L21-L37) → [准备资源](Demo.cpp#L49-L121) → [录制命令](Demo.cpp#L123-L163)
+
 ## 实现步骤
 
 ### 1. 指定扩展的提供者
 
-将 Khronos 验证层名称传给实例扩展枚举函数，先取数量再取列表。查找 `VK_EXT_layer_settings`，缺失时给出明确错误。这里需要的是该层暴露的实例扩展。 [Demo.cpp · L33–40](Demo.cpp#L33-L40)
+将 Khronos 验证层名称传给实例扩展枚举函数，先取数量再取列表。查找 `VK_EXT_layer_settings`，缺失时给出明确错误。这里需要的是该层暴露的实例扩展。 [Demo.cpp · L51–66](Demo.cpp#L51-L66)
 
 ### 2. 构造有类型的设置项
 
-将 `validate_sync` 写成一个布尔设置，值类型为 `VkBool32`，数量为 1。把设置项连同所属层名称交给设置结构，同时准备设置和调试工具两个扩展名。 [Demo.cpp · L42–47](Demo.cpp#L42-L47)
+将 `validate_sync` 写成一个布尔设置，值类型为 `VkBool32`，数量为 1。把设置项连同所属层名称交给设置结构，同时准备设置和调试工具两个扩展名。 [Demo.cpp · L69–74](Demo.cpp#L69-L74)
 
 ```cpp
-VkBool32 sync=VK_TRUE;
-VkLayerSettingEXT option{layer,"validate_sync",VK_LAYER_SETTING_TYPE_BOOL32_EXT,1,&sync};
+VkBool32 sync = VK_TRUE;
+VkLayerSettingEXT option{layer, "validate_sync", VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1, &sync};
 VkLayerSettingsCreateInfoEXT settings{VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT};
-settings.settingCount=1;
-settings.pSettings=&option;
-const char* extensions[]={"VK_EXT_layer_settings","VK_EXT_debug_utils"};
+settings.settingCount = 1;
+settings.pSettings = &option;
+const char* extensions[] = {"VK_EXT_layer_settings", "VK_EXT_debug_utils"};
 ```
 
 ### 3. 只配置第二个实例
 
-让实例创建信息的扩展链指向刚构造的设置。显式启用一个验证层和两个扩展，创建探测实例。原有设备和绘制管线仍属于主实例。 [Demo.cpp · L48–57](Demo.cpp#L48-L57)
+让实例创建信息的扩展链指向刚构造的设置。显式启用一个验证层和两个扩展，创建探测实例。原有设备和绘制管线仍属于主实例。 [Demo.cpp · L75–84](Demo.cpp#L75-L84)
 
 ### 4. 安装局部调试信使
 
-用探测实例解析创建、销毁和投递入口。信使只接收信息级别的普通消息，将对象指针作为回调上下文。销毁时要先释放信使，再释放探测实例。 [Demo.cpp · L59–73](Demo.cpp#L59-L73)
+用探测实例解析创建、销毁和投递入口。信使只接收信息级别的普通消息，将对象指针作为回调上下文。销毁时要先释放信使，再释放探测实例。 [Demo.cpp · L90–110](Demo.cpp#L90-L110)
 
 ### 5. 过滤无关消息
 
-先检查消息名称指针，再与 `Lesson155` 精确比较。只有匹配才递增原子计数，避免初始化通知或其他层消息影响当前实验的统计。 [Demo.cpp · L23–29](Demo.cpp#L23-L29)
+先检查消息名称指针，再与 `Lesson155` 精确比较。只有匹配才递增原子计数，避免初始化通知或其他层消息影响当前实验的统计。 [Demo.cpp · L39–47](Demo.cpp#L39-L47)
 
 ### 6. 发送并核对回调数
 
-按模式选择 1、4 或 8 条事件。每帧清零，给消息指定统一名称和递增编号，逐条投递到探测实例。实际收到的数量与准备投递的数量不相等就报错。 [Demo.cpp · L80–89](Demo.cpp#L80-L89)
+按模式选择 1、4 或 8 条事件。每帧清零，给消息指定统一名称和递增编号，逐条投递到探测实例。实际收到的数量与准备投递的数量不相等就报错。 [Demo.cpp · L125–138](Demo.cpp#L125-L138)
 
 ### 7. 从收到的数量绘制圆点
 
-主机将实际计数传入 `pc.data.x`。着色器按圆周等角度放置亮点，每个亮点叠加一圈外环。时间项同时旋转所有点，点数保持不变。 [Pulses.frag · L15–21](../assets/shaders/155_LayerSettings/Pulses.frag#L15-L21)
+主机将实际计数传入 `pc.data.x`。着色器按圆周等角度放置亮点，每个亮点叠加一圈外环。时间项同时旋转所有点，点数保持不变。 [Pulses.frag · L18–26](../assets/shaders/155_LayerSettings/Pulses.frag#L18-L26)
 
 ```glsl
-for(int i=0;i<int(pc.data.x);++i) {
-    float a=6.283185*float(i)/pc.data.x+pc.time*.26;
-    vec2 pos=vec2(cos(a),sin(a))*.275;
-    float d=length(p-pos);
-    vec3 tag=mix(vec3(.11,.81,.72),vec3(.42,.4,.98),float(i)/8.);
-    c+=tag*(1.-smoothstep(.043,.049,d));
-    c+=tag*.64*exp(-abs(d-.08)*460.);
+for (int i = 0; i < int(pc.data.x); ++i)
+{
+    float a = 6.283185 * float(i) / pc.data.x + pc.time * .26;
+    vec2 pos = vec2(cos(a), sin(a)) * .275;
+    float d = length(p - pos);
+    vec3 tag = mix(vec3(.11, .81, .72), vec3(.42, .4, .98), float(i) / 8.);
+    c += tag * (1. - smoothstep(.043, .049, d));
+    c += tag * .64 * exp(-abs(d - .08) * 460.);
+}
 ```
 
 ## 动手验证

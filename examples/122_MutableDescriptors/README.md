@@ -12,49 +12,70 @@ Windows · NVIDIA GeForce RTX 4080 · `UBO`
 
 可变描述符把一个绑定点允许使用的类型写进布局，更新集合时再指定当前类型。着色器仍然按确定的类型访问资源。本例用两个集合和两条管线交叉组合，让读者分别观察换数据、换读取方式和池容量不足时的处理。
 
+**设备准备**　`mutableDescriptorType` 允许绑定 1 在候选类型中切换。`shaderInt64` 和 `shader64BitIndexing` 分别涉及整数运算和资源索引，检查它们时要区分两种用途。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L20) → [查询和启用特性](Demo.cpp#L23-L82) → [准备资源](Demo.cpp#L84-L175) → [录制命令](Demo.cpp#L177-L195)
+
 ## 实现步骤
 
 ### 1. 限定允许的类型
 
-绑定 0 固定为存储图像，绑定 1 的列表只允许常量缓冲和存储缓冲。列表第一项为空是为了保持它与两个绑定在布局中的位置对应。 [Demo.cpp · L41–48](Demo.cpp#L41-L48)
+绑定 0 固定为存储图像，绑定 1 的列表只允许常量缓冲和存储缓冲。列表第一项为空是为了保持它与两个绑定在布局中的位置对应。 [Demo.cpp · L86–100](Demo.cpp#L86-L100)
 
 ```cpp
 const VkDescriptorType types[] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER};
-const VkMutableDescriptorTypeListEXT choices[2] = {{0,nullptr},{2,types}};
-VkMutableDescriptorTypeCreateInfoEXT mutableTypes{VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT};
+const VkMutableDescriptorTypeListEXT choices[2] = {{0, nullptr}, {2, types}};
+VkMutableDescriptorTypeCreateInfoEXT mutableTypes{
+    VK_STRUCTURE_TYPE_MUTABLE_DESCRIPTOR_TYPE_CREATE_INFO_EXT};
 mutableTypes.mutableDescriptorTypeListCount = 2;
 mutableTypes.pMutableDescriptorTypeLists = choices;
-VkDescriptorSetLayout binding = SetLayout({
-    {0,VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,1,VK_SHADER_STAGE_COMPUTE_BIT,nullptr},
-    {1,VK_DESCRIPTOR_TYPE_MUTABLE_EXT,1,VK_SHADER_STAGE_COMPUTE_BIT,nullptr}},0,&mutableTypes);
+const VkDescriptorSetLayoutBinding descriptorBindings[] = {
+    {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+    {1, VK_DESCRIPTOR_TYPE_MUTABLE_EXT, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
+VkDescriptorSetLayoutCreateInfo layoutInfo = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+layoutInfo.pNext = &mutableTypes;
+layoutInfo.bindingCount = 2;
+layoutInfo.pBindings = descriptorBindings;
+VkDescriptorSetLayout binding = VK_NULL_HANDLE;
+MODERN_CHECK(vkCreateDescriptorSetLayout(m_Device, &layoutInfo, nullptr, &binding));
 ```
 
 ### 2. 区分集合数量和描述符数量
 
-两类描述符各预留两个，但 `maxSets` 只写 1。开启允许超额分配集合的标志，逐个申请。第二次若返回池空间不足，就创建第二个池并重试，保留实际走过的路径。 [Demo.cpp · L49–72](Demo.cpp#L49-L72)
+两类描述符各预留两个，但 `maxSets` 只写 1。开启允许超额分配集合的标志，逐个申请。第二次若返回池空间不足，就创建第二个池并重试，保留实际走过的路径。 [Demo.cpp · L107–141](Demo.cpp#L107-L141)
 
 ### 3. 准备两张色表
 
-每张表有 64 个四分量向量。两块缓冲都允许 UBO 和 SSBO 用途，初始时把第一张表作为 UBO、第二张表作为 SSBO 写入各自的集合。 [Demo.cpp · L73–88](Demo.cpp#L73-L88)
+每张表有 64 个四分量向量。两块缓冲都允许 UBO 和 SSBO 用途，初始时把第一张表作为 UBO、第二张表作为 SSBO 写入各自的集合。 [Demo.cpp · L142–173](Demo.cpp#L142-L173)
 
 ### 4. 使用常量缓冲
 
-声明 `std140` 下的未定长数组。按到中心的距离取得环形索引并限制到 0 至 63。此模式用于识别第一张表的暖色分布。 [Uniform.comp · L12–20](../assets/shaders/122_MutableDescriptors/Uniform.comp#L12-L20)
+声明 `std140` 下的未定长数组。按到中心的距离取得环形索引并限制到 0 至 63。此模式用于识别第一张表的暖色分布。 [Uniform.comp · L14–29](../assets/shaders/122_MutableDescriptors/Uniform.comp#L14-L29)
 
 ### 5. 改用存储缓冲
 
-以 `std430` 读取相同形状的向量数组。横坐标加纵向波动构成弯曲条带，将索引转换为 64 位再访问。本例数组很小，便于把索引类型和实际占用区分开。 [Storage.comp · L14–23](../assets/shaders/122_MutableDescriptors/Storage.comp#L14-L23)
+以 `std430` 读取相同形状的向量数组。横坐标加纵向波动构成弯曲条带，将索引转换为 64 位再访问。本例数组很小，便于把索引类型和实际占用区分开。 [Storage.comp · L15–31](../assets/shaders/122_MutableDescriptors/Storage.comp#L15-L31)
 
 ### 6. 只重写需要变化的槽位
 
-UBO 和 Remap 都选集合 0，分别把绑定 1 更新为常量和存储类型。SSBO 直接选择集合 1。管线选择与描述符当前类型同步变化。 [Demo.cpp · L94–98](Demo.cpp#L94-L98)
+UBO 和 Remap 都选集合 0，分别把绑定 1 更新为常量和存储类型。SSBO 直接选择集合 1。管线选择与描述符当前类型同步变化。 [Demo.cpp · L180–194](Demo.cpp#L180-L194)
 
 ```cpp
-if (mode != 1)
-    WriteBuffer(sets[0],1,colors[0],mode == 0 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-Dispatch(cmd,mode==0?uniform:storage,layout,sets[mode==1]);
-stats = mode == 0 ? "Set 0 / uniform" : mode == 1 ? "Set 1 / storage" : "Set 0 / storage";
-stats += extra ? " / extra set" : " / second pool";
+if (m_Mode != 1)
+{
+    WriteBuffer(m_Sets[0], 1, m_Colors[0],
+        m_Mode == 0 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+}
+
+vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_Mode == 0 ? m_Uniform : m_Storage);
+vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_Layout, 0, 1, &m_Sets[m_Mode == 1], 0,
+    nullptr);
+const Push params = Params();
+vkCmdPushConstants(cmd, m_Layout, VK_SHADER_STAGE_ALL, 0, sizeof(params), &params);
+vkCmdDispatch(cmd, (m_Extent.width + 7) / 8, (m_Extent.height + 7) / 8, 1);
+
+m_Stats = m_Mode == 0 ? "Set 0 / uniform" : m_Mode == 1 ? "Set 1 / storage" : "Set 0 / storage";
+m_Stats += m_Extra ? " / extra set" : " / second pool";
 ```
 
 ## 动手验证

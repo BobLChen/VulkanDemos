@@ -12,25 +12,29 @@ Windows · NVIDIA GeForce RTX 4080 · `Strict`
 
 分形的每次迭代都以之前的结果为输入，边界附近细小的数值差异可能改变逃逸轮数。本例比较两份计算模块的浮点优化约束。另一个教学点是区分编译器可以信赖的假设与仅用于引导优化的分支预期。两份模块共用几乎相同的迭代代码。
 
+**设备准备**　Vulkan 1.4 的 `shaderFloatControls2` 用于表达浮点运算约束，`shaderExpectAssume` 支持预期与假设。检查两份模块的执行模式，区分编译时约束和运行时输入。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L10-L17) → [查询和启用特性](Demo.cpp#L20-L41) → [准备资源](Demo.cpp#L43-L72) → [录制命令](Demo.cpp#L74-L84)
+
 ## 实现步骤
 
 ### 1. 建立两条计算路径
 
-请求浮点控制 2 和分支假设能力。`Output` 准备同一张输出图，再分别从 Strict 与 Default 模块创建管线。这样资源布局和调度规模不构成额外变量。 [Demo.cpp · L13–26](Demo.cpp#L13-L26)
+请求浮点控制 2 和分支假设能力。在绑定 0 写入同一张输出图，再分别从 Strict 与 Default 模块创建管线。这样资源布局和调度规模不构成额外变量。 [Demo.cpp · L43–72](Demo.cpp#L43-L72)
 
 ### 2. 先保证假设成立
 
-将迭代次数明确限制在 48 到 96 之间，然后才声明上界为正。`assumeEXT` 允许实现利用这个事实，不能替代钳制或输入校验。滑块同时影响迭代上限与观察范围。 [Strict.comp · L19–21](../assets/shaders/99_FloatControls/Strict.comp#L19-L21)
+将迭代次数明确限制在 48 到 96 之间，然后才声明上界为正。`assumeEXT` 允许实现利用这个事实，不能替代钳制或输入校验。滑块同时影响迭代上限与观察范围。 [Strict.comp · L22–24](../assets/shaders/99_FloatControls/Strict.comp#L22-L24)
 
 ```glsl
-int limit=clamp(48+int(pc.value*48.),48,96);
-assumeEXT(limit>0);
-vec2 c=vec2(-.745,.119)+p*exp2(1.5-5.*pc.value);
+int limit = clamp(48 + int(pc.value * 48.), 48, 96);
+assumeEXT(limit > 0);
+vec2 c = vec2(-.745, .119) + p * exp2(1.5 - 5. * pc.value);
 ```
 
 ### 3. 计算逃逸条件
 
-把复数的实部与虚部分开保存，展开平方并加常量。模长平方大于 4 时退出。`expectEXT` 的第二个参数表达通常不会退出的预期，即使实际结果相反也要正常执行分支。 [Strict.comp · L24–29](../assets/shaders/99_FloatControls/Strict.comp#L24-L29)
+把复数的实部与虚部分开保存，展开平方并加常量。模长平方大于 4 时退出。`expectEXT` 的第二个参数表达通常不会退出的预期，即使实际结果相反也要正常执行分支。 [Strict.comp · L27–36](../assets/shaders/99_FloatControls/Strict.comp#L27-L36)
 
 ### 4. 检查真正的浮点控制设置
 
@@ -52,11 +56,11 @@ run([assemble, "--target-env", env, source, "-o", target])
 
 ### 5. 区分规则与显示方式
 
-仅 Default 使用默认管线。Strict 和 Iteration bands 都用严格模块，后者只在着色阶段按迭代轮数压暗部分像素，方便观察边界分带。 [Demo.cpp · L29–32](Demo.cpp#L29-L32)
+仅 Default 使用默认管线。Strict 和 Iteration bands 都用严格模块，后者只在着色阶段按迭代轮数压暗部分像素，方便观察边界分带。 [Demo.cpp · L74–84](Demo.cpp#L74-L84)
 
 ### 6. 解释最终图像
 
-逃逸轮数决定颜色相位。达到上限仍未退出的点设为暗色，最后做边界检查后写图。彩色边缘对应迭代行为的变化，不能把颜色本身当成数值误差。 [Default.comp · L29–32](../assets/shaders/99_FloatControls/Default.comp#L29-L32)
+逃逸轮数决定颜色相位。达到上限仍未退出的点设为暗色，最后做边界检查后写图。彩色边缘对应迭代行为的变化，不能把颜色本身当成数值误差。 [Default.comp · L36–47](../assets/shaders/99_FloatControls/Default.comp#L36-L47)
 
 ## 动手验证
 

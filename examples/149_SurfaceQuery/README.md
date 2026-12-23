@@ -27,55 +27,62 @@ python tools/validate.py --only 149 --exercise --frames 7 --logs build/validatio
 
 表面查询有三个不同问题。真实窗口列出了什么，空表面能提前查到什么，用某一呈现模式创建交换链又有哪些约束。本例按平台分别验证后两项。与 126 号逐帧切换的方式相比，这里允许桌面在创建时直接选定 Latest Ready，因此两个实验的结果可能不同。
 
+**设备准备**　两个平台都请求 `swapchainMaintenance1`。Windows 还检查 `presentModeFifoLatestReady`，Android 通过实例扩展 `VK_GOOGLE_surfaceless_query` 探索无表面查询。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L11-L62) → [查询和启用特性](Demo.cpp#L65-L108) → [准备资源](Demo.cpp#L110-L154) → [录制命令](Demo.cpp#L156-L192)
+
 ## 实现步骤
 
 ### 1. 接入表面维护功能
 
-启用第二版表面能力查询和 EXT 的表面、交换链维护扩展。通过创建回调保存框架实际使用的窗口表面，后续所有带窗口的查询都复用该对象。 [Demo.cpp · L13–19](Demo.cpp#L13-L19)
+启用第二版表面能力查询和 EXT 的表面、交换链维护扩展。通过创建回调保存框架实际使用的窗口表面，后续所有带窗口的查询都复用该对象。 [Demo.cpp · L16–21](Demo.cpp#L16-L21)
 
 ### 2. 在桌面选择创建模式
 
-先枚举真实窗口的全部模式。遇到 Latest Ready 时专门按它重新查询能力，检查申请图像数满足上下限。通过后才更改创建参数并记录 `selectedLatest`。 [Demo.cpp · L20–43](Demo.cpp#L20-L43)
+先枚举真实窗口的全部模式。遇到 Latest Ready 时专门按它重新查询能力，检查申请图像数满足上下限。通过后才更改创建参数并记录 `m_SelectedLatest`。 [Demo.cpp · L22–52](Demo.cpp#L22-L52)
 
 ### 3. 区分平台扩展
 
-Android 请求空表面查询，桌面请求最新就绪的 FIFO 模式特性。桌面不会调用这里的空表面分支，状态中的 `n/a` 表示该路径没有提供对照数值。 [Demo.cpp · L46–52](Demo.cpp#L46-L52)
+Android 请求空表面查询，桌面请求最新就绪的 FIFO 模式特性。桌面不会调用这里的空表面分支，状态中的 `n/a` 表示该路径没有提供对照数值。 [Demo.cpp · L55–61](Demo.cpp#L55-L61)
 
 ### 4. 收集两份数量
 
-先查询窗口格式和模式数量。手机再用空表面句柄查询相同两项。桌面则检查完整模式列表，分别保留是否列出和创建时是否选中两个布尔值。 [Demo.cpp · L72–83](Demo.cpp#L72-L83)
+先查询窗口格式和模式数量。手机再用空表面句柄查询相同两项。桌面则检查完整模式列表，分别保留是否列出和创建时是否选中两个布尔值。 [Demo.cpp · L112–126](Demo.cpp#L112-L126)
 
 ### 5. 查询基准模式的限制
 
-明确指定 FIFO，再读取其最小图像数和兼容模式数量。这里仍查询基准模式，即使交换链实际使用 Latest Ready，第三档读数的含义也不变。 [Demo.cpp · L85–92](Demo.cpp#L85-L92)
+明确指定 FIFO，再读取其最小图像数和兼容模式数量。这里仍查询基准模式，即使交换链实际使用 Latest Ready，第三档读数的含义也不变。 [Demo.cpp · L128–135](Demo.cpp#L128-L135)
 
 ### 6. 为三档选择数据
 
-对前两档，a 表示窗口读数，b 表示空表面读数。第三档改为最小图像数与兼容模式数。桌面的模式档额外标记实际启用、仅列出或未列出。 [Demo.cpp · L104–110](Demo.cpp#L104-L110)
+对前两档，a 表示窗口读数，b 表示空表面读数。第三档改为最小图像数与兼容模式数。桌面的模式档额外标记实际启用、仅列出或未列出。 [Demo.cpp · L158–167](Demo.cpp#L158-L167)
 
 ```cpp
-        GetVulkanRHI()->GetSwapChain()->SetPresentInfo(&present);
-        const uint32 a=mode==0?formats:mode==1?modes:minimum;
-        const uint32 b=mode==0?anyFormats:mode==1?anyModes:compatible;
-        stats=mode==2?"FIFO min / compatible ":"Window / surfaceless ";
-        stats+=std::to_string(a)+" / "+(b?std::to_string(b):"n/a");
+        GetVulkanRHI()->GetSwapChain()->SetPresentInfo(&m_Present);
+        const uint32 a = m_Mode == 0 ? m_Formats : m_Mode == 1 ? m_Modes : m_Minimum;
+        const uint32 b = m_Mode == 0 ? m_AnyFormats : m_Mode == 1 ? m_AnyModes : m_Compatible;
+        m_Stats = m_Mode == 2 ? "FIFO min / compatible " : "Window / surfaceless ";
+        m_Stats += std::to_string(a) + " / " + (b ? std::to_string(b) : "n/a");
 #if !PLATFORM_ANDROID
-        if (mode==1) stats+=selectedLatest?" / latest active":hasLatest?" / latest listed":" / no latest";
+        if (m_Mode == 1)
+        {
+            m_Stats += m_SelectedLatest ? " / latest active" : m_HasLatest ? " / latest listed" : " / no latest";
+        }
 ```
 
 ### 7. 把数量映射成双环
 
-每个环以极角乘以对应数量，取小数部分产生分段。外环显示第一个值，内环显示第二个值。数量为零时关掉高亮分段，仅保留很暗的底色。 [Bars.frag · L17–23](../assets/shaders/149_SurfaceQuery/Bars.frag#L17-L23)
+每个环以极角乘以对应数量，取小数部分产生分段。外环显示第一个值，内环显示第二个值。数量为零时关掉高亮分段，仅保留很暗的底色。 [Bars.frag · L20–28](../assets/shaders/149_SurfaceQuery/Bars.frag#L20-L28)
 
 ### 8. 呈现结束后复用围栏
 
-呈现前将围栏结构交给当前交换链。之后等待围栏，再重置供下一帧使用。最后的结果检查要求窗口格式、模式、FIFO 最小图像数和兼容数量均非零。 [Demo.cpp · L120–124](Demo.cpp#L120-L124)
+呈现前将围栏结构交给当前交换链。之后等待围栏，再重置供下一帧使用。最后的结果检查要求窗口格式、模式、FIFO 最小图像数和兼容数量均非零。 [Demo.cpp · L194–198](Demo.cpp#L194-L198)
 
 ```cpp
-void AfterPresent() override
+virtual void AfterPresent() override
 {
-    MODERN_CHECK(vkWaitForFences(m_Device,1,&fence,VK_TRUE,2000000000ull));
-    MODERN_CHECK(vkResetFences(m_Device,1,&fence));
+    MODERN_CHECK(vkWaitForFences(m_Device, 1, &m_Fence, VK_TRUE, 2000000000ull));
+    MODERN_CHECK(vkResetFences(m_Device, 1, &m_Fence));
 }
 ```
 

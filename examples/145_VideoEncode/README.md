@@ -12,49 +12,56 @@ Windows · NVIDIA GeForce RTX 4080 · `H264`
 
 编码能力查询给出可选范围，质量等级查询进一步给出某个等级的配置偏好。帧内刷新、量化差值图和分区反馈分别关系到刷新策略、局部量化调整和统计反馈。它们需要各自查询和解释，单凭一个质量等级数无法推出压缩率。
 
+**设备准备**　从解码换到编码时，先换到编码队列和相应标准的扩展。看 `videoEncodeAV1` 如何启用 AV1，再查每种档次分别支持哪些质量等级。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L11-L26) → [查询和启用特性](Demo.cpp#L29-L92) → [准备资源](Demo.cpp#L94-L129) → [录制命令](Demo.cpp#L224-L253)
+
 ## 实现步骤
 
 ### 1. 请求编码与可选特性
 
-在视频与编码队列扩展之外，启用维护功能、第二版反馈、帧内刷新、量化图及三种编码标准。这里先确认设备特性，随后还要查询每个编码档次的细节。 [Demo.cpp · L13–31](Demo.cpp#L13-L31)
+在视频与编码队列扩展之外，启用维护功能、第二版反馈、帧内刷新、量化图及三种编码标准。这里先确认设备特性，随后还要查询每个编码档次的细节。 [Demo.cpp · L29–92](Demo.cpp#L29-L92)
 
 ### 2. 配对每种标准的结构
 
-按 H.264、H.265、AV1 的顺序准备各自的 Main 档次、能力结构和质量属性结构。传入非空质量属性指针，让公共函数走编码分支，三个会话共用相同的申请尺寸。 [Demo.cpp · L40–63](Demo.cpp#L40-L63)
+按 H.264、H.265、AV1 的顺序准备各自的 Main 档次、能力结构和质量属性结构。将各标准的质量属性结构传入 [CreateEncodeSession](Demo.cpp#L131-L210)，三个会话使用相同的申请尺寸。 [Demo.cpp · L94–124](Demo.cpp#L94-L124)
 
 ### 3. 串接能力查询
 
-把量化图、帧内刷新、分区反馈和标准专用能力挂在编码能力之后。调用一次通用查询，再从每个扩展结构中取对应字段，避免把全局扩展支持等同于所有档次都支持某个选项。 [Video.h · L95–105](../common/modern/Video.h#L95-L105)
+把量化图、帧内刷新、分区反馈和标准专用能力挂在编码能力之后。调用一次通用查询，再从每个扩展结构中取对应字段，避免把全局扩展支持等同于所有档次都支持某个选项。 [Demo.cpp · L138–150](Demo.cpp#L138-L150)
 
 ### 4. 选出可用的刷新模式
 
-保存最大质量等级数、每分区反馈上限、刷新掩码和量化图最大宽度。仅当标志允许才开启差值图。若刷新掩码非零，用最低置位选出一种模式传给创建结构。 [Video.h · L127–136](../common/modern/Video.h#L127-L136)
+保存最大质量等级数、每分区反馈上限、刷新掩码和量化图最大宽度。仅当标志允许才开启差值图。若刷新掩码非零，用最低置位选出一种模式传给创建结构。 [Demo.cpp · L173–185](Demo.cpp#L173-L185)
 
 ### 5. 查询第零级偏好
 
-质量查询结构初始化为零后只指定视频配置，所以查询的是等级 0。通用结果结构后接标准专用结果。界面中的等级总数取自上一轮能力查询，此处并没有逐级测试画质。 [Video.h · L137–140](../common/modern/Video.h#L137-L140)
+质量查询结构初始化为零后只指定视频配置，所以查询的是等级 0。通用结果结构后接标准专用结果。界面中的等级总数取自上一轮能力查询，此处并没有逐级测试画质。 [Demo.cpp · L186–192](Demo.cpp#L186-L192)
 
 ```cpp
-VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR level{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_QUALITY_LEVEL_INFO_KHR};
+VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR level{
+    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_QUALITY_LEVEL_INFO_KHR};
 level.pVideoProfile = &codec;
-VkVideoEncodeQualityLevelPropertiesKHR props{VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUALITY_LEVEL_PROPERTIES_KHR,qualityCaps};
-MODERN_CHECK(MODERN_INSTANCE(vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR)(gpu,&level,&props));
+VkVideoEncodeQualityLevelPropertiesKHR props{VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUALITY_LEVEL_PROPERTIES_KHR,
+    qualityCaps};
+MODERN_CHECK(
+    MODERN_INSTANCE(vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR)(m_Gpu, &level, &props));
 ```
 
 ### 6. 建立会话并读出数据
 
-创建会话，按驱动要求绑定内存并保存到列表。菜单索引选中对应会话，面板显示可用等级数、图宽上限、刷新位掩码与反馈容量。 [Video.h · L144–164](../common/modern/Video.h#L144-L164)
+创建会话，按驱动要求绑定内存并保存到列表。菜单索引选中对应会话，面板显示可用等级数、图宽上限、刷新位掩码与反馈容量。 [Demo.cpp · L193–220](Demo.cpp#L193-L220)
 
 ### 7. 将等级数画成行
 
-将屏幕纵坐标乘以等级数得到行号。每行的长度由行号与等级数的比值直接计算。移动高光只用于帮助看清图案，不代表当前视频的比特率。 [Profiles.frag · L14–18](../assets/shaders/145_VideoEncode/Profiles.frag#L14-L18)
+将屏幕纵坐标乘以等级数得到行号。每行的长度由行号与等级数的比值直接计算。移动高光只用于帮助看清图案，不代表当前视频的比特率。 [Profiles.frag · L17–21](../assets/shaders/145_VideoEncode/Profiles.frag#L17-L21)
 
 ```glsl
-float n=max(1.,pc.data.w);
-float row=floor(uv.y*n);
-float mask=step(.07,fract(uv.y*n))*step(.06,fract(uv.x*28.));
-float ramp=step(uv.x,.27+.67*(row+1.)/n);
-vec3 c=mix(vec3(.1,.53,.94),vec3(1,.54,.21),(row+1.)/n);
+float n = max(1., pc.data.w);
+float row = floor(uv.y * n);
+float mask = step(.07, fract(uv.y * n)) * step(.06, fract(uv.x * 28.));
+float ramp = step(uv.x, .27 + .67 * (row + 1.) / n);
+vec3 c = mix(vec3(.1, .53, .94), vec3(1, .54, .21), (row + 1.) / n);
 ```
 
 ## 动手验证

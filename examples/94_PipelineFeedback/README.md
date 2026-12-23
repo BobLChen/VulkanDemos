@@ -27,44 +27,54 @@ python tools/validate.py --only 94 --exercise --frames 7 --logs build/validation
 
 两次创建内容相同的计算管线，可分别观察创建反馈与是否需要重新编译。另给两个管线对象写入不同的私有数据标签。绘制时把读回的标签送入着色器，让颜色告诉你当前绑定了哪一个对象。创建耗时、是否要求编译和对象身份是三项独立观测。
 
+**设备准备**　`pipelineCreationCacheControl` 用于控制遇到编译需求时怎样返回，`privateData` 用于给管线对象写标签。计时结果还要单独检查反馈是否有效。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L9-L16) → [查询和启用特性](Demo.cpp#L19-L40) → [准备资源](Demo.cpp#L42-L93) → [录制命令](Demo.cpp#L111-L124)
+
 ## 实现步骤
 
 ### 1. 枚举工具并分配标签槽
 
-工具查询先获取数量，再填充带正确结构类型的数组。面板只显示第一个工具。私有数据槽用来按对象保存一个整数，同一槽可以给两个管线分别赋值。 [Demo.cpp · L27–36](Demo.cpp#L27-L36)
+工具查询先获取数量，再填充带正确结构类型的数组。面板只显示第一个工具。私有数据槽用来按对象保存一个整数，同一槽可以给两个管线分别赋值。 [Demo.cpp · L52–67](Demo.cpp#L52-L67)
 
 ### 2. 准备两次创建
 
-两次共用着色器模块、布局和管线缓存，为每次创建提供单独的反馈位置。第一次正常创建，第二次设置遇到编译需求就快速返回的标志。 [Demo.cpp · L38–48](Demo.cpp#L38-L48)
+两次共用着色器模块、布局和管线缓存，为每次创建提供单独的反馈位置。第一次正常创建，第二次设置遇到编译需求就快速返回的标志。 [Demo.cpp · L70–81](Demo.cpp#L70-L81)
 
 ### 3. 处理需要编译的返回值
 
-如果得到 `VK_PIPELINE_COMPILE_REQUIRED`，记录发生了重试，清掉该标志后重新创建。只有成功取得有效句柄才将它加入资源管理。不能用一次快速返回的结果直接作为管线。 [Demo.cpp · L45–54](Demo.cpp#L45-L54)
+如果得到 `VK_PIPELINE_COMPILE_REQUIRED`，记录发生了重试，清掉该标志后重新创建。只有成功取得有效句柄才将它加入资源管理。不能用一次快速返回的结果直接作为管线。 [Demo.cpp · L77–92](Demo.cpp#L77-L92)
 
 ```cpp
-for (int i = 0; i < 2; ++i) {
-    timing.pPipelineCreationFeedback = &feedback[i];
+for (int i = 0; i < 2; ++i)
+{
+    timing.pPipelineCreationFeedback = &m_Feedback[i];
     info.flags = i ? VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT : 0;
-    VkResult r = vkCreateComputePipelines(m_Device, m_PipelineCache, 1, &info, nullptr, &passes[i]);
-    if (r == VK_PIPELINE_COMPILE_REQUIRED) {
-        retry = true;
+    VkResult r = vkCreateComputePipelines(m_Device, m_PipelineCache, 1, &info, nullptr, &m_Passes[i]);
+    if (r == VK_PIPELINE_COMPILE_REQUIRED)
+    {
+        m_Retry = true;
         info.flags = 0;
-        r = vkCreateComputePipelines(m_Device, m_PipelineCache, 1, &info, nullptr, &passes[i]);
+        r = vkCreateComputePipelines(m_Device, m_PipelineCache, 1, &info, nullptr, &m_Passes[i]);
     }
     MODERN_CHECK(r);
+    Own(m_Passes[i]);
+    MODERN_CHECK(MODERN_DEVICE(vkSetPrivateData)(m_Device, VK_OBJECT_TYPE_PIPELINE, uint64_t(m_Passes[i]),
+        m_Slot, uint64_t(i + 1)));
+}
 ```
 
 ### 4. 记录身份并解释耗时
 
-给两个对象分别设置 1 和 2。只有反馈带有效位时才显示耗时，纳秒除以 1000 转为微秒。缺少有效位应显示不可用，不能按零微秒处理。 [Demo.cpp · L56–68](Demo.cpp#L56-L68)
+给两个对象分别设置 1 和 2。只有反馈带有效位时才显示耗时，纳秒除以 1000 转为微秒。缺少有效位应显示不可用，不能按零微秒处理。 [Demo.cpp · L90–107](Demo.cpp#L90-L107)
 
 ### 5. 从当前对象读回标签
 
-前两档固定选择对象，第三档按时间交替。`vkGetPrivateData` 取得的值写入推送常量，最终检查还会按对象句柄确认标签是否对应。 [Demo.cpp · L73–86](Demo.cpp#L73-L86)
+前两档固定选择对象，第三档按时间交替。`vkGetPrivateData` 取得的值写入推送常量，最终检查还会按对象句柄确认标签是否对应。 [Demo.cpp · L113–128](Demo.cpp#L113-L128)
 
 ### 6. 将标签映射为颜色
 
-由坐标和时间计算柱形的高度，再根据 `pc.data.x` 是否小于 1.5 选择青色或橙色。两条管线使用同一个着色器，颜色差异来自标签。 [Main.comp · L18–23](../assets/shaders/94_PipelineFeedback/Main.comp#L18-L23)
+由坐标和时间计算柱形的高度，再根据 `pc.data.x` 是否小于 1.5 选择青色或橙色。两条管线使用同一个着色器，颜色差异来自标签。 [Main.comp · L20–27](../assets/shaders/94_PipelineFeedback/Main.comp#L20-L27)
 
 ## 动手验证
 

@@ -12,42 +12,46 @@ Windows · NVIDIA GeForce RTX 4080 · `Seamless`
 
 立方贴图按方向选面，线性过滤的取样范围却可能跨过面边界。把六个面各填成不同的纯色，就能排除面内纹理的影响。两种采样方式在面内部应一致，靠近接缝时才分开。把差值放大后，接缝的位置和受影响范围就容易辨认。
 
+**设备准备**　启用 `nonSeamlessCubeMap` 后，再到采样器创建信息里找改变跨面过滤的标志。固定一个靠近接缝的方向，比较两种采样结果。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L19) → [查询和启用特性](Demo.cpp#L22-L49) → [准备资源](Demo.cpp#L51-L96) → [录制命令](Demo.cpp#L98-L151)
+
 ## 实现步骤
 
 ### 1. 用六个数组层表示六个面
 
-创建带立方体兼容位的二维图像，每面仅 4×4，使用一个 mip 和六个数组层。一个立方视图覆盖全部层，两个绑定点引用同一视图。 [Demo.cpp · L29–41](Demo.cpp#L29-L41)
+创建带立方体兼容位的二维图像，每面仅 4×4，使用一个 mip 和六个数组层。一个立方视图覆盖全部层，两个绑定点引用同一视图。 [Demo.cpp · L54–66](Demo.cpp#L54-L66)
 
 ### 2. 设置两种采样规则
 
-两个采样器都选择线性过滤和边缘钳制，仅第二个加上禁止跨面过滤的创建标志。分别写入描述符，并查询两组视图与采样器组合对应的 NVX 句柄。 [Demo.cpp · L43–54](Demo.cpp#L43-L54)
+两个采样器都选择线性过滤和边缘钳制，仅第二个加上禁止跨面过滤的创建标志。分别写入描述符，并查询两组视图与采样器组合对应的 NVX 句柄。 [Demo.cpp · L68–84](Demo.cpp#L68-L84)
 
 ### 3. 逐面填充常量色
 
-首帧一次转换六层布局，再按层指定颜色并清除。将清除产生的传输写入同步到片元着色器采样读取，同时将整张立方贴图转成只读布局。 [Demo.cpp · L65–87](Demo.cpp#L65-L87)
+首帧一次转换六层布局，再按层指定颜色并清除。将清除产生的传输写入同步到片元着色器采样读取，同时将整张立方贴图转成只读布局。 [Demo.cpp · L103–126](Demo.cpp#L103-L126)
 
 ### 4. 生成同一条反射方向
 
-由平面坐标恢复球面正向的 z 分量，让固定入射方向绕法线反射。再旋转反射向量的 xz 分量，使接缝位置随时间和滑块移动。 [Cube.frag · L15–20](../assets/shaders/132_CubeSeams/Cube.frag#L15-L20)
+由平面坐标恢复球面正向的 z 分量，让固定入射方向绕法线反射。再旋转反射向量的 xz 分量，使接缝位置随时间和滑块移动。 [Cube.frag · L19–24](../assets/shaders/132_CubeSeams/Cube.frag#L19-L24)
 
 ```glsl
-vec2 p=(uv-.5)*vec2(pc.aspect,1.)*2.28;
-float r2=dot(p,p);
-vec3 n=vec3(p,sqrt(max(0.,1.-r2)));
-vec3 d=reflect(vec3(0,0,-1),n);
-float a=pc.time*.35+pc.value*4.;
-d.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*d.xz;
+vec2 p = (uv - .5) * vec2(pc.aspect, 1.) * 2.28;
+float r2 = dot(p, p);
+vec3 n = vec3(p, sqrt(max(0., 1. - r2)));
+vec3 d = reflect(vec3(0, 0, -1), n);
+float a = pc.time * .35 + pc.value * 4.;
+d.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * d.xz;
 ```
 
 ### 5. 比较同一层级的结果
 
-使用相同方向和显式 LOD 0 分别取样。第三档按通道取绝对差并放大 2.5 倍。球面明暗调制在差分之后执行，因此无法单独制造差异。 [Cube.frag · L21–24](../assets/shaders/132_CubeSeams/Cube.frag#L21-L24)
+使用相同方向和显式 LOD 0 分别取样。第三档按通道取绝对差并放大 2.5 倍。球面明暗调制在差分之后执行，因此无法单独制造差异。 [Cube.frag · L25–28](../assets/shaders/132_CubeSeams/Cube.frag#L25-L28)
 
 ```glsl
-vec3 aa=textureLod(smoothCube,d,0).rgb;
-vec3 bb=textureLod(sharpCube,d,0).rgb;
-vec3 c=pc.mode==0?aa:pc.mode==1?bb:abs(aa-bb)*2.5;
-c*=.72+.28*n.z;
+vec3 aa = textureLod(smoothCube, d, 0).rgb;
+vec3 bb = textureLod(sharpCube, d, 0).rgb;
+vec3 c = pc.mode == 0 ? aa : pc.mode == 1 ? bb : abs(aa - bb) * 2.5;
+c *= .72 + .28 * n.z;
 ```
 
 ## 动手验证

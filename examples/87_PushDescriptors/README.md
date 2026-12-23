@@ -27,36 +27,46 @@ python tools/validate.py --only 87 --exercise --frames 7 --logs build/validation
 
 将资源绑定信息写进命令缓冲，适合每次调度只换少量资源的场合。本例同时使用两种推送方式。推送描述符指定输出图和参数缓冲的位置，推送常量则直接提供时间、宽高比与滑块值。前者引用的资源必须在命令执行期间保持有效。
 
+**设备准备**　Windows 走 Vulkan 1.4 的 `pushDescriptor` 和 `maintenance6` 路径。Android 在 1.3 上登记 `VK_KHR_push_descriptor`，读代码时要把构造函数和录制处的两个平台分支配对。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L20) → [查询和启用特性](Demo.cpp#L23-L49) → [准备资源](Demo.cpp#L51-L83) → [录制命令](Demo.cpp#L85-L120)
+
 ## 实现步骤
 
 ### 1. 确认平台路径
 
-Windows 使用 Vulkan 1.4 的推送描述符与 maintenance6 功能，Android 检查 KHR 扩展。两端共用相同的着色器和绑定号，只有发出命令的接口不同。 [Demo.cpp · L12–18](Demo.cpp#L12-L18)
+Windows 使用 Vulkan 1.4 的推送描述符与 maintenance6 功能，Android 检查 KHR 扩展。两端共用相同的着色器和绑定号，只有发出命令的接口不同。 [Demo.cpp · L9–20](Demo.cpp#L9-L20)
 
 ### 2. 定义推送布局
 
-建立带推送标志的集合布局。绑定 0 是存储图像，绑定 1 是常量缓冲。三种主题各自占 16 字节，前三个浮点数控制颜色，最后一个控制环绕方向的分段数。这里无需从池中分配集合。 [Demo.cpp · L25–33](Demo.cpp#L25-L33)
+建立带推送标志的集合布局。绑定 0 是存储图像，绑定 1 是常量缓冲。三种主题各自占 16 字节，前三个浮点数控制颜色，最后一个控制环绕方向的分段数。这里无需从池中分配集合。 [Demo.cpp · L51–82](Demo.cpp#L51-L82)
 
 ### 3. 准备两项写入
 
-先将画布转换到 GENERAL 布局。图像描述信息引用该视图，缓冲描述信息引用当前模式对应的 `themes[mode]`。两条写入各有一个描述符，第二条明确选择绑定 1。 [Demo.cpp · L38–49](Demo.cpp#L38-L49)
+先将画布转换到 GENERAL 布局。图像描述信息引用该视图，缓冲描述信息引用当前模式对应的 `m_Themes[m_Mode]`。两条写入各有一个描述符，第二条明确选择绑定 1。 [Demo.cpp · L87–98](Demo.cpp#L87-L98)
 
 ### 4. 推送到计算阶段
 
-桌面端把管线布局、阶段掩码和两条写入装入 `VkPushDescriptorSetInfo`。零初始化使集合号为 0。接着用另一份结构提交推送常量。移动端用 `vkCmdPushDescriptorSetKHR` 和 `vkCmdPushConstants` 完成同样的工作。 [Demo.cpp · L56–61](Demo.cpp#L56-L61)
+桌面端把管线布局、阶段掩码和两条写入装入 `VkPushDescriptorSetInfo`。零初始化使集合号为 0。接着用另一份结构提交推送常量。移动端用 `vkCmdPushDescriptorSetKHR` 和 `vkCmdPushConstants` 完成同样的工作。 [Demo.cpp · L105–116](Demo.cpp#L105-L116)
 
 ```cpp
 VkPushDescriptorSetInfo set{VK_STRUCTURE_TYPE_PUSH_DESCRIPTOR_SET_INFO};
-set.layout = layout;
+set.layout = m_Layout;
 set.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
 set.descriptorWriteCount = 2;
 set.pDescriptorWrites = writes;
 MODERN_DEVICE(vkCmdPushDescriptorSet2)(cmd, &set);
+VkPushConstantsInfo constants{VK_STRUCTURE_TYPE_PUSH_CONSTANTS_INFO};
+constants.layout = m_Layout;
+constants.stageFlags = VK_SHADER_STAGE_ALL;
+constants.size = sizeof(p);
+constants.pValues = &p;
+MODERN_DEVICE(vkCmdPushConstants2)(cmd, &constants);
 ```
 
 ### 5. 让数据参与着色
 
-调度按 8×8 分组。着色器以极角乘主题第四分量划分圆周，以半径的对数划分环带。最后将主题颜色与亮度相乘，写入推送描述符指定的目标。 [Portal.comp · L18–25](../assets/shaders/87_PushDescriptors/Portal.comp#L18-L25)
+调度按 8×8 分组。着色器以极角乘主题第四分量划分圆周，以半径的对数划分环带。最后将主题颜色与亮度相乘，写入推送描述符指定的目标。 [Portal.comp · L24–33](../assets/shaders/87_PushDescriptors/Portal.comp#L24-L33)
 
 ## 动手验证
 

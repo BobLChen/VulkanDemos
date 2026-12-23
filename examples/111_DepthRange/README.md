@@ -27,51 +27,74 @@ python tools/validate_examples.py --only 111 --predecessor --exercise --frames 7
 
 106 号观察的是裁剪后哪些几何仍会进入光栅化。本例增加一个深度附件，再研究哪些片元能通过比较。全部模式都把深度清成 0.65，采用严格小于测试。调低钳制上界能让更多片元通过，正的深度偏移则会让边界附近的片元更容易失败。
 
+**设备准备**　先追踪 `--predecessor` 对 `depthClampZeroOne` 所属扩展的选择，再区分 `depthClampControl` 的范围设置与 `depthBiasControl` 的偏移设置。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L26) → [查询和启用特性](Demo.cpp#L29-L89) → [准备资源](Demo.cpp#L101-L136) → [录制命令](Demo.cpp#L138-L177)
+
 ## 实现步骤
 
 ### 1. 区分三组能力
 
-默认使用 KHR 的零到一规则，旧接口参数选择 EXT 版本。用户指定的钳制范围和深度偏移的表示方式分别由另外两个扩展控制。这里还要求支持强制归一化表示及精确偏移。 [Demo.cpp · L12–24](Demo.cpp#L12-L24)
+默认使用 KHR 的零到一规则，旧接口参数选择 EXT 版本。用户指定的钳制范围和深度偏移的表示方式分别由另外两个扩展控制。这里还要求支持强制归一化表示及精确偏移。 [Demo.cpp · L29–89](Demo.cpp#L29-L89)
 
 ### 2. 构建两条管线
 
-先让深度钳制使用视口范围，再为第二条管线设置 0.15 至 0.58 的自定义范围。两条都开启深度比较、钳制和动态偏移。0.58 小于清屏深度，因此第二条管线上界内的片元更容易通过。 [Demo.cpp · L50–60](Demo.cpp#L50-L60)
+先让深度钳制使用视口范围，再为第二条管线设置 0.15 至 0.58 的自定义范围。两条都开启深度比较、钳制和动态偏移。0.58 小于清屏深度，因此第二条管线上界内的片元更容易通过。 [Demo.cpp · L111–135](Demo.cpp#L111-L135)
 
 ```cpp
 VkPipelineViewportDepthClampControlCreateInfoEXT ranges{
     VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_DEPTH_CLAMP_CONTROL_CREATE_INFO_EXT};
 ranges.depthClampMode = VK_DEPTH_CLAMP_MODE_VIEWPORT_RANGE_EXT;
-r.viewportNext = &ranges;
-r.depth = r.clampDepth = r.biasDepth = true;
-r.dynamic.push_back(VK_DYNAMIC_STATE_DEPTH_BIAS);
-pipeline = Graphics(layout, "106_ClipVolumes/Ribbons.vert", "111_DepthRange/Depth.frag", r);
-const VkDepthClampRangeEXT range{.15f,.58f};
+pipelineState.viewport.pNext = &ranges;
+pipelineState.rendering.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
+pipelineState.depthStencil.depthTestEnable = VK_TRUE;
+pipelineState.depthStencil.depthWriteEnable = VK_TRUE;
+pipelineState.rasterization.depthClampEnable = pipelineState.rasterization.depthBiasEnable = true;
+
+pipelineState.stages[0].module = Module("106_ClipVolumes/Ribbons.vert", VK_SHADER_STAGE_VERTEX_BIT);
+pipelineState.stages[1].module = Module("111_DepthRange/Depth.frag", VK_SHADER_STAGE_FRAGMENT_BIT);
+pipelineState.pipeline.layout = m_Layout;
+MODERN_CHECK(
+    vkCreateGraphicsPipelines(m_Device, m_PipelineCache, 1, &pipelineState.pipeline, nullptr, &m_Pipeline));
+Own(m_Pipeline);
+const VkDepthClampRangeEXT range{.15f, .58f};
 ranges.depthClampMode = VK_DEPTH_CLAMP_MODE_USER_DEFINED_RANGE_EXT;
 ranges.pDepthClampRange = &range;
-bounded = Graphics(layout, "106_ClipVolumes/Ribbons.vert", "111_DepthRange/Depth.frag", r);
+
+pipelineState.stages[0].module = Module("106_ClipVolumes/Ribbons.vert", VK_SHADER_STAGE_VERTEX_BIT);
+pipelineState.stages[1].module = Module("111_DepthRange/Depth.frag", VK_SHADER_STAGE_FRAGMENT_BIT);
+pipelineState.pipeline.layout = m_Layout;
+MODERN_CHECK(
+    vkCreateGraphicsPipelines(m_Device, m_PipelineCache, 1, &pipelineState.pipeline, nullptr, &m_Bounded));
+Own(m_Bounded);
 ```
 
 ### 3. 每帧恢复同一个基准
 
-先转换颜色图和 D32 深度图的布局。以清除方式载入两张附件，将深度清为 0.65。最终只保留颜色，后续帧重新清深度，避免上一档的测试结果干扰当前帧。 [Demo.cpp · L65–85](Demo.cpp#L65-L85)
+先转换颜色图和 D32 深度图的布局。以清除方式载入两张附件，将深度清为 0.65。最终只保留颜色，后续帧重新清深度，避免上一档的测试结果干扰当前帧。 [Demo.cpp · L140–160](Demo.cpp#L140-L160)
 
 ### 4. 改变偏移参数
 
-指定偏移量的最小表示单位按归一化定点方式计算，并要求精确偏移。只有第三档使用正的常量因子 2300000。这个值是乘以偏移单位的因子，不能直接当成归一化深度值。 [Demo.cpp · L87–93](Demo.cpp#L87-L93)
+指定偏移量的最小表示单位按归一化定点方式计算，并要求精确偏移。只有第三档使用正的常量因子 2300000。这个值是乘以偏移单位的因子，不能直接当成归一化深度值。 [Demo.cpp · L162–173](Demo.cpp#L162-L173)
 
 ```cpp
 VkDepthBiasRepresentationInfoEXT representation{VK_STRUCTURE_TYPE_DEPTH_BIAS_REPRESENTATION_INFO_EXT};
-representation.depthBiasRepresentation = VK_DEPTH_BIAS_REPRESENTATION_LEAST_REPRESENTABLE_VALUE_FORCE_UNORM_EXT;
+representation.depthBiasRepresentation =
+    VK_DEPTH_BIAS_REPRESENTATION_LEAST_REPRESENTABLE_VALUE_FORCE_UNORM_EXT;
 representation.depthBiasExact = VK_TRUE;
 VkDepthBiasInfoEXT offset{VK_STRUCTURE_TYPE_DEPTH_BIAS_INFO_EXT, &representation};
-offset.depthBiasConstantFactor = mode == 2 ? 2300000.f : 0.f;
+offset.depthBiasConstantFactor = m_Mode == 2 ? 2300000.f : 0.f;
 MODERN_DEVICE(vkCmdSetDepthBias2EXT)(cmd, &offset);
-Draw(cmd, mode == 1 ? bounded : pipeline, layout, 6, 28);
+
+vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Mode == 1 ? m_Bounded : m_Pipeline);
+const Push params = Params();
+vkCmdPushConstants(cmd, m_Layout, VK_SHADER_STAGE_ALL, 0, sizeof(params), &params);
+vkCmdDraw(cmd, 6, 28, 0, 0);
 ```
 
 ### 5. 验证覆盖顺序
 
-三档共用 106 号的斜坡顶点着色器。回读时以不同于首像素的 RGB 数量估计覆盖范围，收齐三档后要求自定义钳制大于视口钳制，视口钳制大于正偏移档。这里没有把像素数当作深度样本值。 [Demo.cpp · L37–41](Demo.cpp#L37-L41)
+三档共用 106 号的斜坡顶点着色器。回读时以不同于首像素的 RGB 数量估计覆盖范围，收齐三档后要求自定义钳制大于视口钳制，视口钳制大于正偏移档。这里没有把像素数当作深度样本值。 [Demo.cpp · L91–98](Demo.cpp#L91-L98)
 
 ## 动手验证
 

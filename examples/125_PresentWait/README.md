@@ -12,47 +12,54 @@ Windows · NVIDIA GeForce RTX 4080 · `Fence`
 
 一帧有多个完成时刻。渲染提交结束、呈现操作不再需要关联资源、指定编号满足呈现等待条件，各有对应的同步方式。本例给一次呈现同时挂上围栏和编号，先回收围栏，再根据模式决定是否按编号继续等。旋转图案有助于辨认帧，实际路径由状态文字确认。
 
+**设备准备**　将 `presentId` 与 `presentWait` 配成一组，再看 `presentId2` 与 `presentWait2`。沿同一个编号跟踪呈现请求和等待操作，避免把绘制完成误认成呈现完成。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L46) → [查询和启用特性](Demo.cpp#L49-L112) → [准备资源](Demo.cpp#L114-L135) → [录制命令](Demo.cpp#L137-L165)
+
 ## 实现步骤
 
 ### 1. 准备两代接口
 
-请求两组呈现编号与等待功能，并开启交换链维护特性来使用呈现围栏。设备支持某个功能后，还需要判断它是否适合当前窗口表面。 [Demo.cpp · L13–31](Demo.cpp#L13-L31)
+请求两组呈现编号与等待功能，并开启交换链维护特性来使用呈现围栏。设备支持某个功能后，还需要判断它是否适合当前窗口表面。 [Demo.cpp · L10–46](Demo.cpp#L10-L46)
 
 ### 2. 查询表面并传入标志
 
-在创建交换链前把第二版编号与等待能力接入表面查询链。仅在查询成功且两项均支持时，同时写入两个创建标志。保留布尔值供录制和等待阶段共同使用。 [Demo.cpp · L33–42](Demo.cpp#L33-L42)
+在创建交换链前把第二版编号与等待能力接入表面查询链。仅在查询成功且两项均支持时，同时写入两个创建标志。保留布尔值供录制和等待阶段共同使用。 [Demo.cpp · L26–41](Demo.cpp#L26-L41)
 
 ### 3. 固定编号和围栏的存储
 
-创建一个未发信号的围栏。两版编号结构都指向同一个成员变量 `serial`，三个结构都只描述一条交换链。这些地址在实际呈现之前必须保持有效。 [Demo.cpp · L62–71](Demo.cpp#L62-L71)
+创建一个未发信号的围栏。两版编号结构都指向同一个成员变量 `m_Serial`，三个结构都只描述一条交换链。这些地址在实际呈现之前必须保持有效。 [Demo.cpp · L114–131](Demo.cpp#L114-L131)
 
 ### 4. 把当前帧接到呈现链
 
-先递增编号，再从当前档位和表面能力推导是否使用第二版结构。把选中的编号接到围栏后面，将链头交给交换链供下一次呈现使用。 [Demo.cpp · L76–79](Demo.cpp#L76-L79)
+先递增编号，再从当前档位和表面能力推导是否使用第二版结构。把选中的编号接到围栏后面，将链头交给交换链供下一次呈现使用。 [Demo.cpp · L139–142](Demo.cpp#L139-L142)
 
 ```cpp
-++serial;
-const bool second=mode==2 && version2;
-fence.pNext=second?static_cast<const void*>(&id2):static_cast<const void*>(&id);
-GetVulkanRHI()->GetSwapChain()->SetPresentInfo(&fence);
+++m_Serial;
+const bool second = m_Mode == 2 && m_Version2;
+m_Fence.pNext = second ? static_cast<const void*>(&m_Id2) : static_cast<const void*>(&m_Id);
+GetVulkanRHI()->GetSwapChain()->SetPresentInfo(&m_Fence);
 ```
 
 ### 5. 等待并复用围栏
 
-先以两秒为上限等待呈现围栏。成功后才重置它，供下一帧重复使用。这个逐帧等待的安排便于观察同步次序，也会减少并行在途帧数。 [Demo.cpp · L87–91](Demo.cpp#L87-L91)
+先以两秒为上限等待呈现围栏。成功后才重置它，供下一帧重复使用。这个逐帧等待的安排便于观察同步次序，也会减少并行在途帧数。 [Demo.cpp · L169–173](Demo.cpp#L169-L173)
 
 ### 6. 按同一编号等待
 
-第二版把编号和超时时间装进信息结构，第一版直接通过函数参数传入。Fence 档跳过这两条分支。最后检查编号是否恰好比从零开始的帧号大 1。 [Demo.cpp · L92–99](Demo.cpp#L92-L99)
+第二版把编号和超时时间装进信息结构，第一版直接通过函数参数传入。Fence 档跳过这两条分支。最后检查编号是否恰好比从零开始的帧号大 1。 [Demo.cpp · L174–184](Demo.cpp#L174-L184)
 
 ```cpp
-if (second) {
+if (second)
+{
     VkPresentWait2InfoKHR info{VK_STRUCTURE_TYPE_PRESENT_WAIT_2_INFO_KHR};
-    info.presentId=serial;
-    info.timeout=limit;
-    MODERN_CHECK(MODERN_DEVICE(vkWaitForPresent2KHR)(m_Device,chain,&info));
-} else if (mode!=0) {
-    MODERN_CHECK(MODERN_DEVICE(vkWaitForPresentKHR)(m_Device,chain,serial,limit));
+    info.presentId = m_Serial;
+    info.timeout = limit;
+    MODERN_CHECK(MODERN_DEVICE(vkWaitForPresent2KHR)(m_Device, chain, &info));
+}
+else if (m_Mode != 0)
+{
+    MODERN_CHECK(MODERN_DEVICE(vkWaitForPresentKHR)(m_Device, chain, m_Serial, limit));
 }
 ```
 

@@ -12,53 +12,59 @@ Windows · NVIDIA GeForce RTX 4080 · `Bands`
 
 让第一段计算程序决定后续计算要操作的条带和工作组数量。每条记录的第一个字是要写入推送常量的编号，随后三个字是调度尺寸。设备生成命令的布局负责解释这些字节。与单纯的间接调度相比，一条序列还可以在调度前更新状态。
 
+**设备准备**　`deviceGeneratedCommands` 让驱动按令牌布局解释 GPU 写出的参数。结合 `bufferDeviceAddress`，把生产者的写入位置与执行信息中的地址逐项对齐。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L18) → [查询和启用特性](Demo.cpp#L21-L56) → [准备资源](Demo.cpp#L66-L152) → [录制命令](Demo.cpp#L154-L174)
+
 ## 实现步骤
 
 ### 1. 分离生产管线和消费管线
 
-确认计算阶段支持设备生成命令。生产管线把命令流当作存储缓冲写入，消费管线把画布作为存储图像输出。两套布局分别描述各自的资源接口。 [Demo.cpp · L35–56](Demo.cpp#L35-L56)
+确认计算阶段支持设备生成命令。生产管线把命令流当作存储缓冲写入，消费管线把画布作为存储图像输出。两套布局分别描述各自的资源接口。 [Demo.cpp · L68–107](Demo.cpp#L68-L107)
 
 ### 2. 定义两种令牌
 
-第一种令牌从记录起点取 4 字节，写到推送常量偏移 16，即 `data.x` 所在处。第二种从 `offsetof(Job,dispatch)` 读取三个工作组数量。每条序列的步幅固定为 `sizeof(Job)`。 [Demo.cpp · L58–69](Demo.cpp#L58-L69)
+第一种令牌从记录起点取 4 字节，写到推送常量偏移 16，即 `data.x` 所在处。第二种从 `offsetof(Job,dispatch)` 读取三个工作组数量。每条序列的步幅固定为 `sizeof(Job)`。 [Demo.cpp · L110–122](Demo.cpp#L110-L122)
 
 ### 3. 查询预处理空间
 
-用消费管线、命令布局和最多 32 条序列查询内存需求。若要求额外存储，按报告的类型与对齐分配。将命令流地址、范围和预处理空间交给执行信息。 [Demo.cpp · L74–92](Demo.cpp#L74-L92)
+用消费管线、命令布局和最多 32 条序列查询内存需求。若要求额外存储，按报告的类型与对齐分配。将命令流地址、范围和预处理空间交给执行信息。 [Demo.cpp · L131–150](Demo.cpp#L131-L150)
 
 ### 4. 生成三十二条记录
 
-一个工作组内有 32 个调用。乘数 13 与 32 互质，取模后形成每条带恰好一次的排列。宽度先按条带数向上取整，再按消费着色器的 8×8 工作组向上取整。 [Generate.comp · L12–15](../assets/shaders/113_GeneratedCommands/Generate.comp#L12-L15)
+一个工作组内有 32 个调用。乘数 13 与 32 互质，取模后形成每条带恰好一次的排列。宽度先按条带数向上取整，再按消费着色器的 8×8 工作组向上取整。 [Generate.comp · L19–22](../assets/shaders/113_GeneratedCommands/Generate.comp#L19-L22)
 
 ```glsl
-uint i=gl_LocalInvocationID.x;
-uint stripe=(i*13u+uint(pc.time*8.))%32u;
-uint w=(uint(pc.data.x)+31)/32;
-jobs[i]=uvec4(stripe,(w+7)/8,(uint(pc.data.y)+7)/8,1);
+uint i = gl_LocalInvocationID.x;
+uint stripe = (i * 13u + uint(pc.time * 8.)) % 32u;
+uint w = (uint(pc.data.x) + 31) / 32;
+jobs[i] = uvec4(stripe, (w + 7) / 8, (uint(pc.data.y) + 7) / 8, 1);
 ```
 
 ### 5. 同步并执行序列
 
-生产者写入后，把数据开放给命令预处理、间接读取和主机检查。绑定消费管线与画布，先推送公共参数。执行命令的布尔参数为假，表示没有在此前显式完成预处理。 [Demo.cpp · L105–112](Demo.cpp#L105-L112)
+生产者写入后，把数据开放给命令预处理、间接读取和主机检查。绑定消费管线与画布，先推送公共参数。执行命令的布尔参数为假，表示没有在此前显式完成预处理。 [Demo.cpp · L163–172](Demo.cpp#L163-L172)
 
 ```cpp
-vkCmdDispatch(cmd,1,1,1);
-Barrier(cmd,VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,VK_ACCESS_2_SHADER_WRITE_BIT,
-        VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_HOST_BIT,
-        VK_ACCESS_2_COMMAND_PREPROCESS_READ_BIT_EXT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_HOST_READ_BIT);
-vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,consumer);
-vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,drawLayout,0,1,&drawTable,0,nullptr);
-vkCmdPushConstants(cmd,drawLayout,VK_SHADER_STAGE_COMPUTE_BIT,0,sizeof(p),&p);
-MODERN_DEVICE(vkCmdExecuteGeneratedCommandsEXT)(cmd,VK_FALSE,&commands);
+vkCmdDispatch(cmd, 1, 1, 1);
+Barrier(cmd, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_WRITE_BIT,
+    VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT |
+        VK_PIPELINE_STAGE_2_HOST_BIT,
+    VK_ACCESS_2_COMMAND_PREPROCESS_READ_BIT_EXT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT |
+        VK_ACCESS_2_HOST_READ_BIT);
+vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_Consumer);
+vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_DrawLayout, 0, 1, &m_DrawTable, 0, nullptr);
+vkCmdPushConstants(cmd, m_DrawLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(p), &p);
+MODERN_DEVICE(vkCmdExecuteGeneratedCommandsEXT)(cmd, VK_FALSE, &m_Commands);
 ```
 
 ### 6. 恢复编号并限制写入
 
-`floatBitsToUint` 按位取回编号，不能用浮点数值转换代替。先拒绝超出单条带宽度的调用，再加上条带起点，最后排除超出整图的像素。两道检查分别避免相邻条带重叠和末条越界。 [Shade.comp · L12–18](../assets/shaders/113_GeneratedCommands/Shade.comp#L12-L18)
+`floatBitsToUint` 按位取回编号，不能用浮点数值转换代替。先拒绝超出单条带宽度的调用，再加上条带起点，最后排除超出整图的像素。两道检查分别避免相邻条带重叠和末条越界。 [Shade.comp · L16–27](../assets/shaders/113_GeneratedCommands/Shade.comp#L16-L27)
 
 ### 7. 验证没有漏掉序列
 
-回读记录检查编号范围、非零调度尺寸以及 z 为 1。把每个条带编号对应的位设为 1，最后要求全部 32 位都置位。固定 32 条记录时，这也排除了重复编号。 [Demo.cpp · L116–125](Demo.cpp#L116-L125)
+回读记录检查编号范围、非零调度尺寸以及 z 为 1。把每个条带编号对应的位设为 1，最后要求全部 32 位都置位。固定 32 条记录时，这也排除了重复编号。 [Demo.cpp · L176–189](Demo.cpp#L176-L189)
 
 ## 动手验证
 

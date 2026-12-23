@@ -12,35 +12,39 @@ Windows · NVIDIA GeForce RTX 4080 · `Lane ID`
 
 子组中的调用可以直接读取同组另一条通道提供的值。这里每条通道提供自己的编号，读取结果便能指出数据来自哪里。全组循环移位在整个子组边界回绕，分簇版本则在连续的 8 条通道内回绕。最容易观察差别的是簇边界附近的通道。
 
+**设备准备**　先用 `shaderSubgroupRotate` 找到全组回绕的来源，再看 `shaderSubgroupRotateClustered` 为什么把回绕范围缩小到一簇。子组大小控制和完整子组决定了本例的通道排布。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L10-L17) → [查询和启用特性](Demo.cpp#L20-L54) → [准备资源](Demo.cpp#L56-L88) → [录制命令](Demo.cpp#L90-L99)
+
 ## 实现步骤
 
 ### 1. 检查两种旋转能力
 
-普通旋转和分簇旋转有独立功能位。同时请求子组大小控制能力，使后续选择的宽度与着色器的分簇规则匹配。 [Demo.cpp · L13–17](Demo.cpp#L13-L17)
+普通旋转和分簇旋转有独立功能位。同时请求子组大小控制能力，使后续选择的宽度与着色器的分簇规则匹配。 [Demo.cpp · L20–54](Demo.cpp#L20-L54)
 
 ### 2. 选定执行宽度
 
-获取最小子组宽度，检查计算阶段能否指定宽度，并要求其落在 8 到 64 之间。将 `requiredSubgroupSize` 接到计算着色阶段的创建信息。这里的 64 是工作组宽度，未必等于子组宽度。 [Demo.cpp · L23–31](Demo.cpp#L23-L31)
+获取最小子组宽度，检查计算阶段能否指定宽度，并要求其落在 8 到 64 之间。将 `requiredSubgroupSize` 接到计算着色阶段的创建信息。这里的 64 是工作组宽度，未必等于子组宽度。 [Demo.cpp · L66–84](Demo.cpp#L66-L84)
 
 ### 3. 沿水平方向分派
 
-每个工作组覆盖 64 个横向调用。宽度向上取整后分派，高度直接作为第二维组数。图像边界判断留到写回前，保证参与旋转的调用先执行同一组操作。 [Demo.cpp · L34–37](Demo.cpp#L34-L37)
+每个工作组覆盖 64 个横向调用。宽度向上取整后分派，高度直接作为第二维组数。图像边界判断留到写回前，保证参与旋转的调用先执行同一组操作。 [Demo.cpp · L90–99](Demo.cpp#L90-L99)
 
 ### 4. 计算来源通道
 
-将滑块映射到 1 到 16 的偏移量。以通道 7、偏移 1 为例，当子组大于 8 时，整组旋转会取通道 8，而分簇旋转回到通道 0。第一档保留原始编号作为基准。 [Main.comp · L19–23](../assets/shaders/89_SubgroupRotate/Main.comp#L19-L23)
+将滑块映射到 1 到 16 的偏移量。以通道 7、偏移 1 为例，当子组大于 8 时，整组旋转会取通道 8，而分簇旋转回到通道 0。第一档保留原始编号作为基准。 [Main.comp · L22–26](../assets/shaders/89_SubgroupRotate/Main.comp#L22-L26)
 
 ```glsl
-uint distanceLanes=1u+uint(pc.value*15.);
-uint lane=gl_SubgroupInvocationID;
-uint rotated=subgroupRotate(lane,distanceLanes);
-uint clustered=subgroupClusteredRotate(lane,distanceLanes,8);
-uint selected=pc.mode==0?lane:(pc.mode==1?rotated:clustered);
+uint distanceLanes = 1u + uint(pc.value * 15.);
+uint lane = gl_SubgroupInvocationID;
+uint rotated = subgroupRotate(lane, distanceLanes);
+uint clustered = subgroupClusteredRotate(lane, distanceLanes, 8);
+uint selected = pc.mode == 0 ? lane : (pc.mode == 1 ? rotated : clustered);
 ```
 
 ### 5. 把编号转成可见条纹
 
-用选中编号除以实际子组大小得到颜色相位。读取结果等于 0 时专门标为白色，便于追踪回绕位置。最终只把范围内的调用写到画布。 [Main.comp · L24–28](../assets/shaders/89_SubgroupRotate/Main.comp#L24-L28)
+用选中编号除以实际子组大小得到颜色相位。读取结果等于 0 时专门标为白色，便于追踪回绕位置。最终只把范围内的调用写到画布。 [Main.comp · L27–36](../assets/shaders/89_SubgroupRotate/Main.comp#L27-L36)
 
 ## 动手验证
 

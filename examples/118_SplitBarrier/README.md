@@ -12,41 +12,45 @@ Windows · NVIDIA GeForce RTX 4080 · `Input`
 
 块内转置要读取别的线程刚写入的数据。拆分屏障允许先报告写入完成，再做一段只依赖本线程的运算，最后等齐同组成员。随后按标签在子组内做两次归约，分别算总和与人数。共享内存同步和分区求和的作用范围不同。
 
+**设备准备**　`shaderSplitBarrier` 将到达和等待分开，`shaderSubgroupPartitioned` 允许在子组中按条件分组。先圈出两次同步之间可以独立完成的工作。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L19) → [查询和启用特性](Demo.cpp#L22-L50) → [准备资源](Demo.cpp#L52-L70) → [录制命令](Demo.cpp#L72-L81)
+
 ## 实现步骤
 
 ### 1. 建立计算管线
 
-分别检查拆分屏障和子组分区能力。调用 `Output` 绑定存储图像。着色器以 8×8 为一组，在共享内存中为每个调用预留一个标量。 [Demo.cpp · L13–27](Demo.cpp#L13-L27)
+分别检查拆分屏障和子组分区能力。在绑定 0 写入画布的存储图像描述符。着色器以 8×8 为一组，在共享内存中为每个调用预留一个标量。 [Demo.cpp · L52–70](Demo.cpp#L52-L70)
 
 ### 2. 写入后报告到达
 
-使用工作组内的线性下标保存波纹值。执行 `controlBarrierArrive` 时，每个调用已写完自己的槽位，但此时尚不能读取其他调用的槽位。 [Main.comp · L20–23](../assets/shaders/118_SplitBarrier/Main.comp#L20-L23)
+使用工作组内的线性下标保存波纹值。执行 `controlBarrierArrive` 时，每个调用已写完自己的槽位，但此时尚不能读取其他调用的槽位。 [Main.comp · L24–27](../assets/shaders/118_SplitBarrier/Main.comp#L24-L27)
 
 ```glsl
-uint i=gl_LocalInvocationIndex;
-float d=sin((p.x+p.y*.37)*240.+pc.time)*.5+.5;
-tile[i]=d;
+uint i = gl_LocalInvocationIndex;
+float d = sin((p.x + p.y * .37) * 240. + pc.time) * .5 + .5;
+tile[i] = d;
 controlBarrierArrive();
 ```
 
 ### 3. 把独立运算放进等待间隙
 
-列号每两列分一组，同时根据半径计算颜色。这两项都不读取共享数组。执行 `controlBarrierWait` 后再以 `x × 8 + y` 取值，交换行与列。 [Main.comp · L25–28](../assets/shaders/118_SplitBarrier/Main.comp#L25-L28)
+列号每两列分一组，同时根据半径计算颜色。这两项都不读取共享数组。执行 `controlBarrierWait` 后再以 `x × 8 + y` 取值，交换行与列。 [Main.comp · L29–32](../assets/shaders/118_SplitBarrier/Main.comp#L29-L32)
 
 ```glsl
-uint label=(gl_LocalInvocationID.x/2u)%4u;
-vec3 paint=.52+.44*cos(vec3(1.,3.,5.)+length(p)*12.);
+uint label = (gl_LocalInvocationID.x / 2u) % 4u;
+vec3 paint = .52 + .44 * cos(vec3(1., 3., 5.) + length(p) * 12.);
 controlBarrierWait();
-float v=tile[gl_LocalInvocationID.x*8u+gl_LocalInvocationID.y];
+float v = tile[gl_LocalInvocationID.x * 8u + gl_LocalInvocationID.y];
 ```
 
 ### 4. 求真实成员均值
 
-由标签产生子组成员掩码，分别对转置后的数值和常数 1 做分区求和。两者相除时用实际参与人数，不假定一个子组能覆盖完整的 8×8 工作组。 [Main.comp · L29–32](../assets/shaders/118_SplitBarrier/Main.comp#L29-L32)
+由标签产生子组成员掩码，分别对转置后的数值和常数 1 做分区求和。两者相除时用实际参与人数，不假定一个子组能覆盖完整的 8×8 工作组。 [Main.comp · L33–36](../assets/shaders/118_SplitBarrier/Main.comp#L33-L36)
 
 ### 5. 显示三个阶段
 
-原始值、转置值和分区均值只改变明暗系数。调色仍用当前位置的半径，所以比较转置前后时应跟踪波纹的倾斜方向。 [Main.comp · L33–34](../assets/shaders/118_SplitBarrier/Main.comp#L33-L34)
+原始值、转置值和分区均值只改变明暗系数。调色仍用当前位置的半径，所以比较转置前后时应跟踪波纹的倾斜方向。 [Main.comp · L37–40](../assets/shaders/118_SplitBarrier/Main.comp#L37-L40)
 
 ## 动手验证
 

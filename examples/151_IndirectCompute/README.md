@@ -12,49 +12,57 @@ Windows · NVIDIA GeForce RTX 4080 · `Direct`
 
 三种调度共用同一条计算管线，差别是工作组数量从哪里来。直接命令把数字写在命令中，间接调度从缓冲读取，生成命令路径还要按令牌布局解释这段缓冲。额外的起止标记使主机能检查这一帧是否经过预期的命令区间。
 
+**设备准备**　使用 `indirectCopy` 准备间接数据时，先看写入的三个维度。再沿 `deviceGeneratedCompute` 找出执行阶段怎样解释同一组参数，并用前后标记核对顺序。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L21) → [查询和启用特性](Demo.cpp#L24-L82) → [准备资源](Demo.cpp#L84-L151) → [录制命令](Demo.cpp#L153-L188)
+
 ## 实现步骤
 
 ### 1. 为可间接绑定的管线分配元数据
 
-先准备计算阶段与布局，设置间接绑定标志。查询管线元数据大小、类型和对齐，用向上对齐的设备地址填写扩展结构，再真正创建管线。 [Demo.cpp · L43–65](Demo.cpp#L43-L65)
+先准备计算阶段与布局，设置间接绑定标志。查询管线元数据大小、类型和对齐，用向上对齐的设备地址填写扩展结构，再真正创建管线。 [Demo.cpp · L86–108](Demo.cpp#L86-L108)
 
 ### 2. 单独查询预处理空间
 
-布局只有一个调度令牌和一条输入流，步幅为一个 `VkDispatchIndirectCommand`。按该布局、管线和最多一条序列查询暂存需求。它与管线自身元数据的生命周期和用途不同。 [Demo.cpp · L68–85](Demo.cpp#L68-L85)
+布局只有一个调度令牌和一条输入流，步幅为一个 `VkDispatchIndirectCommand`。按该布局、管线和最多一条序列查询暂存需求。它与管线自身元数据的生命周期和用途不同。 [Demo.cpp · L111–133](Demo.cpp#L111-L133)
 
 ### 3. 构造间接复制的源和目的
 
-将宽高分别向上除以 8 得到工作组数量。源缓冲保存三个维度，目标缓冲增加间接命令用途。另一条记录保存源地址、目标地址和复制长度。最后为两枚进度标记预留 8 字节。 [Demo.cpp · L87–92](Demo.cpp#L87-L92)
+将宽高分别向上除以 8 得到工作组数量。源缓冲保存三个维度，目标缓冲增加间接命令用途。另一条记录保存源地址、目标地址和复制长度。最后为两枚进度标记预留 8 字节。 [Demo.cpp · L135–141](Demo.cpp#L135-L141)
 
 ```cpp
-VkDispatchIndirectCommand command{(extent.width+7)/8,(extent.height+7)/8,1};
-source=NewBuffer(stride,address | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,&command);
-groups=NewBuffer(stride,address | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
-VkCopyMemoryIndirectCommandNV entry{Address(source),Address(groups),stride};
-copy=NewBuffer(sizeof(entry),address | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,&entry);
-markers=NewBuffer(8,VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+VkDispatchIndirectCommand command{(m_Extent.width + 7) / 8, (m_Extent.height + 7) / 8, 1};
+m_Source = NewBuffer(stride, address | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &command);
+m_Groups =
+    NewBuffer(stride, address | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
+VkCopyMemoryIndirectCommandNV entry{Address(m_Source), Address(m_Groups), stride};
+m_Copy = NewBuffer(sizeof(entry), address | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, &entry);
+m_Markers = NewBuffer(8, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 ```
 
 ### 4. 连接命令流并同步
 
-每帧先写开始标记。两个间接档都按设备地址执行复制，生成命令档还更新管线的间接数据。屏障确保后续读取能看到刚写入的调度尺寸和元数据。 [Demo.cpp · L94–113](Demo.cpp#L94-L113)
+每帧先写开始标记。两个间接档都按设备地址执行复制，生成命令档还更新管线的间接数据。屏障确保后续读取能看到刚写入的调度尺寸和元数据。 [Demo.cpp · L143–167](Demo.cpp#L143-L167)
 
 ### 5. 根据档位提交
 
-先统一绑定计算管线、描述符和公共参数。直接档传入三个维度，间接档读取目标缓冲偏移 0，生成档按前面的布局执行且未显式预处理。末尾写第二个标记并开放给主机读取。 [Demo.cpp · L115–124](Demo.cpp#L115-L124)
+先统一绑定计算管线、描述符和公共参数。直接档传入三个维度，间接档读取目标缓冲偏移 0，生成档按前面的布局执行且未显式预处理。末尾写第二个标记并开放给主机读取。 [Demo.cpp · L169–187](Demo.cpp#L169-L187)
 
 ### 6. 理解模式间的图案变化
 
-三条路径都由全局调用编号推导像素位置，最终写入前检查边界。相位还显式加上档位乘 0.8，因此即使调度覆盖完全一致，图案也有可见的相位差。 [Main.comp · L14–24](../assets/shaders/151_IndirectCompute/Main.comp#L14-L24)
+三条路径都由全局调用编号推导像素位置，最终写入前检查边界。相位还显式加上档位乘 0.8，因此即使调度覆盖完全一致，图案也有可见的相位差。 [Main.comp · L16–28](../assets/shaders/151_IndirectCompute/Main.comp#L16-L28)
 
 ### 7. 核对当前帧的标记
 
-第一个字应等于帧编号的两倍加一，第二个字再大一。两项都必须匹配才能排除上一帧残留。它们用于确认命令进度，像素覆盖仍需结合画面检查。 [Demo.cpp · L128–130](Demo.cpp#L128-L130)
+第一个字应等于帧编号的两倍加一，第二个字再大一。两项都必须匹配才能排除上一帧残留。它们用于确认命令进度，像素覆盖仍需结合画面检查。 [Demo.cpp · L192–197](Demo.cpp#L192-L197)
 
 ```cpp
-const auto* pair=static_cast<const uint32*>(markers->mapped);
-if (pair[0]!=2*frame+1 || pair[1]!=2*frame+2) throw std::runtime_error("Dispatch marker mismatch");
-stats="GPU markers "+std::to_string(pair[0])+" / "+std::to_string(pair[1]);
+const auto* pair = static_cast<const uint32*>(m_Markers->mapped);
+if (pair[0] != 2 * m_Frame + 1 || pair[1] != 2 * m_Frame + 2)
+{
+    throw std::runtime_error("Dispatch marker mismatch");
+}
+m_Stats = "GPU markers " + std::to_string(pair[0]) + " / " + std::to_string(pair[1]);
 ```
 
 ## 动手验证

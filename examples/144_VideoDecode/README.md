@@ -12,29 +12,31 @@ Windows · NVIDIA GeForce RTX 4080 · `AV1`
 
 视频会话把编码标准、档次、色度采样、位深、队列族和图像格式组合起来。驱动还可能为每个会话要求独立的内部存储。为四种标准固定相同的分辨率和采样方式，就可以把支持范围、参考图像槽数和内部存储需求分开比较。
 
+**设备准备**　先看视频队列和解码队列扩展，再逐项核对四个标准。VP9 路径另有 `videoDecodeVP9` 功能位，之后还要为指定的档次查找队列族与格式。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L11-L26) → [查询和启用特性](Demo.cpp#L29-L74) → [准备资源](Demo.cpp#L76-L112) → [录制命令](Demo.cpp#L175-L204)
+
 ## 实现步骤
 
 ### 1. 分别构造四种档次
 
-H.264 选择 Main 和逐行图像布局，H.265 与 AV1 选择各自的 Main，VP9 选择 Profile 0。给每次 `Open` 传入匹配的能力结构，四个会话都在构建阶段创建。 [Demo.cpp · L33–60](Demo.cpp#L33-L60)
+H.264 选择 Main 和逐行图像布局，H.265 与 AV1 选择各自的 Main，VP9 选择 Profile 0。给每次 [CreateDecodeSession](Demo.cpp#L114-L166) 调用传入匹配的能力结构，四个会话都在构建阶段创建。 [Demo.cpp · L76–107](Demo.cpp#L76-L107)
 
 ### 2. 选择能解当前格式的队列族
 
-给每个队列族属性挂上视频属性结构，重新查询后按解码操作位筛选。能解 H.264 的族不必然能解其他标准，因此每次打开会话都要用对应操作位查找。 [Video.h · L30–38](../common/modern/Video.h#L30-L38)
+给每个队列族属性挂上视频属性结构，重新查询后按解码操作位筛选。能解 H.264 的族不必然能解其他标准，因此每次打开会话都要用对应操作位查找。 [Video.h · L30–48](../common/modern/Video.h#L30-L48)
 
 ### 3. 组合通用与专用参数
 
-通用配置指定 4:2:0 和亮度、色度均为 8 位。解码能力结构后面串接各标准自己的能力结构，再查询最大编码范围、参考图像缓冲区槽数以及标准头文件版本。 [Video.h · L92–107](../common/modern/Video.h#L92-L107)
+通用配置指定 4:2:0 和亮度、色度均为 8 位。解码能力结构后面串接各标准自己的能力结构，再查询最大编码范围、参考图像缓冲区槽数以及标准头文件版本。 [Demo.cpp · L113–130](Demo.cpp#L113-L130)
 
 ### 4. 按用途查询两类格式
 
-解码目标保存本帧结果，参考图像缓冲区供后续帧引用。分别使用两种用途查询格式，优先选择双平面 NV12。保存码流长度对齐和输出能否独立于参考图像的信息。 [Video.h · L115–122](../common/modern/Video.h#L115-L122)
+解码目标保存本帧结果，参考图像缓冲区供后续帧引用。分别使用两种用途查询格式，优先选择双平面 NV12。保存码流长度对齐和输出能否独立于参考图像的信息。 [Demo.cpp · L135–140](Demo.cpp#L135-L140)
 
 ```cpp
-create.pictureFormat = Format(codec,encode ? VK_IMAGE_USAGE_VIDEO_ENCODE_SRC_BIT_KHR :
-                                          VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR,item.formats);
-create.referencePictureFormat = Format(codec,encode ? VK_IMAGE_USAGE_VIDEO_ENCODE_DPB_BIT_KHR :
-                                                   VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR,referenceCount);
+create.pictureFormat = Format(codec, VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR, item.formats);
+create.referencePictureFormat = Format(codec, VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR, referenceCount);
 item.picture = create.pictureFormat;
 item.reference = create.referencePictureFormat;
 item.alignment = caps.minBitstreamBufferSizeAlignment;
@@ -43,22 +45,34 @@ item.distinct = (dec.flags & VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_DISTINCT_
 
 ### 5. 创建有限规模的会话
 
-默认尺寸为 1280×720，允许时只申请一个参考槽和一张活动参考图。启用内联查询，VP9 以外的解码分支还会打开内联会话参数。若内存绑定异常，先销毁刚创建的会话。 [Video.h · L123–148](../common/modern/Video.h#L123-L148)
+默认尺寸为 1280×720，允许时只申请一个参考槽和一张活动参考图。启用内联查询，VP9 以外的解码分支还会打开内联会话参数。若内存绑定异常，先销毁刚创建的会话。 [Demo.cpp · L141–165](Demo.cpp#L141-L165)
 
 ### 6. 逐项绑定驱动内存
 
-先取需求数量，再逐项读取大小和内存类型掩码。为每项独立分配，将驱动给出的 `memoryBindIndex` 原样写回绑定数组。全部准备好后一次绑定，累加字节数供面板显示。 [Video.h · L59–84](../common/modern/Video.h#L59-L84)
+先取需求数量，再逐项读取大小和内存类型掩码。为每项独立分配，将驱动给出的 `memoryBindIndex` 原样写回绑定数组。全部准备好后一次绑定，累加字节数供面板显示。 [Video.h · L79–112](../common/modern/Video.h#L79-L112)
 
 ### 7. 读懂测试卡
 
-底部按横向 20 个区段将序号与 `pc.data.z` 比较。这个分量是设备公布的最大 DPB 槽数。画面还包含灰阶、十字和圆环，便于识别图像方向与显示范围。 [Profiles.frag · L18–22](../assets/shaders/144_VideoDecode/Profiles.frag#L18-L22)
+底部按横向 20 个区段将序号与 `pc.data.z` 比较。这个分量是设备公布的最大 DPB 槽数。画面还包含灰阶、十字和圆环，便于识别图像方向与显示范围。 [Profiles.frag · L21–37](../assets/shaders/144_VideoDecode/Profiles.frag#L21-L37)
 
 ```glsl
-if (p.y<-.13) c=vec3(floor(uv.x*16.)/16.);
-if(abs(p.y)<.015||abs(p.x)<.002) c=vec3(.94);
-if(abs(length(p)-.23)<.005) c=vec3(.04);
-if (p.y>.29) c=vec3(.16,.89,.68)*step(1.+floor(uv.x*20.),pc.data.z);
-color=vec4(max(q.x,q.y)<1.?c:bg,1.);
+if (p.y < -.13)
+{
+    c = vec3(floor(uv.x * 16.) / 16.);
+}
+if (abs(p.y) < .015 || abs(p.x) < .002)
+{
+    c = vec3(.94);
+}
+if (abs(length(p) - .23) < .005)
+{
+    c = vec3(.04);
+}
+if (p.y > .29)
+{
+    c = vec3(.16, .89, .68) * step(1. + floor(uv.x * 20.), pc.data.z);
+}
+color = vec4(max(q.x, q.y) < 1. ? c : bg, 1.);
 ```
 
 ## 动手验证

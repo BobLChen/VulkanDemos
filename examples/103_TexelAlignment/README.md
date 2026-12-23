@@ -27,38 +27,51 @@ python tools/validate.py --only 103 --exercise --frames 7 --logs build/validatio
 
 纹素缓冲把一段线性内存按指定颜色格式解释成可用整数下标读取的元素。这里刻意把调色板放在非零字节偏移处，验证缓冲视图是否从正确位置开始。着色器还保留源码调试记录，便于从一次查表操作反查到具体 GLSL 行。
 
+**设备准备**　这里要读取的是 Vulkan 1.3 的对齐属性。用 `uniformTexelBufferOffsetSingleTexelAlignment` 决定能否按单个纹素对齐，再由字节偏移追到缓冲视图。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L9-L16) → [查询和启用特性](Demo.cpp#L19-L35) → [准备资源](Demo.cpp#L37-L85) → [录制命令](Demo.cpp#L87-L112)
+
 ## 实现步骤
 
 ### 1. 确定合法起点
 
-RGBA8 的一个纹素是 4 字节。如果设备允许按单个纹素对齐，选择 4。否则取 4 与设备报告的字节对齐值中的较大者。最后为前缀和有效调色板一起分配空间。 [Demo.cpp · L21–24](Demo.cpp#L21-L24)
+RGBA8 的一个纹素是 4 字节。如果设备允许按单个纹素对齐，选择 4。否则取 4 与设备报告的字节对齐值中的较大者。最后为前缀和有效调色板一起分配空间。 [Demo.cpp · L39–44](Demo.cpp#L39-L44)
 
 ```cpp
-const auto p = Properties<VkPhysicalDeviceVulkan13Properties>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES);
-const VkDeviceSize offset = p.uniformTexelBufferOffsetSingleTexelAlignment ? 4 :
-    std::max<VkDeviceSize>(4, p.uniformTexelBufferOffsetAlignmentBytes);
+const auto p =
+    Properties<VkPhysicalDeviceVulkan13Properties>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES);
+const VkDeviceSize offset = p.uniformTexelBufferOffsetSingleTexelAlignment
+                                ? 4
+                                : std::max<VkDeviceSize>(4, p.uniformTexelBufferOffsetAlignmentBytes);
 std::vector<uint8> bytes(offset + 1024);
 ```
 
 ### 2. 填表并创建视图
 
-第 `i` 个颜色从 `offset + 4i` 开始写入。红逐渐增加、蓝逐渐减少，绿色在中间较强。缓冲视图选择 RGBA8 归一化格式，指定非零起点和 1024 字节范围，因此视图内只有 256 个有效元素。 [Demo.cpp · L25–39](Demo.cpp#L25-L39)
+第 `i` 个颜色从 `offset + 4i` 开始写入。红逐渐增加、蓝逐渐减少，绿色在中间较强。缓冲视图选择 RGBA8 归一化格式，指定非零起点和 1024 字节范围，因此视图内只有 256 个有效元素。 [Demo.cpp · L45–60](Demo.cpp#L45-L60)
 
 ### 3. 用视图更新描述符
 
-创建 UNIFORM_TEXEL_BUFFER 类型的绑定。更新集合时填写的是 `pTexelBufferView`，从而保留格式和起点。着色器不需要再知道整个缓冲的前缀有多长。 [Demo.cpp · L41–50](Demo.cpp#L41-L50)
+创建 UNIFORM_TEXEL_BUFFER 类型的绑定。更新集合时填写的是 `pTexelBufferView`，从而保留格式和起点。着色器不需要再知道整个缓冲的前缀有多长。 [Demo.cpp · L66–80](Demo.cpp#L66-L80)
 
 ### 4. 将标量场变成调色板下标
 
-两组距离函数构造 0 到 1 的场，乘 255 并转成整数后调用 `texelFetch`。Contour 先把输入分档，Scanlines 则在查表后按屏幕行号调整亮度。 [Curve.frag · L14–19](../assets/shaders/103_TexelAlignment/Curve.frag#L14-L19)
+两组距离函数构造 0 到 1 的场，乘 255 并转成整数后调用 `texelFetch`。Contour 先把输入分档，Scanlines 则在查表后按屏幕行号调整亮度。 [Curve.frag · L18–30](../assets/shaders/103_TexelAlignment/Curve.frag#L18-L30)
 
 ```glsl
-vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-float field=.5+.5*cos(length(p+vec2(.27,0))*15.+cos(length(p-vec2(.27,0))*23.)*pc.value*4.-pc.time);
-if (pc.mode==2) field=floor(field*10.)/10.;
-vec4 c=texelFetch(palette,int(255.*field));
-if (pc.mode==1) c.rgb*=.35+.65*step(.46,fract(gl_FragCoord.y*.25));
-color=c;
+vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+float field = .5 + .5 * cos(length(p + vec2(.27, 0)) * 15. +
+                            cos(length(p - vec2(.27, 0)) * 23.) * pc.value * 4. - pc.time);
+if (pc.mode == 2)
+{
+    field = floor(field * 10.) / 10.;
+}
+vec4 c = texelFetch(palette, int(255. * field));
+if (pc.mode == 1)
+{
+    c.rgb *= .35 + .65 * step(.46, fract(gl_FragCoord.y * .25));
+}
+color = c;
 ```
 
 ### 5. 保留源码关联

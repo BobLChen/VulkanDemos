@@ -12,42 +12,49 @@ Windows · NVIDIA GeForce RTX 4080 · `Keep windows`
 
 把两个矩形覆盖的像素合并为集合 W。包含模式绘制 W，排除模式绘制它在正常裁剪区域中的补集。第三档关闭这套测试，改用单个视口的反向裁剪。三档共享全屏三角形和着色器，所以空白区域的轮廓能直接反映固定功能测试的结果。
 
+**设备准备**　从扩展列表区分丢弃矩形和排除式裁剪。后者还要启用 `exclusiveScissor`。先给定一个测试点，预测它落在矩形内外时分别会不会被保留。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L18) → [查询和启用特性](Demo.cpp#L21-L48) → [准备资源](Demo.cpp#L50-L75) → [录制命令](Demo.cpp#L77-L114)
+
 ## 实现步骤
 
 ### 1. 声明动态矩形能力
 
-在管线创建链中预留两个丢弃矩形，在视口状态链中预留一个反向裁剪矩形。将几何范围、测试开关与丢弃模式列入动态状态，让切换时可以复用管线。 [Demo.cpp · L23–37](Demo.cpp#L23-L37)
+在管线创建链中预留两个丢弃矩形，在视口状态链中预留一个反向裁剪矩形。将几何范围、测试开关与丢弃模式列入动态状态，让切换时可以复用管线。 [Demo.cpp · L50–75](Demo.cpp#L50-L75)
 
 ### 2. 将比例换成像素
 
-宽度由滑块控制，高度取屏幕的 56%，顶边在高度的 22% 处。把三个矩形中心分别放在宽度的四分之一、四分之三与二分之一处，左上角要减去半宽。 [Demo.cpp · L43–47](Demo.cpp#L43-L47)
+宽度由滑块控制，高度取屏幕的 56%，顶边在高度的 22% 处。把三个矩形中心分别放在宽度的四分之一、四分之三与二分之一处，左上角要减去半宽。 [Demo.cpp · L95–99](Demo.cpp#L95-L99)
 
 ```cpp
-const int w=extent.width,h=extent.height;
-const uint32 width=uint32(w*(.14f+.19f*value)),height=uint32(.56f*h);
-VkRect2D holes[]={{{w/4-int(width/2),int(.22f*h)},{width,height}},
-                  {{3*w/4-int(width/2),int(.22f*h)},{width,height}}};
-VkRect2D center={{w/2-int(width/2),int(.22f*h)},{width,height}};
+const int w = m_Extent.width, h = m_Extent.height;
+const uint32 width = uint32(w * (.14f + .19f * m_Value)), height = uint32(.56f * h);
+VkRect2D holes[] = {{{w / 4 - int(width / 2), int(.22f * h)}, {width, height}},
+    {{3 * w / 4 - int(width / 2), int(.22f * h)}, {width, height}}};
+VkRect2D center = {{w / 2 - int(width / 2), int(.22f * h)}, {width, height}};
 ```
 
 ### 3. 选择保留并集还是补集
 
-前两档启用丢弃矩形，把两个侧窗写入连续的两个槽。第一档选择包含，第二档选择排除。第三档即使仍写入矩形数据，关闭开关后它们也不参与裁剪。 [Demo.cpp · L48–51](Demo.cpp#L48-L51)
+前两档启用丢弃矩形，把两个侧窗写入连续的两个槽。第一档选择包含，第二档选择排除。第三档即使仍写入矩形数据，关闭开关后它们也不参与裁剪。 [Demo.cpp · L100–103](Demo.cpp#L100-L103)
 
 ### 4. 单独启用中心孔
 
-只在第三档对视口 0 开启反向裁剪，写入中心矩形后绘制。每帧明确设置两种测试的开关，可以防止切换模式时把两组条件意外叠加。 [Demo.cpp · L52–55](Demo.cpp#L52-L55)
+只在第三档对视口 0 开启反向裁剪，写入中心矩形后绘制。每帧明确设置两种测试的开关，可以防止切换模式时把两组条件意外叠加。 [Demo.cpp · L104–110](Demo.cpp#L104-L110)
 
 ```cpp
-VkBool32 enable=mode==2;
-MODERN_DEVICE(vkCmdSetExclusiveScissorEnableNV)(cmd,0,1,&enable);
-MODERN_DEVICE(vkCmdSetExclusiveScissorNV)(cmd,0,1,&center);
-Draw(cmd, pipeline, layout);
+VkBool32 enable = m_Mode == 2;
+MODERN_DEVICE(vkCmdSetExclusiveScissorEnableNV)(cmd, 0, 1, &enable);
+MODERN_DEVICE(vkCmdSetExclusiveScissorNV)(cmd, 0, 1, &center);
+
+vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline);
+const Push params = Params();
+vkCmdPushConstants(cmd, m_Layout, VK_SHADER_STAGE_ALL, 0, sizeof(params), &params);
 ```
 
 ### 5. 使用连续图案验证
 
-片元颜色只由屏幕坐标和时间生成。暂停动画比较两种互补模式，沿窗口边界延长斜向波纹，能判断图案是否仍处于同一屏幕位置。 [Scene.frag · L12–17](../assets/shaders/131_DiscardRegions/Scene.frag#L12-L17)
+片元颜色只由屏幕坐标和时间生成。暂停动画比较两种互补模式，沿窗口边界延长斜向波纹，能判断图案是否仍处于同一屏幕位置。 [Scene.frag · L14–20](../assets/shaders/131_DiscardRegions/Scene.frag#L14-L20)
 
 ## 动手验证
 

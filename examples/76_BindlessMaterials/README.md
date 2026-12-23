@@ -27,50 +27,75 @@ python tools/validate.py --only 76 --exercise --frames 7 --logs build/validation
 
 同一枚全屏三角形覆盖许多球体，邻近片元可能选择不同纹理。要支持这一点，布局上限、实际分配的数组长度、已写入槽位数必须分别管理。着色器还要将索引标成非一致，让实现知道同一组调用不一定访问相同资源。
 
+**设备准备**　沿着 `runtimeDescriptorArray`、`descriptorBindingVariableDescriptorCount` 和 `descriptorBindingPartiallyBound`，分别对照着色器声明、集合分配和纹理写入。最后再查非一致索引和绑定后更新需要的功能位。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L10-L17) → [查询和启用特性](Demo.cpp#L20-L69) → [准备资源](Demo.cpp#L158-L169) → [录制命令](Demo.cpp#L171-L209)
+
 ## 实现步骤
 
 ### 1. 明确所需能力
 
-运行期数组允许在着色器声明中省略长度。可变描述符数量决定分配时的长度，部分绑定允许未使用的位置留空，非一致索引支持不同片元选不同图，绑定后更新则允许在本例的录制时序中改写槽位。 [Demo.cpp · L12–18](Demo.cpp#L12-L18)
+运行期数组允许在着色器声明中省略长度。可变描述符数量决定分配时的长度，部分绑定允许未使用的位置留空，非一致索引支持不同片元选不同图，绑定后更新则允许在本例的录制时序中改写槽位。 [Demo.cpp · L20–69](Demo.cpp#L20-L69)
 
 ### 2. 定义数组绑定
 
-只有一个绑定，类型为组合图像采样器，上限 32。可变数量、部分绑定和绑定后更新三个标志都作用在该绑定上，布局也要声明配合绑定后更新的描述符池。 [Demo.cpp · L28–34](Demo.cpp#L28-L34)
+只有一个绑定，类型为组合图像采样器，上限 32。可变数量、部分绑定和绑定后更新三个标志都作用在该绑定上，布局也要声明配合绑定后更新的描述符池。 [Demo.cpp · L73–88](Demo.cpp#L73-L88)
 
 ```cpp
 VkDescriptorBindingFlags flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT |
-    VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT;
-VkDescriptorSetLayoutBindingFlagsCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO};
+                                 VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT |
+                                 VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT;
+VkDescriptorSetLayoutBindingFlagsCreateInfo info{
+    VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO};
 info.bindingCount = 1;
 info.pBindingFlags = &flags;
-auto array = SetLayout({{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 32, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}},
-                       VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT, &info);
+const VkDescriptorSetLayoutBinding descriptorBindings[] = {
+    {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 32, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
+VkDescriptorSetLayoutCreateInfo layoutInfo = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+layoutInfo.pNext = &info;
+layoutInfo.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
+layoutInfo.bindingCount = 1;
+layoutInfo.pBindings = descriptorBindings;
+VkDescriptorSetLayout array = VK_NULL_HANDLE;
+MODERN_CHECK(vkCreateDescriptorSetLayout(m_Device, &layoutInfo, nullptr, &array));
 ```
 
 ### 3. 分配实际容量
 
-用 `VkDescriptorSetVariableDescriptorCountAllocateInfo` 把本集合的容量设成 12。池按上限 32 预留以兼容部分驱动。分配 12 项不代表可以直接读取全部 12 项。 [Demo.cpp · L35–42](Demo.cpp#L35-L42)
+用 `VkDescriptorSetVariableDescriptorCountAllocateInfo` 把本集合的容量设成 12。池按上限 32 预留以兼容部分驱动。分配 12 项不代表可以直接读取全部 12 项。 [Demo.cpp · L95–122](Demo.cpp#L95-L122)
 
 ### 4. 上传条纹纹理
 
-生成 8 张 64×64 的 RGBA8 小图，用编号改变条纹斜率和颜色。把图像及采样器依次写到数组的 0 到 7 号槽。余下四个已分配位置保持未写入。 [Demo.cpp · L43–63](Demo.cpp#L43-L63)
+生成 8 张 64×64 的 RGBA8 小图，用编号改变条纹斜率和颜色。把图像及采样器依次写到数组的 0 到 7 号槽。余下四个已分配位置保持未写入。 [Demo.cpp · L125–156](Demo.cpp#L125-L156)
 
 ### 5. 让片元选择材质
 
-先从单元格算出编号，编织模式额外叠加细网格坐标。取模把编号限制在已写入区域，再用 `nonuniformEXT(id)` 选择图像。`textureLod` 显式采样第 0 级。 [Swatches.frag · L21–26](../assets/shaders/76_BindlessMaterials/Swatches.frag#L21-L26)
+先从单元格算出编号，编织模式额外叠加细网格坐标。取模把编号限制在已写入区域，再用 `nonuniformEXT(id)` 选择图像。`textureLod` 显式采样第 0 级。 [Swatches.frag · L24–41](../assets/shaders/76_BindlessMaterials/Swatches.frag#L24-L41)
 
 ```glsl
-int id = (cell.x + cell.y*5 + 384) % 8;
-if(pc.mode==2) id=(id+int(uv.x*128.)+int(uv.y*128.))%8;
-if(radius < .76) {
-    vec3 n = normalize(vec3(p,sqrt(.76-radius)));
-    vec2 tc = asin(clamp(n.xy,-1.,1.))/3.14159+.5+vec2(.1*pc.time,0.);
-    vec3 base=textureLod(maps[nonuniformEXT(id)],tc,0.).rgb;
+int id = (cell.x + cell.y * 5 + 384) % 8;
+if (pc.mode == 2)
+{
+    id = (id + int(uv.x * 128.) + int(uv.y * 128.)) % 8;
+}
+if (radius < .76)
+{
+    vec3 n = normalize(vec3(p, sqrt(.76 - radius)));
+    vec2 tc = asin(clamp(n.xy, -1., 1.)) / 3.14159 + .5 + vec2(.1 * pc.time, 0.);
+    vec3 base = textureLod(maps[nonuniformEXT(id)], tc, 0.).rgb;
+    float d = max(dot(n, normalize(vec3(-.35, -.53, .8))), 0.);
+    float fresnel = pow(1. - n.z, 2.);
+    rgb = base * (.26 + .76 * d) + vec3(.3, .56, .88) * fresnel;
+    if (pc.mode != 0)
+    {
+        rgb += .64 * pow(d, 22.);
+    }
+}
 ```
 
 ### 6. 在录制后换一张图
 
-绘制已记录但还没有提交。将 `tiles[slot]` 重新写入数组第 0 项，其他槽位保持不变。这一时机不能直接推广为任意修改正在被 GPU 读取的描述符。 [Demo.cpp · L68–75](Demo.cpp#L68-L75)
+绘制已记录但还没有提交。将 `m_Tiles[slot]` 重新写入数组第 0 项，其他槽位保持不变。这一时机不能直接推广为任意修改正在被 GPU 读取的描述符。 [Demo.cpp · L189–208](Demo.cpp#L189-L208)
 
 ## 动手验证
 

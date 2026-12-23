@@ -12,35 +12,39 @@ Windows · NVIDIA GeForce RTX 4080 · `Lighting`
 
 把照明拆成先写法线、再读法线两个绘制。第二次绘制只用当前像素的第一阶段结果，因此可将中间图作为输入附件局部读取。整个过程保持在同一个动态渲染区间，临时法线图在该区间结束后就可以丢弃。
 
+**设备准备**　在 [73 号](../73_DynamicRendering/README.md)的 `dynamicRendering` 基础上，Vulkan 1.4 的 `dynamicRenderingLocalRead` 允许在同一渲染区间内读取附件。找出生产数据的绘制与消费数据的绘制之间的屏障。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L9-L16) → [查询和启用特性](Demo.cpp#L19-L43) → [准备资源](Demo.cpp#L45-L82) → [录制命令](Demo.cpp#L84-L139)
+
 ## 实现步骤
 
 ### 1. 准备两张附件
 
-申请 Vulkan 1.4 的 `dynamicRenderingLocalRead`。`gbuffer` 同时能当颜色附件和输入附件。把它的视图写入第二次绘制的描述符，布局须与渲染时的局部读取布局一致。 [Demo.cpp · L21–32](Demo.cpp#L21-L32)
+申请 Vulkan 1.4 的 `dynamicRenderingLocalRead`。`m_Gbuffer` 同时能当颜色附件和输入附件。把它的视图写入第二次绘制的描述符，布局须与渲染时的局部读取布局一致。 [Demo.cpp · L45–54](Demo.cpp#L45-L54)
 
 ### 2. 区分输出位置与附件下标
 
-两条管线的片元着色器都向位置 0 输出。第一份映射让附件 0 接收该输出，附件 1 暂时不用。第二份映射反过来，让附件 1 接收输出。创建管线和记录命令时要选用相互匹配的映射。 [Demo.cpp · L33–41](Demo.cpp#L33-L41)
+两条管线的片元着色器都向位置 0 输出。第一份映射让附件 0 接收该输出，附件 1 暂时不用。第二份映射反过来，让附件 1 接收输出。创建管线和记录命令时要选用相互匹配的映射。 [Demo.cpp · L55–81](Demo.cpp#L55-L81)
 
 ### 3. 开始唯一的渲染区间
 
-法线图转到 `RENDERING_LOCAL_READ`，画布转到颜色附件布局。两张图都不需要载入旧内容，只有最终画布需要 STORE。法线图的 STORE_OP_NONE 在区间结束时生效，因此不妨碍区间内读取。 [Demo.cpp · L46–63](Demo.cpp#L46-L63)
+法线图转到 `RENDERING_LOCAL_READ`，画布转到颜色附件布局。两张图都不需要载入旧内容，只有最终画布需要 STORE。法线图的 STORE_OP_NONE 在区间结束时生效，因此不妨碍区间内读取。 [Demo.cpp · L86–103](Demo.cpp#L86-L103)
 
 ### 4. 写入编码法线
 
-用重复格子中的二维坐标构造半球法线，第三分量从球面方程恢复。把有符号法线缩放到 0 到 1 后写入 RGB，透明度标记有效区域。 [Geometry.frag · L12–16](../assets/shaders/85_LocalRead/Geometry.frag#L12-L16)
+用重复格子中的二维坐标构造半球法线，第三分量从球面方程恢复。把有符号法线缩放到 0 到 1 后写入 RGB，透明度标记有效区域。 [Geometry.frag · L16–20](../assets/shaders/85_LocalRead/Geometry.frag#L16-L20)
 
 ```glsl
-vec2 p=(uv-.5)*vec2(pc.aspect,1.);
-p.x+=.07*sin(pc.time);
-vec2 q=fract(p*4.)*2.-1.;
-float z=sqrt(max(0.,1.-dot(q,q)));
-color=vec4(vec3(q,z)*.5+.5,step(.1,z));
+vec2 p = (uv - .5) * vec2(pc.aspect, 1.);
+p.x += .07 * sin(pc.time);
+vec2 q = fract(p * 4.) * 2. - 1.;
+float z = sqrt(max(0., 1. - dot(q, q)));
+color = vec4(vec3(q, z) * .5 + .5, step(.1, z));
 ```
 
 ### 5. 同步同一像素的访问
 
-首次绘制后，源范围是颜色输出写入，目标范围是片元着色器输入附件读取。`BY_REGION` 允许按区域建立依赖。映射只改变数据流向，不会自动建立这条内存依赖。 [Demo.cpp · L73–82](Demo.cpp#L73-L82)
+首次绘制后，源范围是颜色输出写入，目标范围是片元着色器输入附件读取。`BY_REGION` 允许按区域建立依赖。映射只改变数据流向，不会自动建立这条内存依赖。 [Demo.cpp · L117–126](Demo.cpp#L117-L126)
 
 ```cpp
 VkMemoryBarrier2 memory{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
@@ -52,12 +56,12 @@ VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
 dependency.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
 dependency.memoryBarrierCount = 1;
 dependency.pMemoryBarriers = &memory;
-pipelineBarrier2(cmd, &dependency);
+vkCmdPipelineBarrier2(cmd, &dependency);
 ```
 
 ### 6. 读取并解码
 
-第二次绘制换到画布输出。`subpassLoad` 从输入附件读取当前像素，乘二减一恢复法线，用它计算漫反射和高光。其他两档分别直接展示编码值和法线高度分带。 [Light.frag · L11–20](../assets/shaders/85_LocalRead/Light.frag#L11-L20)
+第二次绘制换到画布输出。`subpassLoad` 从输入附件读取当前像素，乘二减一恢复法线，用它计算漫反射和高光。其他两档分别直接展示编码值和法线高度分带。 [Light.frag · L13–31](../assets/shaders/85_LocalRead/Light.frag#L13-L31)
 
 ## 动手验证
 

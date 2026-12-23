@@ -27,44 +27,56 @@ python tools/validate.py --only 93 --exercise --frames 7 --logs build/validation
 
 一条闭合曲线只需保存采样点编号，坐标由着色器解析计算。128 个不同编号能装进每项一个字节的索引缓冲。128 条曲线还可以每四条共用一份颜色，把颜色表缩成 32 项。索引决定沿曲线前进到哪里，实例分频则决定什么时候取下一种颜色。
 
+**设备准备**　Android 在 Vulkan 1.3 上分别登记线光栅化、8 位索引和顶点属性除数扩展。Windows 从 1.4 核心结构请求对应功能。可以先用 `indexTypeUint8` 对照两条路径。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L23) → [查询和启用特性](Demo.cpp#L26-L130) → [准备资源](Demo.cpp#L132-L177) → [录制命令](Demo.cpp#L179-L211)
+
 ## 实现步骤
 
 ### 1. 检查平台能力
 
-Android 从线光栅化、八位索引和实例属性分频三个扩展取得功能。Windows 使用 Vulkan 1.4 对应特性，并启用 maintenance5 来指定索引绑定的有效长度。零分频还需单独检查。 [Demo.cpp · L12–32](Demo.cpp#L12-L32)
+Android 从线光栅化、八位索引和实例属性分频三个扩展取得功能。Windows 使用 Vulkan 1.4 对应特性，并启用 maintenance5 来指定索引绑定的有效长度。零分频还需单独检查。 [Demo.cpp · L26–130](Demo.cpp#L26-L130)
 
 ### 2. 准备闭合路径
 
-令第 `i` 个索引等于 `i % 128`。前 128 项覆盖一周，最后一项回到 0。线带拓扑依次连接相邻索引。另建 32 项浮点色调表，作为按实例读取的顶点属性。 [Demo.cpp · L44–56](Demo.cpp#L44-L56)
+令第 `i` 个索引等于 `i % 128`。前 128 项覆盖一周，最后一项回到 0。线带拓扑依次连接相邻索引。另建 32 项浮点色调表，作为按实例读取的顶点属性。 [Demo.cpp · L132–152](Demo.cpp#L132-L152)
 
 ### 3. 构建三套光栅配置
 
-前两档分频均为 4，实例 0 至 3 读第 0 项，4 至 7 读第 1 项，以此类推。它们的差异是 Bresenham 与矩形线段的覆盖规则。第三档保持矩形模式并改成零分频，全部实例取第一个色调。 [Demo.cpp · L65–69](Demo.cpp#L65-L69)
+前两档分频均为 4，实例 0 至 3 读第 0 项，4 至 7 读第 1 项，以此类推。它们的差异是 Bresenham 与矩形线段的覆盖规则。第三档保持矩形模式并改成零分频，全部实例取第一个色调。 [Demo.cpp · L164–176](Demo.cpp#L164-L176)
 
 ```cpp
-for (int i = 0; i < 3; ++i) {
+for (int i = 0; i < 3; ++i)
+{
     frequency.divisor = i == 2 ? 0 : 4;
-    line.lineRasterizationMode = i == 0 ? VK_LINE_RASTERIZATION_MODE_BRESENHAM_EXT :
-                                           VK_LINE_RASTERIZATION_MODE_RECTANGULAR_EXT;
-    pipelines[i] = Graphics(layout, "93_IndexedLines/Orbit.vert", "93_IndexedLines/Orbit.frag", r);
+    line.lineRasterizationMode =
+        i == 0 ? VK_LINE_RASTERIZATION_MODE_BRESENHAM_EXT : VK_LINE_RASTERIZATION_MODE_RECTANGULAR_EXT;
+
+    pipelineState.stages[0].module = Module("93_IndexedLines/Orbit.vert", VK_SHADER_STAGE_VERTEX_BIT);
+    pipelineState.stages[1].module = Module("93_IndexedLines/Orbit.frag", VK_SHADER_STAGE_FRAGMENT_BIT);
+    pipelineState.pipeline.layout = m_Layout;
+    MODERN_CHECK(vkCreateGraphicsPipelines(m_Device, m_PipelineCache, 1, &pipelineState.pipeline, nullptr,
+        &m_Pipelines[i]));
+    Own(m_Pipelines[i]);
+}
 ```
 
 ### 4. 提交绘制
 
-先绑定颜色流，再按平台选择八位索引绑定接口。`vkCmdDrawIndexed` 的 129 是每条曲线的索引数，128 是曲线的实例数。两者恰好接近，含义却不能交换。 [Demo.cpp · L79–86](Demo.cpp#L79-L86)
+先绑定颜色流，再按平台选择八位索引绑定接口。`vkCmdDrawIndexed` 的 129 是每条曲线的索引数，128 是曲线的实例数。两者恰好接近，含义却不能交换。 [Demo.cpp · L200–208](Demo.cpp#L200-L208)
 
 ### 5. 从两个编号重建曲线
 
-顶点编号决定极角，实例编号影响半径与横向摆动。`tone` 只影响输出颜色，因此共享颜色时仍能看到完整的 128 条曲线。 [Orbit.vert · L12–18](../assets/shaders/93_IndexedLines/Orbit.vert#L12-L18)
+顶点编号决定极角，实例编号影响半径与横向摆动。`tone` 只影响输出颜色，因此共享颜色时仍能看到完整的 128 条曲线。 [Orbit.vert · L16–22](../assets/shaders/93_IndexedLines/Orbit.vert#L16-L22)
 
 ```glsl
-float t=float(gl_InstanceIndex)/128.;
-float a=float(gl_VertexIndex)*6.283185/128.;
-float r=.09+.34*t+.097*pc.value*cos(a*6.+t*8.-pc.time);
-vec2 p=vec2(cos(a),sin(a))*r;
-p.x+=.19*sin(t*6.+pc.time*.6);
-gl_Position=vec4(p*2./vec2(pc.aspect,1.),0,1);
-paint=.57+.42*cos(tone*5.4+vec3(2.3,1.1,.18));
+float t = float(gl_InstanceIndex) / 128.;
+float a = float(gl_VertexIndex) * 6.283185 / 128.;
+float r = .09 + .34 * t + .097 * pc.value * cos(a * 6. + t * 8. - pc.time);
+vec2 p = vec2(cos(a), sin(a)) * r;
+p.x += .19 * sin(t * 6. + pc.time * .6);
+gl_Position = vec4(p * 2. / vec2(pc.aspect, 1.), 0, 1);
+paint = .57 + .42 * cos(tone * 5.4 + vec3(2.3, 1.1, .18));
 ```
 
 ## 动手验证

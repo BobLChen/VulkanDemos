@@ -27,6 +27,10 @@ python tools/validate.py --only 105 --exercise --frames 7 --logs build/validatio
 
 判断一项功能能否使用，需要分清注册表有无声明、当前实例或设备有没有列出扩展名、是否已有核心版本路径，以及设备是否报告具体的功能位。这里把这几层信息分开采集，再用一张可点选的网格展示。输入同一个扩展名就能比较不同设备。
 
+**设备准备**　先在构造函数中查看 `--api13` 对桌面版的影响。注册表中列出的功能用于逐项查询，设备创建时仅请求本示例运行所需的功能。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L39-L88) → [查询和启用特性](Demo.cpp#L91-L107) → [准备资源](Demo.cpp#L185-L208) → [录制命令](Demo.cpp#L337-L374)
+
 ## 实现步骤
 
 ### 1. 列出需要比较的条目
@@ -46,38 +50,41 @@ keys = sorted(added | updated | promoted)
 
 ### 3. 选择正确的枚举范围
 
-分别枚举全局实例扩展和当前物理设备扩展，按条目类型选择列表。`listed` 保存修订号，`core` 用应用请求版本和设备版本中较低者判断。一个名字未列出时，仍可能通过已提升的核心路径查询。 [Demo.cpp · L87–108](Demo.cpp#L87-L108)
+分别枚举全局实例扩展和当前物理设备扩展，按条目类型选择列表。`listed` 保存修订号，`core` 用应用请求版本和设备版本中较低者判断。一个名字未列出时，仍可能通过已提升的核心路径查询。 [Demo.cpp · L126–158](Demo.cpp#L126-L158)
 
 ### 4. 按字段保存结果
 
-用 `VkPhysicalDeviceFeatures2` 串接具体特性结构，逐一访问生成的成员指针。每查一位都增加 `tested`，值为真时再设置掩码并增加 `enabled`。这里统计的是物理设备报告为真的位数。 [Demo.cpp · L73–84](Demo.cpp#L73-L84)
+用 `VkPhysicalDeviceFeatures2` 串接具体特性结构，逐一访问生成的成员指针。每查一位都增加 `tested`，值为真时再设置掩码并增加 `enabled`。这里统计的是物理设备报告为真的位数。 [Demo.cpp · L110–124](Demo.cpp#L110-L124)
 
 ```cpp
 void Read(State& state, VkStructureType type, std::initializer_list<VkBool32 T::*> fields)
 {
     T flags{type};
     VkPhysicalDeviceFeatures2 info{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &flags};
-    MODERN_INSTANCE(vkGetPhysicalDeviceFeatures2)(gpu, &info);
-    for (auto field : fields) {
-        if (flags.*field) {
+    MODERN_INSTANCE(vkGetPhysicalDeviceFeatures2)(m_Gpu, &info);
+    for (auto field : fields)
+    {
+        if (flags.*field)
+        {
             state.mask |= uint64_t(1) << state.tested;
             ++state.enabled;
         }
         ++state.tested;
     }
+}
 ```
 
-### 5. 把结果交给
+### 5. 把结果交给 GPU
 
-GPU 每个单元写入四个整数，依次为类别、查询位数、支持位数和是否符合筛选条件。传入选中编号和行列数后，只需一个全屏绘制便可显示整张表。 [Demo.cpp · L211–223](Demo.cpp#L211-L223)
+每个单元写入四个整数，依次为类别、查询位数、支持位数和是否符合筛选条件。传入选中编号和行列数后，只需一个全屏绘制便可显示整张表。 [Demo.cpp · L337–350](Demo.cpp#L337-L350)
 
 ### 6. 读取格子与进度条
 
-用行号和列号恢复线性索引，在读取缓冲之前排除越界位置。紫色优先标出已达核心版本的条目，青色表示按名枚举，条形长度取支持位数与查询位数之比。没有查询数据时不画条形。 [Atlas.frag · L15–26](../assets/shaders/105_FeatureAtlas/Atlas.frag#L15-L26)
+用行号和列号恢复线性索引，在读取缓冲之前排除越界位置。紫色优先标出已达核心版本的条目，青色表示按名枚举，条形长度取支持位数与查询位数之比。没有查询数据时不画条形。 [Atlas.frag · L22–45](../assets/shaders/105_FeatureAtlas/Atlas.frag#L22-L45)
 
 ### 7. 由概览进入单项
 
-展开依赖，逐个查看命令和功能位。测试日志中的 `CAP` 依次给出编号、修订号、核心标志、查询位数和位掩码。例如，查询三位时若掩码是 5，则第 1、3 位为真，第 2 位为假。 [Demo.cpp · L180–203](Demo.cpp#L180-L203)
+展开依赖，逐个查看命令和功能位。测试日志中的 `CAP` 依次给出编号、修订号、核心标志、查询位数和位掩码。例如，查询三位时若掩码是 5，则第 1、3 位为真，第 2 位为假。 [Demo.cpp · L279–328](Demo.cpp#L279-L328)
 
 ## 动手验证
 

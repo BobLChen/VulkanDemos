@@ -12,56 +12,74 @@ Windows · NVIDIA GeForce RTX 4080 · `Driver devices`
 
 指定驱动枚举决定一个独立实例能看到哪些物理设备。外部计算队列则属于另一台逻辑设备，要先在创建设备时预留名额，再创建对象并查询配套数据。两条路径分别给出设备数和队列容量，不能把一个枚举结果理解成另一条队列已经执行了任务。
 
+**设备准备**　区分两个层级。`VK_LUNARG_direct_driver_loading` 用在单独的探测实例，`VK_NV_external_compute_queue` 用于设备队列。枚举出 GPU 后仍要核对可预留的队列数。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L12-L20) → [查询和启用特性](Demo.cpp#L23-L39) → [准备资源](Demo.cpp#L82-L145) → [录制命令](Demo.cpp#L147-L186)
+
 ## 实现步骤
 
 ### 1. 找到进程已经使用的驱动
 
-Windows 分支查询已加载模块，取得驱动的实例函数入口。将该入口放入只包含一项的驱动列表并选择排他模式。找不到模块或入口就结束这个可选的枚举步骤。 [Demo.cpp · L25–36](Demo.cpp#L25-L36)
+Windows 分支查询已加载模块，取得驱动的实例函数入口。将该入口放入只包含一项的驱动列表并选择排他模式。找不到模块或入口就结束这个可选的枚举步骤。 [Demo.cpp · L43–60](Demo.cpp#L43-L60)
 
 ### 2. 限制探测实例的用途
 
-将直接驱动加载扩展及列表交给新实例。对扩展缺失或驱动不兼容作单独处理。成功后只查询物理设备数量，随即销毁探测实例，主窗口继续使用原来的实例。 [Demo.cpp · L38–51](Demo.cpp#L38-L51)
+将直接驱动加载扩展及列表交给新实例。对扩展缺失或驱动不兼容作单独处理。成功后只查询物理设备数量，随即销毁探测实例，主窗口继续使用原来的实例。 [Demo.cpp · L62–78](Demo.cpp#L62-L78)
 
 ### 3. 先查询再预留
 
-读取外部队列数上限和单份互操作数据的字节数。若任一项为零就无法继续。创建信息里只预留一条队列，避免把设备公布的上限直接当成本次申请量。 [Demo.cpp · L57–64](Demo.cpp#L57-L64)
+读取外部队列数上限和单份互操作数据的字节数。若任一项为零就无法继续。创建信息里只预留一条队列，避免把设备公布的上限直接当成本次申请量。 [Demo.cpp · L84–95](Demo.cpp#L84-L95)
 
 ```cpp
 Driver();
-auto props=Properties<VkPhysicalDeviceExternalComputeQueuePropertiesNV>(
+auto props = Properties<VkPhysicalDeviceExternalComputeQueuePropertiesNV>(
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_COMPUTE_QUEUE_PROPERTIES_NV);
-limit=props.maxExternalQueues;
-bytes=props.externalDataSize;
-if (!limit || !bytes) throw std::runtime_error("External compute queues unavailable");
-VkExternalComputeQueueDeviceCreateInfoNV reserve{VK_STRUCTURE_TYPE_EXTERNAL_COMPUTE_QUEUE_DEVICE_CREATE_INFO_NV};
-reserve.reservedExternalQueues=1;
+m_Limit = props.maxExternalQueues;
+m_Bytes = props.externalDataSize;
+if (!m_Limit || !m_Bytes)
+{
+    throw std::runtime_error("External compute queues unavailable");
+}
+VkExternalComputeQueueDeviceCreateInfoNV reserve{
+    VK_STRUCTURE_TYPE_EXTERNAL_COMPUTE_QUEUE_DEVICE_CREATE_INFO_NV};
+reserve.reservedExternalQueues = 1;
 ```
 
 ### 4. 创建工作设备
 
-在原物理设备上单独创建逻辑设备，沿用图形队列族并启用外部计算队列扩展。取出该设备的第 0 条普通队列，作为外部计算队列的首选队列。 [Demo.cpp · L65–80](Demo.cpp#L65-L80)
+在原物理设备上单独创建逻辑设备，沿用图形队列族并启用外部计算队列扩展。取出该设备的第 0 条普通队列，作为外部计算队列的首选队列。 [Demo.cpp · L96–115](Demo.cpp#L96-L115)
 
 ### 5. 加载入口并读取配套数据
 
-从工作设备取得创建、销毁和查询函数，核对三者都存在。创建外部队列后按报告长度分配字节数组，取回数据。释放回调先销毁队列再销毁其所属设备。 [Demo.cpp · L81–93](Demo.cpp#L81-L93)
+从工作设备取得创建、销毁和查询函数，核对三者都存在。创建外部队列后按报告长度分配字节数组，取回数据。释放回调先销毁队列再销毁其所属设备。 [Demo.cpp · L116–135](Demo.cpp#L116-L135)
 
 ### 6. 区分刻度和字节
 
-面板末档显示一条队列与数据字节数，传给着色器的第三个数却是 1。前两档分别传入驱动枚举数和外部队列上限。这里没有向另一个进程交付互操作数据。 [Demo.cpp · L100–106](Demo.cpp#L100-L106)
+面板末档显示一条队列与数据字节数，传给着色器的第三个数却是 1。前两档分别传入驱动枚举数和外部队列上限。这里没有向另一个进程交付互操作数据。 [Demo.cpp · L149–165](Demo.cpp#L149-L165)
 
 ```cpp
-if (mode==0) stats=devices?"Direct ICD / "+std::to_string(devices)+" devices":"Direct ICD unavailable";
-if (mode==1) stats="External queue limit "+std::to_string(limit);
-if (mode==2) stats="One queue / "+std::to_string(bytes)+" B";
-auto p=Params();
-p.data[0]=float(devices);
-p.data[1]=float(limit);
-p.data[2]=1;
+if (m_Mode == 0)
+{
+    m_Stats =
+        m_Devices ? "Direct ICD / " + std::to_string(m_Devices) + " devices" : "Direct ICD unavailable";
+}
+if (m_Mode == 1)
+{
+    m_Stats = "External queue limit " + std::to_string(m_Limit);
+}
+if (m_Mode == 2)
+{
+    m_Stats = "One queue / " + std::to_string(m_Bytes) + " B";
+}
+auto p = Params();
+p.data[0] = float(m_Devices);
+p.data[1] = float(m_Limit);
+p.data[2] = 1;
 ```
 
 ### 7. 显示可读的环形刻度
 
-根据档位选择对应的计数，把圆周角归一化后乘以计数产生刻度。显示刻度数限制在 64，查看更大上限时应以状态文字为准。 [Queues.frag · L14–20](../assets/shaders/153_DriverInterop/Queues.frag#L14-L20)
+根据档位选择对应的计数，把圆周角归一化后乘以计数产生刻度。显示刻度数限制在 64，查看更大上限时应以状态文字为准。 [Queues.frag · L17–23](../assets/shaders/153_DriverInterop/Queues.frag#L17-L23)
 
 ## 动手验证
 

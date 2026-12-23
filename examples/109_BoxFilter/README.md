@@ -27,42 +27,53 @@ python tools/validate.py --only 109 --exercise --frames 7 --logs build/validatio
 
 方框滤波对一个矩形窗口中的纹素做等权平均。窗口越大，交替变化的细纹越容易相互抵消。本例在 Android 直接使用 QCOM 图像处理指令，Windows 逐个读取纹素求平均。手机还查询当前动态渲染配置下的图块尺寸，它与滤波核的大小描述不同的事物。
 
+**设备准备**　Android 分别检查 `textureBoxFilter` 和 `tileProperties`，前者用于采样，后者用于观察渲染配置。Windows 走逐纹素求平均的参照路径。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L24) → [查询和启用特性](Demo.cpp#L27-L79) → [准备资源](Demo.cpp#L81-L142) → [录制命令](Demo.cpp#L144-L175)
+
 ## 实现步骤
 
 ### 1. 准备多种空间频率
 
-生成不同格距的 256×256 棋盘，使用 RGBA8 上传。相邻细格颜色差很大，平均后会快速接近中间色。边缘采用钳制处理，以免窗口跨边界时引入另一侧的数据。 [Demo.cpp · L31–48](Demo.cpp#L31-L48)
+生成不同格距的 256×256 棋盘，使用 RGBA8 上传。相邻细格颜色差很大，平均后会快速接近中间色。边缘采用钳制处理，以免窗口跨边界时引入另一侧的数据。 [Demo.cpp · L81–107](Demo.cpp#L81-L107)
 
 ### 2. 检查手机专用能力
 
-同时确认最大窗口宽高至少为 8、图像格式具备方框滤波采样位。随后为采样器设置图像处理标志并加载移动着色器。桌面分支选择单独的参考实现，面板也会说明这一点。 [Demo.cpp · L49–63](Demo.cpp#L49-L63)
+同时确认最大窗口宽高至少为 8、图像格式具备方框滤波采样位。随后为采样器设置图像处理标志并加载移动着色器。桌面分支选择单独的参考实现，面板也会说明这一点。 [Demo.cpp · L108–128](Demo.cpp#L108-L128)
 
 ### 3. 指定采样窗口
 
-按模式选择 1、4 或 8，使用同一组 UV 变换，将窗口的两个维度一并交给 `textureBoxFilterQCOM`。滑块改变观察范围，而窗口大小由 Mode 决定。 [Qcom.frag · L13–16](../assets/shaders/109_BoxFilter/Qcom.frag#L13-L16)
+按模式选择 1、4 或 8，使用同一组 UV 变换，将窗口的两个维度一并交给 `textureBoxFilterQCOM`。滑块改变观察范围，而窗口大小由 Mode 决定。 [Qcom.frag · L16–21](../assets/shaders/109_BoxFilter/Qcom.frag#L16-L21)
 
 ```glsl
-void main() {
-    float size=pc.mode==0 ? 1. : (pc.mode==1 ? 4. : 8.);
-    vec2 q=.5+(uv-.5)*(.22+.77*pc.value)+vec2(.02*sin(pc.time),0.);
-    color=textureBoxFilterQCOM(pattern,q,vec2(size));
+void main()
+{
+    float size = pc.mode == 0 ? 1. : (pc.mode == 1 ? 4. : 8.);
+    vec2 q = .5 + (uv - .5) * (.22 + .77 * pc.value) + vec2(.02 * sin(pc.time), 0.);
+    color = textureBoxFilterQCOM(pattern, q, vec2(size));
+}
 ```
 
 ### 4. 用循环验证平均的含义
 
-从纹理坐标算出窗口左上角，逐项钳制到合法范围，从第零层读取颜色。将总和除以窗口面积。8×8 模式每次输出对应 64 次显式读取，可用来理解专用指令的计算目标。 [Reference.frag · L15–19](../assets/shaders/109_BoxFilter/Reference.frag#L15-L19)
+从纹理坐标算出窗口左上角，逐项钳制到合法范围，从第零层读取颜色。将总和除以窗口面积。8×8 模式每次输出对应 64 次显式读取，可用来理解专用指令的计算目标。 [Reference.frag · L19–28](../assets/shaders/109_BoxFilter/Reference.frag#L19-L28)
 
 ```glsl
-ivec2 start=ivec2(floor(q*256.))-size/2;
-vec3 sum=vec3(0.);
-for (int y=0;y<size;++y) for (int x=0;x<size;++x)
-    sum+=texelFetch(pattern,clamp(start+ivec2(x,y),ivec2(0),ivec2(255)),0).rgb;
-color=vec4(sum/float(size*size),1.);
+ivec2 start = ivec2(floor(q * 256.)) - size / 2;
+vec3 sum = vec3(0.);
+for (int y = 0; y < size; ++y)
+{
+    for (int x = 0; x < size; ++x)
+    {
+        sum += texelFetch(pattern, clamp(start + ivec2(x, y), ivec2(0), ivec2(255)), 0).rgb;
+    }
+}
+color = vec4(sum / float(size * size), 1.);
 ```
 
 ### 5. 查询本次渲染的图块
 
-在 Android 首帧，把实际附件、图像布局与渲染范围组成的 `VkRenderingInfo` 交给图块属性查询接口，然后用同一份信息开始绘制。Adreno 740 实测返回的 864×864 是渲染图块尺寸。 [Demo.cpp · L73–94](Demo.cpp#L73-L94)
+在 Android 首帧，把实际附件、图像布局与渲染范围组成的 `VkRenderingInfo` 交给图块属性查询接口，然后用同一份信息开始绘制。Adreno 740 实测返回的 864×864 是渲染图块尺寸。 [Demo.cpp · L146–174](Demo.cpp#L146-L174)
 
 ## 动手验证
 

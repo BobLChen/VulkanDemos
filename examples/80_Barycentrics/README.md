@@ -12,37 +12,40 @@ Windows · NVIDIA GeForce RTX 4080 · `Porcelain`
 
 三角形内任一点都可以用三个顶点的权重表示，权重之和为 1。靠近一条边时，对面顶点的权重趋近于 0。用权重除以它在屏幕上的局部变化量，就能估算离边缘还有多少像素。这样大三角形和小三角形可以使用近似一致的线宽。
 
+**设备准备**　`fragmentShaderBarycentric` 让片元着色器直接取得三角形内的重心坐标。沿这三项权重找出边缘判据，再看顶点阶段省去了什么数据。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L18) → [查询和启用特性](Demo.cpp#L21-L48) → [准备资源](Demo.cpp#L50-L61) → [录制命令](Demo.cpp#L63-L87)
+
 ## 实现步骤
 
 ### 1. 启用片元重心坐标
 
-附加 `VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR` 并检查对应功能位。一次绘制发出 144 个实例，每个实例用 6 个顶点组成两片三角形，正好覆盖 16×9 个方格。 [Demo.cpp · L12–32](Demo.cpp#L12-L32)
+附加 `VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR` 并检查对应功能位。[一次绘制](Demo.cpp#L81-L85) 发出 144 个实例，每个实例用 6 个顶点组成两片三角形，正好覆盖 16×9 个方格。 [Demo.cpp · L21–48](Demo.cpp#L21-L48)
 
 ### 2. 生成带扰动的网格
 
-用实例号确定格子，用顶点号选角点。工整网格经正弦位移后产生不同的边长与角度，适合检验线宽。每个顶点还保留由其坐标计算的颜色。 [Prism.vert · L11–16](../assets/shaders/80_Barycentrics/Prism.vert#L11-L16)
+用实例号确定格子，用顶点号选角点。工整网格经正弦位移后产生不同的边长与角度，适合检验线宽。每个顶点还保留由其坐标计算的颜色。 [Prism.vert · L15–20](../assets/shaders/80_Barycentrics/Prism.vert#L15-L20)
 
 ### 3. 从权重恢复边线
 
-`pervertexEXT` 让片元着色器拿到三个顶点的原始颜色。`gl_BaryCoordNoPerspEXT` 提供屏幕空间线性权重。`fwidth` 估计一个像素内的变化，分母设下限避免接近零时除法失稳。 [Scene.frag · L10–16](../assets/shaders/80_Barycentrics/Scene.frag#L10-L16)
+`pervertexEXT` 让片元着色器拿到三个顶点的原始颜色。`gl_BaryCoordNoPerspEXT` 提供屏幕空间线性权重。`fwidth` 估计一个像素内的变化，分母设下限避免接近零时除法失稳。 [Scene.frag · L17–22](../assets/shaders/80_Barycentrics/Scene.frag#L17-L22)
 
 ```glsl
-layout(location=0) pervertexEXT in vec3 tint[];
-layout(location=0) out vec4 color;
-void main(){
-    vec3 b=gl_BaryCoordNoPerspEXT;
-    vec3 distancePx=b/max(fwidth(b),vec3(.00001));
-    float edge=1.-smoothstep(.2,1.1+pc.value*3.,min(distancePx.x,min(distancePx.y,distancePx.z)));
-    vec3 face=tint[0]*b.x+tint[1]*b.y+tint[2]*b.z;
+vec3 b = gl_BaryCoordNoPerspEXT;
+vec3 distancePx = b / max(fwidth(b), vec3(.00001));
+float edge =
+    1. - smoothstep(.2, 1.1 + pc.value * 3., min(distancePx.x, min(distancePx.y, distancePx.z)));
+vec3 face = tint[0] * b.x + tint[1] * b.y + tint[2] * b.z;
+vec3 albedo = mix(face, tint[2], .66);
 ```
 
 ### 4. 处理边缘覆盖
 
-取三个估算距离的最小值，最靠近任一边的位置都能进入轮廓。`smoothstep` 给边界留下平滑过渡。`Amount` 控制外侧门限，因此改变的是可见线宽。 [Scene.frag · L15–17](../assets/shaders/80_Barycentrics/Scene.frag#L15-L17)
+取三个估算距离的最小值，最靠近任一边的位置都能进入轮廓。`smoothstep` 给边界留下平滑过渡。`Amount` 控制外侧门限，因此改变的是可见线宽。 [Scene.frag · L19–22](../assets/shaders/80_Barycentrics/Scene.frag#L19-L22)
 
 ### 5. 分开观察面与边
 
-手工用权重混合三个颜色，再偏向第三个顶点，得到有切面感的底色。线框档只保留深色背景，RGB 档直接输出三个权重。最后统一叠加浅色轮廓。 [Scene.frag · L16–20](../assets/shaders/80_Barycentrics/Scene.frag#L16-L20)
+手工用权重混合三个颜色，再偏向第三个顶点，得到有切面感的底色。线框档只保留深色背景，RGB 档直接输出三个权重。最后统一叠加浅色轮廓。 [Scene.frag · L21–31](../assets/shaders/80_Barycentrics/Scene.frag#L21-L31)
 
 ## 动手验证
 

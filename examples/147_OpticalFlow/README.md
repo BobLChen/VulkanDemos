@@ -12,57 +12,69 @@ Windows · NVIDIA GeForce RTX 4080 · `Input`
 
 光流估计的是输入图像中一块纹理在参考图像里的位移。先人为平移已知距离，就能得到独立于算法输出的参照。低纹理区域和图像回绕处可能出现离群值，因此用整个向量场的水平分量中位数检查主运动，再通过箭头检查局部方向。
 
+**设备准备**　启用 `opticalFlow` 后，继续筛选支持光流任务的队列与图像格式。把前后两帧和输出向量绑定到各自的位置，再检查位移方向。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L12-L21) → [查询和启用特性](Demo.cpp#L24-L51) → [准备资源](Demo.cpp#L75-L229) → [录制命令](Demo.cpp#L231-L256)
+
 ## 实现步骤
 
 ### 1. 确认队列和格式
 
-支持 4×4 输出网格且图像尺寸在设备范围内才继续。由于上传、估计和回读共用一个队列族，要求它同时具备光流与传输能力。输入检查 R8，输出检查双分量有符号定点格式。 [Demo.cpp · L45–61](Demo.cpp#L45-L61)
+支持 4×4 输出网格且图像尺寸在设备范围内才继续。由于上传、估计和回读共用一个队列族，要求它同时具备光流与传输能力。输入检查 R8，输出检查双分量有符号定点格式。 [Demo.cpp · L77–102](Demo.cpp#L77-L102)
 
 ### 2. 建立三张图像
 
-两张灰度图保持 512×288，向量图缩小到 128×72。会话指定网格和性能档位，再依次绑定输入、参考、向量视图。输入顺序决定如何解释位移方向。 [Demo.cpp · L65–92](Demo.cpp#L65-L92)
+两张灰度图保持 512×288，向量图缩小到 128×72。会话指定网格和性能档位，再依次绑定输入、参考、向量视图。输入顺序决定如何解释位移方向。 [Demo.cpp · L106–142](Demo.cpp#L106-L142)
 
 ### 3. 合成有已知位移的图像
 
-圆形亮区提供大轮廓，周期波纹和小扰动提供局部细节。把第一张图的每一个值抄到参考图右侧 8 像素的位置，超出右边界时从左边重新开始。 [Demo.cpp · L94–101](Demo.cpp#L94-L101)
+圆形亮区提供大轮廓，周期波纹和小扰动提供局部细节。把第一张图的每一个值抄到参考图右侧 8 像素的位置，超出右边界时从左边重新开始。 [Demo.cpp · L145–157](Demo.cpp#L145-L157)
 
 ```cpp
-std::vector<uint8> pair(2*w*h);
-for (int y=0;y<int(h);++y) for (int x=0;x<int(w);++x) {
-    int dx=x-int(w/2),dy=y-int(h/2);
-    int level=(dx*dx+dy*dy<97*97) ? 164 : 58;
-    pair[y*w+x]=uint8(level+int(25*std::sin(x*.19+y*.12))+int(24*std::cos(y*.29-x*.095))
-                      +int((uint32(x*97+y*53)*2654435761u)>>27));
-    pair[w*h+y*w+(x+8)%w]=pair[y*w+x];
+std::vector<uint8> pair(2 * w * h);
+for (int y = 0; y < int(h); ++y)
+{
+    for (int x = 0; x < int(w); ++x)
+    {
+        int dx = x - int(w / 2), dy = y - int(h / 2);
+        int level = (dx * dx + dy * dy < 97 * 97) ? 164 : 58;
+        pair[y * w + x] =
+            uint8(level + int(25 * std::sin(x * .19 + y * .12)) + int(24 * std::cos(y * .29 - x * .095)) +
+                  int((uint32(x * 97 + y * 53) * 2654435761u) >> 27));
+        pair[w * h + y * w + (x + 8) % w] = pair[y * w + x];
+    }
 }
 ```
 
 ### 4. 执行一次独立估计
 
-用同一个上传缓冲的两个偏移填入灰度图。将全部图像转入通用布局，关闭时间提示，再执行光流操作。把输出按网格尺寸复制回主机可读的缓冲。 [Demo.cpp · L118–137](Demo.cpp#L118-L137)
+用同一个上传缓冲的两个偏移填入灰度图。将全部图像转入通用布局，关闭时间提示，再执行光流操作。把输出按网格尺寸复制回主机可读的缓冲。 [Demo.cpp · L178–199](Demo.cpp#L178-L199)
 
 ### 5. 从定点数恢复像素值
 
-队列完成后把结果当作交错的有符号 16 位数。取所有偶数位置的水平分量，使用 `nth_element` 选取排序后位于总数一半的元素。五位小数意味着像素值等于原整数除以 32。 [Demo.cpp · L142–149](Demo.cpp#L142-L149)
+队列完成后把结果当作交错的有符号 16 位数。取所有偶数位置的水平分量，使用 `nth_element` 选取排序后位于总数一半的元素。五位小数意味着像素值等于原整数除以 32。 [Demo.cpp · L204–214](Demo.cpp#L204-L214)
 
 ```cpp
-MODERN_CHECK(vkQueueSubmit(queue,1,&submit,VK_NULL_HANDLE));
+MODERN_CHECK(vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE));
 MODERN_CHECK(vkQueueWaitIdle(queue));
-auto* vectors=static_cast<int16_t*>(result->mapped);
+auto* vectors = static_cast<int16_t*>(result->mapped);
 std::vector<int> dx(total);
-for (uint32 i=0;i<total;++i) dx[i]=vectors[2*i];
-std::nth_element(dx.begin(),dx.begin()+total/2,dx.end());
-median=dx[total/2];
-stats="Median X "+std::to_string(float(median)/32.f)+" px / shift 8";
+for (uint32 i = 0; i < total; ++i)
+{
+    dx[i] = vectors[2 * i];
+}
+std::nth_element(dx.begin(), dx.begin() + total / 2, dx.end());
+m_Median = dx[total / 2];
+m_Stats = "Median X " + std::to_string(float(m_Median) / 32.f) + " px / shift 8";
 ```
 
 ### 6. 将向量画成箭头
 
-由当前像素除以 4 找到向量索引，分别进行有符号位域提取。把局部绘图坐标投影到向量方向和垂直方向，再用长度限定箭身和箭头。24 像素的绘图周期与估计网格独立。 [Motion.frag · L19–29](../assets/shaders/147_OpticalFlow/Motion.frag#L19-L29)
+由当前像素除以 4 找到向量索引，分别进行有符号位域提取。把局部绘图坐标投影到向量方向和垂直方向，再用长度限定箭身和箭头。24 像素的绘图周期与估计网格独立。 [Motion.frag · L29–42](../assets/shaders/147_OpticalFlow/Motion.frag#L29-L42)
 
 ### 7. 理解验收边界
 
-检查的是水平中位数的绝对值，容差一个像素。这个条件允许水平符号相反，也没有逐项验证竖直分量。检查方向仍需对照原图、参考图和箭头。 [Demo.cpp · L164](Demo.cpp#L164)
+检查的是水平中位数的绝对值，容差一个像素。这个条件允许水平符号相反，也没有逐项验证竖直分量。检查方向仍需对照原图、参考图和箭头。 [Demo.cpp · L258–260](Demo.cpp#L258-L260)
 
 ## 动手验证
 

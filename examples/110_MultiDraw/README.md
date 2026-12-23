@@ -12,41 +12,46 @@ Windows · NVIDIA GeForce RTX 4080 · `Streams`
 
 多绘制命令允许把许多顶点区间放进一次 API 调用，每段仍能通过绘制编号生成独立图案。本例给每排三角形分配不同长度，再用 GPU 生成图元查询核对总数。光栅化时换成线框或关闭一个颜色通道，应该会改变像素，却不应改变生成的三角形数。
 
+**设备准备**　`multiDraw` 使一次调用可以提交多组参数。配合 `shaderDrawParameters` 识别当前绘制，再用 `primitivesGeneratedQuery` 核对生成的图元总数。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L22) → [查询和启用特性](Demo.cpp#L25-L97) → [准备资源](Demo.cpp#L99-L124) → [录制命令](Demo.cpp#L126-L168)
+
 ## 实现步骤
 
 ### 1. 创建可复用查询池
 
-使用 maintenance9 的创建时重置标志建立一个图元生成查询位置。第一帧可以直接使用，后续复用前仍要重置。管线另外声明多边形模式和颜色写掩码为动态状态。 [Demo.cpp · L41–53](Demo.cpp#L41-L53)
+使用 maintenance9 的创建时重置标志建立一个图元生成查询位置。第一帧可以直接使用，后续复用前仍要重置。管线另外声明多边形模式和颜色写掩码为动态状态。 [Demo.cpp · L99–120](Demo.cpp#L99-L120)
 
 ### 2. 控制光栅化结果
 
-Outline 选择线模式，其他两档填充。颜色掩码从十六进制 F 变成 E 时，最低位的红色写入关闭，绿色、蓝色和透明度保留。原有的附件底色仍可能带有红分量。 [Demo.cpp · L59–66](Demo.cpp#L59-L66)
+Outline 选择线模式，其他两档填充。颜色掩码从十六进制 F 变成 E 时，最低位的红色写入关闭，绿色、蓝色和透明度保留。原有的附件底色仍可能带有红分量。 [Demo.cpp · L129–154](Demo.cpp#L129-L154)
 
 ### 3. 生成区间并围住测量范围
 
-条目数由 8 到 32 变化。每排分别有 24、28、32、36、40 个三角形并循环。最长一排需要 120 个顶点，所以每排起点相隔 120。将所有区间交给一次 `vkCmdDrawMultiEXT`，查询只覆盖这一次绘制。 [Demo.cpp · L67–77](Demo.cpp#L67-L77)
+条目数由 8 到 32 变化。每排分别有 24、28、32、36、40 个三角形并循环。最长一排需要 120 个顶点，所以每排起点相隔 120。将所有区间交给一次 `vkCmdDrawMultiEXT`，查询只覆盖这一次绘制。 [Demo.cpp · L155–166](Demo.cpp#L155-L166)
 
 ```cpp
-const uint32 draws = 8 + uint32(value*24);
+const uint32 draws = 8 + uint32(m_Value * 24);
 std::vector<VkMultiDrawInfoEXT> intervals(draws);
-expected = 0;
-for (uint32 i = 0; i < draws; ++i) {
-    const uint32 triangles = 24 + (i%5)*4;
-    intervals[i] = {i*120,triangles*3};
-    expected += triangles;
+m_Expected = 0;
+for (uint32 i = 0; i < draws; ++i)
+{
+    const uint32 triangles = 24 + (i % 5) * 4;
+    intervals[i] = {i * 120, triangles * 3};
+    m_Expected += triangles;
 }
-vkCmdBeginQuery(cmd, pool, 0, 0);
+vkCmdBeginQuery(cmd, m_Pool, 0, 0);
 MODERN_DEVICE(vkCmdDrawMultiEXT)(cmd, draws, intervals.data(), 1, 0, sizeof(VkMultiDrawInfoEXT));
-vkCmdEndQuery(cmd, pool, 0);
+vkCmdEndQuery(cmd, m_Pool, 0);
 ```
 
 ### 4. 找出当前位置
 
-`gl_DrawID` 指示当前排。顶点序号对 120 取余恢复排内位置，再除以 3 得到三角形序号。最后对 3 取余选角点，并用时间函数让整排起伏。 [Braid.vert · L11–17](../assets/shaders/110_MultiDraw/Braid.vert#L11-L17)
+`gl_DrawID` 指示当前排。顶点序号对 120 取余恢复排内位置，再除以 3 得到三角形序号。最后对 3 取余选角点，并用时间函数让整排起伏。 [Braid.vert · L15–22](../assets/shaders/110_MultiDraw/Braid.vert#L15-L22)
 
-### 5. 将
+### 5. 用 CPU 求和核对 GPU 统计
 
-GPU 统计与 CPU 求和对齐 呈现后取回 64 位计数。CPU 构造区间时已累计每段的三角形数量，`CheckResult` 比较两者是否相等。线框模式的着色像素减少，不能拿这个减少量替代图元计数。 [Demo.cpp · L81–87](Demo.cpp#L81-L87)
+呈现后取回 64 位计数。CPU 构造区间时已累计每段的三角形数量，`CheckResult` 比较两者是否相等。线框模式的着色像素减少，不能拿这个减少量替代图元计数。 [Demo.cpp · L170–179](Demo.cpp#L170-L179)
 
 ## 动手验证
 

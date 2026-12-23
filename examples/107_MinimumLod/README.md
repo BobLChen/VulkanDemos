@@ -27,43 +27,48 @@ python tools/validate.py --only 107 --exercise --frames 7 --logs build/validatio
 
 层级编号越大，纹理的分辨率越低。一个图像视图可以限制允许访问的最精细层，即使着色器明确请求第 0 级，也要遵守该视图给出的最低 LOD。本例在一条 mip 链上创建三个视图，模拟同一纹理在不同精细程度下的可用范围。
 
+**设备准备**　两个平台都检查 `minLod`，它决定视图能否限制可访问的层级。桌面版还会请求 `borderColorSwizzle`，读代码时把视图限制与边界颜色分开看。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L11-L22) → [查询和启用特性](Demo.cpp#L25-L88) → [准备资源](Demo.cpp#L90-L149) → [录制命令](Demo.cpp#L151-L176)
+
 ## 实现步骤
 
 ### 1. 建立多尺度测试图
 
-生成 256×256 的双色棋盘，用横向每 64 像素、纵向每 128 像素的分区改变方格大小。上传后多个 mip 层来源相同。这样一幅图里既能看见细格子消失，也能看见粗格子仍被保留。 [Demo.cpp · L35–47](Demo.cpp#L35-L47)
+生成 256×256 的双色棋盘，用横向每 64 像素、纵向每 128 像素的分区改变方格大小。上传后多个 mip 层来源相同。这样一幅图里既能看见细格子消失，也能看见粗格子仍被保留。 [Demo.cpp · L92–109](Demo.cpp#L92-L109)
 
 ### 2. 固定采样条件
 
-采样器开启层间线性过滤，最大层级覆盖整条 mip 链。边界外采用边框色。桌面路径另外配置边框的分量映射，红分量指定为零，因此不要把跨平台边框差异归结为 LOD。 [Demo.cpp · L49–61](Demo.cpp#L49-L61)
+采样器开启层间线性过滤，最大层级覆盖整条 mip 链。边界外采用边框色。桌面路径另外配置边框的分量映射，红分量指定为零，因此不要把跨平台边框差异归结为 LOD。 [Demo.cpp · L115–130](Demo.cpp#L115-L130)
 
 ### 3. 同一图像派生三个视图
 
-以 `i × 2.5` 得到最低层级 0、2.5、5。每个视图覆盖原图的 mip 链，用自己的描述符集合引用该视图与同一个采样器。这里没有复制三份像素。 [Demo.cpp · L62–68](Demo.cpp#L62-L68)
+以 `i × 2.5` 得到最低层级 0、2.5、5。每个视图覆盖原图的 mip 链，用自己的描述符集合引用该视图与同一个采样器。这里没有复制三份像素。 [Demo.cpp · L131–138](Demo.cpp#L131-L138)
 
 ```cpp
-for (int i=0; i<3; ++i) {
+for (int i = 0; i < 3; ++i)
+{
     VkImageViewMinLodCreateInfoEXT minimum{VK_STRUCTURE_TYPE_IMAGE_VIEW_MIN_LOD_CREATE_INFO_EXT};
-    minimum.minLod=float(i)*2.5f;
-    auto view=View(tex->image, tex->format, VK_IMAGE_VIEW_TYPE_2D, &minimum, uint32(tex->mipLevels));
-    views[i]=Allocate(set, {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1}});
-    WriteView(views[i],0,view,sampler);
+    minimum.minLod = float(i) * 2.5f;
+    auto view = View(tex->image, tex->format, VK_IMAGE_VIEW_TYPE_2D, &minimum, uint32(tex->mipLevels));
+    m_Views[i] = Allocate(set, {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1}});
+    WriteView(m_Views[i], 0, view, sampler);
 }
 ```
 
 ### 4. 只切换资源视图
 
-保持顶点、管线与布局不变，模式索引只选择 `views[mode]`。这样不会同时改变采样器过滤方式和视图约束，便于判断原因。 [Demo.cpp · L74–78](Demo.cpp#L74-L78)
+保持顶点、管线与布局不变，模式索引只选择 `m_Views[m_Mode]`。这样不会同时改变采样器过滤方式和视图约束，便于判断原因。 [Demo.cpp · L151–176](Demo.cpp#L151-L176)
 
-### 5. 发出相同的
+### 5. 发出相同的 LOD 请求
 
-LOD 请求 三档都调用 `textureLod` 请求 0。最低值为 2.5 时，层间线性过滤会在相邻层之间混合。最低值为 5 时，一张 256 宽的图在该层只剩 8 个纹素宽。 [Mips.frag · L13–16](../assets/shaders/107_MinimumLod/Mips.frag#L13-L16)
+三档都调用 `textureLod` 请求 0。最低值为 2.5 时，层间线性过滤会在相邻层之间混合。最低值为 5 时，一张 256 宽的图在该层只剩 8 个纹素宽。 [Mips.frag · L17–20](../assets/shaders/107_MinimumLod/Mips.frag#L17-L20)
 
 ```glsl
-vec2 p=uv-.5;
-float a=.13*sin(pc.time);
-vec2 q=.5+mat2(cos(a),sin(a),-sin(a),cos(a))*p*(.6+.86*pc.value);
-color=textureLod(pattern,q,0.);
+vec2 p = uv - .5;
+float a = .13 * sin(pc.time);
+vec2 q = .5 + mat2(cos(a), sin(a), -sin(a), cos(a)) * p * (.6 + .86 * pc.value);
+color = textureLod(pattern, q, 0.);
 ```
 
 ## 动手验证

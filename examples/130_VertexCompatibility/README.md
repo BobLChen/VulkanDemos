@@ -12,51 +12,57 @@ Windows · NVIDIA GeForce RTX 4080 · `Packed floats`
 
 顶点读取地址取决于缓冲起点、顶点编号、步幅和属性偏移。只要格式描述与字节布局一致，两套不同的存储就能产生相同几何。这个例子还将图元重启值改为 42，用它把一条索引流切成三段，方便分别辨认位置读取、属性缺失和连接错误。
 
+**设备准备**　`legacyVertexAttributes` 与 `vertexAttributeRobustness` 涉及顶点字节的解释，`primitiveRestartIndex` 则用于指定索引序列的分段值。先把顶点缓冲和索引缓冲分开追踪。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L21) → [查询和启用特性](Demo.cpp#L24-L78) → [准备资源](Demo.cpp#L80-L113) → [录制命令](Demo.cpp#L115-L152)
+
 ## 实现步骤
 
 ### 1. 开启输入相关特性
 
-动态顶点输入允许录制时更换属性表。旧式顶点属性支持这里的非对齐读取，属性健壮性为缺失输入提供规定值，自定义重启索引则改变带状图元的分隔符。 [Demo.cpp · L13–24](Demo.cpp#L13-L24)
+动态顶点输入允许录制时更换属性表。旧式顶点属性支持这里的非对齐读取，属性健壮性为缺失输入提供规定值，自定义重启索引则改变带状图元的分隔符。 [Demo.cpp · L24–78](Demo.cpp#L24-L78)
 
 ### 2. 准备两份等价数据
 
-每个顶点由两个位置分量和一个色调值组成。对齐版直接存三个浮点数，紧凑版在每组三个数前加一字节编号，并用 `memcpy` 拷贝 12 字节，避免在 CPU 上解引用未对齐的浮点指针。 [Demo.cpp · L39–51](Demo.cpp#L39-L51)
+每个顶点由两个位置分量和一个色调值组成。对齐版直接存三个浮点数，紧凑版在每组三个数前加一字节编号，并用 `memcpy` 拷贝 12 字节，避免在 CPU 上解引用未对齐的浮点指针。 [Demo.cpp · L83–96](Demo.cpp#L83-L96)
 
 ### 3. 选择带重启的拓扑
 
-管线使用三角形带并开启图元重启，顶点输入放入动态状态表。索引流中每四个有效顶点构成一个矩形，两处 42 阻止相邻矩形之间生成连接三角形。 [Demo.cpp · L54–57](Demo.cpp#L54-L57)
+管线使用三角形带并开启图元重启，顶点输入放入动态状态表。索引流中每四个有效顶点构成一个矩形，两处 42 阻止相邻矩形之间生成连接三角形。 [Demo.cpp · L103–109](Demo.cpp#L103-L109)
 
 ### 4. 根据当前缓冲描述地址
 
-紧凑版位置和色调偏移分别为 1、9，步幅 13。对齐版为 0、8，步幅 12。缺省色调档仍使用紧凑缓冲，只把动态属性数量从两个降为一个。 [Demo.cpp · L63–70](Demo.cpp#L63-L70)
+紧凑版位置和色调偏移分别为 1、9，步幅 13。对齐版为 0、8，步幅 12。缺省色调档仍使用紧凑缓冲，只把动态属性数量从两个降为一个。 [Demo.cpp · L133–142](Demo.cpp#L133-L142)
 
 ```cpp
-const uint32 offset=mode==2 ? 0 : 1;
+const uint32 offset = m_Mode == 2 ? 0 : 1;
 VkVertexInputBindingDescription2EXT stream{VK_STRUCTURE_TYPE_VERTEX_INPUT_BINDING_DESCRIPTION_2_EXT,
-    nullptr,0,12+offset,VK_VERTEX_INPUT_RATE_VERTEX,1};
-VkVertexInputAttributeDescription2EXT attributes[]={
-    {VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT,nullptr,0,0,VK_FORMAT_R32G32_SFLOAT,offset},
-    {VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT,nullptr,1,0,VK_FORMAT_R32_SFLOAT,8+offset}};
-vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline);
-MODERN_DEVICE(vkCmdSetVertexInputEXT)(cmd,1,&stream,mode==1?1:2,attributes);
+    nullptr, 0, 12 + offset, VK_VERTEX_INPUT_RATE_VERTEX, 1};
+VkVertexInputAttributeDescription2EXT attributes[] = {
+    {VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT, nullptr, 0, 0, VK_FORMAT_R32G32_SFLOAT,
+        offset},
+    {VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT, nullptr, 1, 0, VK_FORMAT_R32_SFLOAT,
+        8 + offset}};
+vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline);
+MODERN_DEVICE(vkCmdSetVertexInputEXT)(cmd, 1, &stream, m_Mode == 1 ? 1 : 2, attributes);
 ```
 
 ### 5. 在绑定索引后指定分隔符
 
-选择与步幅一致的顶点缓冲，绑定 16 位索引，随后设置重启值 42。绘制计数 14 也包括两处分隔符，不能只传 12 个实际顶点。 [Demo.cpp · L72–77](Demo.cpp#L72-L77)
+选择与步幅一致的顶点缓冲，绑定 16 位索引，随后设置重启值 42。绘制计数 14 也包括两处分隔符，不能只传 12 个实际顶点。 [Demo.cpp · L144–149](Demo.cpp#L144-L149)
 
 ```cpp
-vkCmdBindVertexBuffers(cmd,0,1,mode==2?&aligned->buffer:&packed->buffer,&start);
-vkCmdBindIndexBuffer(cmd,indices->buffer,0,VK_INDEX_TYPE_UINT16);
-MODERN_DEVICE(vkCmdSetPrimitiveRestartIndexEXT)(cmd,42);
-auto pc=Params();
-vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_ALL,0,sizeof(pc),&pc);
-vkCmdDrawIndexed(cmd,14,1,0,0,0);
+vkCmdBindVertexBuffers(cmd, 0, 1, m_Mode == 2 ? &m_Aligned->buffer : &m_Packed->buffer, &start);
+vkCmdBindIndexBuffer(cmd, m_Indices->buffer, 0, VK_INDEX_TYPE_UINT16);
+MODERN_DEVICE(vkCmdSetPrimitiveRestartIndexEXT)(cmd, 42);
+auto pc = Params();
+vkCmdPushConstants(cmd, m_Layout, VK_SHADER_STAGE_ALL, 0, sizeof(pc), &pc);
+vkCmdDrawIndexed(cmd, 14, 1, 0, 0, 0);
 ```
 
 ### 6. 解释缺失属性
 
-用顶点编号最低两位生成矩形内部坐标，把读入的色调作为第三分量传给片元阶段。缺失色调时该标量为零，因此三块的位置保留，颜色和波纹相位趋于一致。 [Strips.vert · L2–7](../assets/shaders/130_VertexCompatibility/Strips.vert#L2-L7)
+用顶点编号最低两位生成矩形内部坐标，把读入的色调作为第三分量传给片元阶段。缺失色调时该标量为零，因此三块的位置保留，颜色和波纹相位趋于一致。 [Strips.vert · L3–10](../assets/shaders/130_VertexCompatibility/Strips.vert#L3-L10)
 
 ## 动手验证
 

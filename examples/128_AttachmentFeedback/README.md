@@ -12,50 +12,57 @@ Windows · NVIDIA GeForce RTX 4080 · `Mirror`
 
 同一张图像可以在一次绘制中既作为纹理又作为颜色附件。要使结果确定，先让前一次绘制的写入可见，再保证当前绘制读取的纹素不被同时改写。这里把画面沿中线划开，左半张作为只读来源，右半张作为输出，用这个空间约束避开相互覆盖。
 
+**设备准备**　`attachmentFeedbackLoopLayout` 对应附件的读写布局，`attachmentFeedbackLoopDynamicState` 对应命令中启用反馈的时机。对照两次绘制分别检查布局和依赖。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L19) → [查询和启用特性](Demo.cpp#L22-L58) → [准备资源](Demo.cpp#L62-L93) → [录制命令](Demo.cpp#L95-L146)
+
 ## 实现步骤
 
 ### 1. 声明资源和动态状态
 
-创建同时支持颜色附件、采样、反馈和复制的图像。描述符与渲染附件使用同一个反馈布局。第一条管线生成图案，第二条管线将反馈启用状态列为动态状态。 [Demo.cpp · L28–44](Demo.cpp#L28-L44)
+创建同时支持颜色附件、采样、反馈和复制的图像。描述符与渲染附件使用同一个反馈布局。第一条管线生成图案，第二条管线将反馈启用状态列为动态状态。 [Demo.cpp · L60–91](Demo.cpp#L60-L91)
 
 ### 2. 画出完整底图
 
-将图像从未定义布局转入反馈布局，使用清除并存储的附件操作，在整个范围绘制。图案中心放在横向四分之一处，正好是后续读取区域的中心。 [Demo.cpp · L49–63](Demo.cpp#L49-L63)
+将图像从未定义布局转入反馈布局，使用清除并存储的附件操作，在整个范围绘制。图案中心放在横向四分之一处，正好是后续读取区域的中心。 [Demo.cpp · L97–116](Demo.cpp#L97-L116)
 
 ### 3. 建立两遍之间的依赖
 
-把第一次颜色写入开放给片元采样和第二次颜色附件读写。保持图像布局不变，将第二遍的加载操作改为保留已有内容。 [Demo.cpp · L66–70](Demo.cpp#L66-L70)
+把第一次颜色写入开放给片元采样和第二次颜色附件读写。保持图像布局不变，将第二遍的加载操作改为保留已有内容。 [Demo.cpp · L119–123](Demo.cpp#L119-L123)
 
 ```cpp
-Barrier(cmd,VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-        VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-        VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
+Barrier(cmd, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
         VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-target.loadOp=VK_ATTACHMENT_LOAD_OP_LOAD;
+target.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
 ```
 
 ### 4. 约束写入范围
 
-以整数除法计算中线，第二遍渲染区域和裁剪矩形都从中线开始。保留全屏视口以维持原坐标系，再用动态命令仅对颜色方面启用反馈。 [Demo.cpp · L71–77](Demo.cpp#L71-L77)
+以整数除法计算中线，第二遍渲染区域和裁剪矩形都从中线开始。保留全屏视口以维持原坐标系，再用动态命令仅对颜色方面启用反馈。 [Demo.cpp · L124–136](Demo.cpp#L124-L136)
 
 ### 5. 生成反射坐标
 
-将右半屏沿水平方向翻转并展开到一个完整单位区间。万花筒档折叠极角，扫描线档对横坐标施加正弦位移。这些变换可能把坐标推到单位区间外。 [Fold.frag · L15–21](../assets/shaders/128_AttachmentFeedback/Fold.frag#L15-L21)
+将右半屏沿水平方向翻转并展开到一个完整单位区间。万花筒档折叠极角，扫描线档对横坐标施加正弦位移。这些变换可能把坐标推到单位区间外。 [Fold.frag · L19–28](../assets/shaders/128_AttachmentFeedback/Fold.frag#L19-L28)
 
 ### 6. 把读取锁在左半屏
 
-先取周期小数，再按半幅宽度转换成整数纹素，最后钳制到最大合法下标。`texelFetch` 只取指定位置，避免在线性过滤时跨过中线。 [Fold.frag · L22–25](../assets/shaders/128_AttachmentFeedback/Fold.frag#L22-L25)
+先取周期小数，再按半幅宽度转换成整数纹素，最后钳制到最大合法下标。`texelFetch` 只取指定位置，避免在线性过滤时跨过中线。 [Fold.frag · L30–36](../assets/shaders/128_AttachmentFeedback/Fold.frag#L30-L36)
 
 ```glsl
-ivec2 size=ivec2(dims.x/2,dims.y);
-ivec2 loc=clamp(ivec2(fract(q)*vec2(size)),ivec2(0),size-1);
-vec3 c=texelFetch(page,loc,0).rgb;
-if(pc.mode==2) c*=.7+.3*sin(gl_FragCoord.y*1.57);
+ivec2 size = ivec2(dims.x / 2, dims.y);
+ivec2 loc = clamp(ivec2(fract(q) * vec2(size)), ivec2(0), size - 1);
+vec3 c = texelFetch(page, loc, 0).rgb;
+if (pc.mode == 2)
+{
+    c *= .7 + .3 * sin(gl_FragCoord.y * 1.57);
+}
 ```
 
 ### 7. 送到公共画布
 
-第二遍结束后才把图像转为复制源。一次复制整张图，保留左边的原始参照以及右边的反馈结果，供公共界面合成和回读。 [Demo.cpp · L79–85](Demo.cpp#L79-L85)
+第二遍结束后才把图像转为复制源。一次复制整张图，保留左边的原始参照以及右边的反馈结果，供公共界面合成和回读。 [Demo.cpp · L138–144](Demo.cpp#L138-L144)
 
 ## 动手验证
 

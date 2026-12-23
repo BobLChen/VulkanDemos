@@ -12,42 +12,56 @@ Windows · NVIDIA GeForce RTX 4080 · `Octaves`
 
 一个像素由八个不同阶数的正弦波叠加而成。把八个振幅和八个权重分别排成向量，逐分量相乘即可得到各阶贡献。带符号求和保留相消，平方和则衡量各分量总能量。两幅图使用相同数据，差别来自最后如何归约。
 
+**设备准备**　在 `longVector` 支持的向量上，观察 `shaderReplicatedComposites` 怎样构造重复分量，再跟到 `shaderFmaFloat32` 对应的乘加运算。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L19) → [查询和启用特性](Demo.cpp#L22-L59) → [准备资源](Demo.cpp#L61-L79) → [录制命令](Demo.cpp#L81-L90)
+
 ## 实现步骤
 
 ### 1. 对齐设备与着色器能力
 
-分别请求长向量、复制构造和单精度融合乘加。由公共计算框架创建输出资源，加载本例管线。向量的八个分量属于同一次调用，与 8×8 工作组的大小无关。 [Demo.cpp · L13–31](Demo.cpp#L13-L31)
+分别请求长向量、复制构造和单精度融合乘加。在 [Build](Demo.cpp#L61-L79) 中将画布绑定为存储图像，创建带有本例计算阶段的管线。向量的八个分量属于同一次调用，与 8×8 工作组的大小无关。 [Demo.cpp · L22–59](Demo.cpp#L22-L59)
 
 ### 2. 声明扩展指令
 
-用 `spirv_instruction` 标出扩展、能力和操作码，分别暴露三个标量输入的融合乘加和从一个标量构造三通道向量的函数。后者用于生成统一的颜色偏置。 [Main.comp · L13–16](../assets/shaders/119_LongVectors/Main.comp#L13-L16)
+用 `spirv_instruction` 标出扩展、能力和操作码，分别暴露三个标量输入的融合乘加和从一个标量构造三通道向量的函数。后者用于生成统一的颜色偏置。 [Main.comp · L16–20](../assets/shaders/119_LongVectors/Main.comp#L16-L20)
 
 ```glsl
-spirv_instruction(extensions=["SPV_KHR_fma"],capabilities=[6030],id=4427)
-float fused(float a,float b,float c);
-spirv_instruction(extensions=["SPV_EXT_replicated_composites"],capabilities=[6024],id=4463)
+spirv_instruction(extensions = ["SPV_KHR_fma"], capabilities = [6030], id = 4427)
+float fused(float a,
+    float b, float c);
+spirv_instruction(extensions = ["SPV_EXT_replicated_composites"], capabilities = [6024], id = 4463)
 vec3 replicate(float value);
 ```
 
 ### 3. 填入八个频带
 
-下标从 0 开始，阶数从 1 开始。将角度乘以阶数再减去时间的部分交给 `fused`，随后加入径向相位。每一阶的权重是阶数与控制值之和的倒数。 [Main.comp · L22–30](../assets/shaders/119_LongVectors/Main.comp#L22-L30)
+下标从 0 开始，阶数从 1 开始。将角度乘以阶数再减去时间的部分交给 `fused`，随后加入径向相位。每一阶的权重是阶数与控制值之和的倒数。 [Main.comp · L28–37](../assets/shaders/119_LongVectors/Main.comp#L28-L37)
 
 ### 4. 对比三种归约
 
-首先逐分量相乘。默认档把八项相加，权重档按屏幕横坐标选一项并加纵向渐变，能量档把加权向量与自身点乘再放大三倍。 [Main.comp · L31–35](../assets/shaders/119_LongVectors/Main.comp#L31-L35)
+首先逐分量相乘。默认档把八项相加，权重档按屏幕横坐标选一项并加纵向渐变，能量档把加权向量与自身点乘再放大三倍。 [Main.comp · L38–51](../assets/shaders/119_LongVectors/Main.comp#L38-L51)
 
 ```glsl
-vector<float,8> blend=amplitudes*weights;
-float wave=0.;
-for (int i=0; i<8; ++i) wave+=blend[i];
-if (pc.mode==1) wave=weights[clamp(int(uv.x*8.),0,7)]*7.+p.y;
-if (pc.mode==2) wave=dot(blend,blend)*3.;
+vector<float, 8> blend = amplitudes * weights;
+float wave = 0.;
+for (int i = 0; i < 8; ++i)
+{
+    wave += blend[i];
+}
+if (pc.mode == 1)
+{
+    wave = weights[clamp(int(uv.x * 8.), 0, 7)] * 7. + p.y;
+}
+if (pc.mode == 2)
+{
+    wave = dot(blend, blend) * 3.;
+}
 ```
 
 ### 5. 统一映射到颜色
 
-将 0.52 复制到三个分量，并对三个通道施加不同余弦相位。比较数值时要在余弦映射前看 `wave`，最终颜色对输入具有周期性。 [Main.comp · L36–37](../assets/shaders/119_LongVectors/Main.comp#L36-L37)
+将 0.52 复制到三个分量，并对三个通道施加不同余弦相位。比较数值时要在余弦映射前看 `wave`，最终颜色对输入具有周期性。 [Main.comp · L52–55](../assets/shaders/119_LongVectors/Main.comp#L52-L55)
 
 ## 动手验证
 

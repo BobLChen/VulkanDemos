@@ -27,23 +27,28 @@ python tools/validate.py --only 75 --exercise --frames 7 --logs build/validation
 
 链表的下一个节点可以位于另一块分配中。CPU 先把设备地址写入节点，顶点着色器再从链头出发沿地址取数据。实例号在这里表示要前进的次数。这样可以示范跨缓冲区的间接寻址，也能看出逐节点遍历的代价为何随链长增加。
 
+**设备准备**　先用 `bufferDeviceAddress` 取得链表节点的地址，再用 `scalarBlockLayout` 保证着色器能按 CPU 写入的步幅找出下一个地址。还要查看缓冲用途和内存分配标志，两处都影响地址能否使用。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L10-L17) → [查询和启用特性](Demo.cpp#L20-L54) → [准备资源](Demo.cpp#L140-L152) → [录制命令](Demo.cpp#L154-L180)
+
 ## 实现步骤
 
 ### 1. 先对齐两端的内存布局
 
-三个颜色浮点数占 12 字节，相位再占 4 字节，末尾是 8 字节的 `VkDeviceAddress`。用 `static_assert` 固定总长为 24，并在着色器端选择标量布局和 8 字节地址对齐。 [Demo.cpp · L12–23](Demo.cpp#L12-L23)
+三个颜色浮点数占 12 字节，相位再占 4 字节，末尾是 8 字节的 `VkDeviceAddress`。用 `static_assert` 固定总长为 24，并在着色器端选择标量布局和 8 字节地址对齐。 [Demo.cpp · L56–63](Demo.cpp#L56-L63)
 
 ### 2. 获取两块存储的基址
 
-48 个节点均分到两个缓冲，创建时包含设备地址用途。`vkGetBufferDeviceAddress` 返回供 GPU 使用的基址，CPU 通过映射指针填写数据。两种地址承担的角色不同。 [Demo.cpp · L32–43](Demo.cpp#L32-L43)
+48 个节点均分到两个缓冲。创建缓冲时为用途加上 `VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT`，分配内存时还要把带有 `VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT` 的标志结构接入 `pNext`。绑定完成后才能查询地址。`vkGetBufferDeviceAddress` 返回供 GPU 使用的基址，CPU 通过映射指针填写数据。两种地址承担的角色不同。 [Demo.cpp · L67–126](Demo.cpp#L67-L126)
 
 ### 3. 把奇偶节点串成环
 
-节点 `i` 存在第 `i % 2` 块缓冲的第 `i / 2` 个位置。写 `next` 时先切到另一块，再加上下一个节点在该块中的字节偏移。第 47 项绕回第 0 项，因此最后一个指针也有效。 [Demo.cpp · L44–53](Demo.cpp#L44-L53)
+节点 `i` 存在第 `i % 2` 块缓冲的第 `i / 2` 个位置。写 `next` 时先切到另一块，再加上下一个节点在该块中的字节偏移。第 47 项绕回第 0 项，因此最后一个指针也有效。 [Demo.cpp · L127–137](Demo.cpp#L127-L137)
 
 ```cpp
-for (uint32 i = 0; i < count; ++i) {
-    auto& node = static_cast<Node*>(buffers[i % 2]->mapped)[i / 2];
+for (uint32 i = 0; i < count; ++i)
+{
+    auto& node = mapped[i % 2][i / 2];
     const float t = float(i) / count;
     node.shade[0] = 0.15f + t * 0.85f;
     node.shade[1] = 0.90f - t * 0.55f;
@@ -51,30 +56,39 @@ for (uint32 i = 0; i < count; ++i) {
     node.phase = t;
     node.next = addresses[(i + 1) % 2] + ((i + 1) % count / 2) * sizeof(Node);
 }
-head = addresses[0];
+m_Head = addresses[0];
 ```
 
 ### 4. 按位传递链头
 
-`memcpy` 将地址的位模式保存在推送常量里。若先把地址数值转成浮点数，就有丢失低位的风险。每个可见节点画六个顶点，构成一张面向屏幕的小方片。 [Demo.cpp · L60–67](Demo.cpp#L60-L67)
+`memcpy` 将地址的位模式保存在推送常量里。若先把地址数值转成浮点数，就有丢失低位的风险。每个可见节点画六个顶点，构成一张面向屏幕的小方片。 [Demo.cpp · L171–178](Demo.cpp#L171-L178)
 
 ### 5. 在顶点阶段解引用
 
-实例 0 直接使用链头，实例 2 先访问第一块的第 0 项，再跳到第二块的第 0 项，最后回到第一块的第 1 项。取出相位后按不同的三角函数组织群岛、双星或螺旋。 [Trail.vert · L15–21](../assets/shaders/75_BufferDeviceAddress/Trail.vert#L15-L21)
+实例 0 直接使用链头，实例 2 先访问第一块的第 0 项，再跳到第二块的第 0 项，最后回到第一块的第 1 项。取出相位后按不同的三角函数组织群岛、双星或螺旋。 [Trail.vert · L25–40](../assets/shaders/75_BufferDeviceAddress/Trail.vert#L25-L40)
 
 ```glsl
 Node cursor = pc.head;
-for (int i=0; i<gl_InstanceIndex; ++i) cursor = cursor.next;
+for (int i = 0; i < gl_InstanceIndex; ++i)
+{
+    cursor = cursor.next;
+}
 float f = cursor.phase;
-float a = f*6.2831853 + pc.t*.36;
-vec2 pos = vec2(.68,.36) * vec2(cos(a),sin(a)) * (.76+.24*cos(7.*a+pc.t));
-if (pc.mode==1) pos=vec2(.43*cos(a),.27*sin(a)) + vec2(.19*cos(9.*a),.13*sin(9.*a));
-if (pc.mode==2) pos=vec2((f-.5)*1.32,.31*sin(a*2.+pc.t));
+float a = f * 6.2831853 + pc.t * .36;
+vec2 pos = vec2(.68, .36) * vec2(cos(a), sin(a)) * (.76 + .24 * cos(7. * a + pc.t));
+if (pc.mode == 1)
+{
+    pos = vec2(.43 * cos(a), .27 * sin(a)) + vec2(.19 * cos(9. * a), .13 * sin(9. * a));
+}
+if (pc.mode == 2)
+{
+    pos = vec2((f - .5) * 1.32, .31 * sin(a * 2. + pc.t));
+}
 ```
 
 ### 6. 把方片变成球形光点
 
-圆外片元被丢弃，圆内用半球方程补齐法线的 z 分量。用节点颜色、方向光和高光共同生成立体感，几何本身仍是两枚三角形。 [Glow.frag · L7–11](../assets/shaders/75_BufferDeviceAddress/Glow.frag#L7-L11)
+圆外片元被丢弃，圆内用半球方程补齐法线的 z 分量。用节点颜色、方向光和高光共同生成立体感，几何本身仍是两枚三角形。 [Glow.frag · L9–16](../assets/shaders/75_BufferDeviceAddress/Glow.frag#L9-L16)
 
 ## 动手验证
 

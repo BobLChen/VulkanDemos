@@ -27,37 +27,41 @@ python tools/validate.py --only 106 --exercise --frames 7 --logs build/validatio
 
 观察深度裁剪时要区分三个量。顶点写出的齐次坐标 z、裁剪规则允许的范围、光栅化后用于深度处理的数值。本例固定 w 为 1，给横向色带附加连续变化的 z，用另一条插值属性把原始 z 传给片元阶段。颜色由这条属性决定，因此能够看见哪些区间被保留。
 
+**设备准备**　区分三个开关。`depthClipControl` 控制深度坐标约定，`depthClipEnable` 控制深度裁剪，基础特性 `depthClamp` 允许钳制超出范围的深度。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L18) → [查询和启用特性](Demo.cpp#L21-L62) → [准备资源](Demo.cpp#L64-L87) → [录制命令](Demo.cpp#L89-L114)
+
 ## 实现步骤
 
 ### 1. 检查三种状态的来源
 
-基础深度钳制能力决定能否限制越界深度。深度裁剪控制扩展改变裁剪空间的约定，独立裁剪开关则允许直接选择是否做深度方向的几何裁剪。 [Demo.cpp · L12–18](Demo.cpp#L12-L18)
+基础深度钳制能力决定能否限制越界深度。深度裁剪控制扩展改变裁剪空间的约定，独立裁剪开关则允许直接选择是否做深度方向的几何裁剪。 [Demo.cpp · L21–62](Demo.cpp#L21-L62)
 
 ### 2. 建立三套状态
 
-视口状态扩展控制 `negativeOneToOne`，光栅化扩展控制 `depthClipEnable`。第一档采用 0 到 1，第二档采用 −1 到 1。第三档打开钳制并明确关闭深度裁剪。 [Demo.cpp · L28–39](Demo.cpp#L28-L39)
+视口状态扩展控制 `negativeOneToOne`，光栅化扩展控制 `depthClipEnable`。第一档采用 0 到 1，第二档采用 −1 到 1。第三档打开钳制并明确关闭深度裁剪。 [Demo.cpp · L64–87](Demo.cpp#L64-L87)
 
 ### 3. 构造可预测的越界
 
-用六个顶点画出一段矩形。z 的主项为 x 乘 1.43，叠加随条带编号变化的正弦项和滑块偏移。因为 w 固定，向左右延伸时会分别跨过近端与远端裁剪面。 [Ribbons.vert · L12–18](../assets/shaders/106_ClipVolumes/Ribbons.vert#L12-L18)
+用六个顶点画出一段矩形。z 的主项为 x 乘 1.43，叠加随条带编号变化的正弦项和滑块偏移。因为 w 固定，向左右延伸时会分别跨过近端与远端裁剪面。 [Ribbons.vert · L16–22](../assets/shaders/106_ClipVolumes/Ribbons.vert#L16-L22)
 
 ```glsl
-const vec2 corners[6]=vec2[](vec2(0),vec2(1,0),vec2(1),vec2(0),vec2(1),vec2(0,1));
-vec2 p=corners[gl_VertexIndex];
-stripe=float(gl_InstanceIndex)/28.;
-float x=p.x*1.9-.95;
-float y=(stripe+p.y*.026)*1.7-.83;
-z=x*1.43+.27*sin(stripe*13.+pc.time)+pc.value-.34;
-gl_Position=vec4(x,y,z,1.);
+const vec2 corners[6] = vec2[](vec2(0), vec2(1, 0), vec2(1), vec2(0), vec2(1), vec2(0, 1));
+vec2 p = corners[gl_VertexIndex];
+stripe = float(gl_InstanceIndex) / 28.;
+float x = p.x * 1.9 - .95;
+float y = (stripe + p.y * .026) * 1.7 - .83;
+z = x * 1.43 + .27 * sin(stripe * 13. + pc.time) + pc.value - .34;
+gl_Position = vec4(x, y, z, 1.);
 ```
 
 ### 4. 保持几何输入相同
 
-每次只换管线，绘制顶点数保持 6，实例数保持 28。这样比较的是三种状态如何处理同一批裁剪坐标，避免相机或模型变化干扰判断。 [Demo.cpp · L43–47](Demo.cpp#L43-L47)
+每次只换管线，绘制顶点数保持 6，实例数保持 28。这样比较的是三种状态如何处理同一批裁剪坐标，避免相机或模型变化干扰判断。 [Demo.cpp · L89–114](Demo.cpp#L89-L114)
 
 ### 5. 读颜色判断原始区间
 
-负值用暖色，0 到 1 用青色，大于 1 用紫色。片元颜色读取的是顶点传出的原始 z 插值。Clamp 下出现紫色说明几何保留下来，并不表示最后写进深度缓冲的值大于 1。 [Ribbons.frag · L5–7](../assets/shaders/106_ClipVolumes/Ribbons.frag#L5-L7)
+负值用暖色，0 到 1 用青色，大于 1 用紫色。片元颜色读取的是顶点传出的原始 z 插值。Clamp 下出现紫色说明几何保留下来，并不表示最后写进深度缓冲的值大于 1。 [Ribbons.frag · L7–10](../assets/shaders/106_ClipVolumes/Ribbons.frag#L7-L10)
 
 ## 动手验证
 

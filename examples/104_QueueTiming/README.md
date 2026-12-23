@@ -12,47 +12,58 @@ Windows · NVIDIA GeForce RTX 4080 · `Light`
 
 一个计时问题有两种尺度。测量一次计算调度需要在同一 GPU 时钟域取两个时间戳。把 GPU 事件和 Windows 主机事件放到同一时间线上，则要额外校准时钟域。面板同时展示两种信息，前者是一个工作区间，后者是校准采样的不确定度。
 
+**设备准备**　从 `VK_KHR_calibrated_timestamps` 查找能配对的时钟域。做差之前先标明哪些值是 GPU 时间戳，哪些值来自主机计时器。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L18) → [查询和启用特性](Demo.cpp#L21-L42) → [准备资源](Demo.cpp#L44-L118) → [录制命令](Demo.cpp#L120-L134)
+
 ## 实现步骤
 
 ### 1. 检查实际队列族
 
-取得当前图形队列的族编号，在对应的队列族属性上查询全局优先级。记录时间戳的有效位数，若为零则无法在这条队列测量。列出支持的优先级不会修改当前调度级别。 [Demo.cpp · L28–46](Demo.cpp#L28-L46)
+取得当前图形队列的族编号，在对应的队列族属性上查询全局优先级。记录时间戳的有效位数，若为零则无法在这条队列测量。列出支持的优先级不会修改当前调度级别。 [Demo.cpp · L54–85](Demo.cpp#L54-L85)
 
 ### 2. 准备时钟与查询池
 
-确认存在 Windows 的 QPC 时钟域。读取每个设备计数对应多少纳秒的 `timestampPeriod`，为起止值申请两个查询位置。计算管线还设置了禁止访问受保护资源的标志。 [Demo.cpp · L49–63](Demo.cpp#L49-L63)
+确认存在 Windows 的 QPC 时钟域。读取每个设备计数对应多少纳秒的 `timestampPeriod`，为起止值申请两个查询位置。计算管线还设置了禁止访问受保护资源的标志。 [Demo.cpp · L88–116](Demo.cpp#L88-L116)
 
 ### 3. 把计算夹在两个时间戳之间
 
-重置两个槽位，在管线开始阶段记录第一项，执行计算后在结束阶段记录第二项。画面合成与呈现位于测量范围之外。这个区间仍可能受到设备上其他活动的影响。 [Demo.cpp · L68–73](Demo.cpp#L68-L73)
+重置两个槽位，在管线开始阶段记录第一项，执行计算后在结束阶段记录第二项。画面合成与呈现位于测量范围之外。这个区间仍可能受到设备上其他活动的影响。 [Demo.cpp · L122–133](Demo.cpp#L122-L133)
 
 ```cpp
-Canvas(cmd, VK_IMAGE_LAYOUT_GENERAL);
+TransitionCanvas(cmd, VK_IMAGE_LAYOUT_GENERAL);
 auto stamp = MODERN_DEVICE(vkCmdWriteTimestamp2);
-vkCmdResetQueryPool(cmd, pool, 0, 2);
-stamp(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, pool, 0);
-Dispatch(cmd, pipeline, layout, table);
-stamp(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, pool, 1);
+vkCmdResetQueryPool(cmd, m_Pool, 0, 2);
+stamp(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, m_Pool, 0);
+
+vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_Pipeline);
+vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_Layout, 0, 1, &m_Table, 0, nullptr);
+const Push params = Params();
+vkCmdPushConstants(cmd, m_Layout, VK_SHADER_STAGE_ALL, 0, sizeof(params), &params);
+vkCmdDispatch(cmd, (m_Extent.width + 7) / 8, (m_Extent.height + 7) / 8, 1);
+
+stamp(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, m_Pool, 1);
 ```
 
 ### 4. 改变算术负载
 
-迭代数是 `4 << pc.mode`，三档依次执行 4、8、16 轮坐标扰动和余弦累加。所有档位都保留相同的调度范围，所以可以观察增加每像素计算量的影响。 [Main.comp · L18–25](../assets/shaders/104_QueueTiming/Main.comp#L18-L25)
+迭代数是 `4 << pc.mode`，三档依次执行 4、8、16 轮坐标扰动和余弦累加。所有档位都保留相同的调度范围，所以可以观察增加每像素计算量的影响。 [Main.comp · L20–28](../assets/shaders/104_QueueTiming/Main.comp#L20-L28)
 
 ### 5. 换算时间并校准
 
-读取两个 64 位结果后先作差，再只保留该队列支持的有效位，处理计数器回绕。乘以周期得到纳秒，再除以 1000 得到微秒。另一次校准调用同时采样设备和 QPC，返回最大偏差。 [Demo.cpp · L79–87](Demo.cpp#L79-L87)
+读取两个 64 位结果后先作差，再只保留该队列支持的有效位，处理计数器回绕。乘以周期得到纳秒，再除以 1000 得到微秒。另一次校准调用同时采样设备和 QPC，返回最大偏差。 [Demo.cpp · L139–148](Demo.cpp#L139-L148)
 
 ```cpp
-MODERN_CHECK(vkGetQueryPoolResults(m_Device, pool, 0, 2, sizeof(ticks), ticks, sizeof(uint64_t),
-                                  VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
-span = (ticks[1] - ticks[0]) & (UINT64_MAX >> (64-bits));
+MODERN_CHECK(vkGetQueryPoolResults(m_Device, m_Pool, 0, 2, sizeof(ticks), ticks, sizeof(uint64_t),
+    VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
+m_Span = (ticks[1] - ticks[0]) & (UINT64_MAX >> (64 - m_Bits));
 const VkCalibratedTimestampInfoKHR clock[2] = {
-    {VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_KHR,nullptr,VK_TIME_DOMAIN_DEVICE_KHR},
-    {VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_KHR,nullptr,VK_TIME_DOMAIN_QUERY_PERFORMANCE_COUNTER_KHR}};
-MODERN_CHECK(MODERN_DEVICE(vkGetCalibratedTimestampsKHR)(m_Device, 2, clock, ticks, &deviation));
-stats = "GPU " + std::to_string(uint64_t(span*period/1000.)) + " us / deviation " +
-    std::to_string(deviation) + " ns";
+    {VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_KHR, nullptr, VK_TIME_DOMAIN_DEVICE_KHR},
+    {VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_KHR, nullptr,
+        VK_TIME_DOMAIN_QUERY_PERFORMANCE_COUNTER_KHR}};
+MODERN_CHECK(MODERN_DEVICE(vkGetCalibratedTimestampsKHR)(m_Device, 2, clock, ticks, &m_Deviation));
+m_Stats = "GPU " + std::to_string(uint64_t(m_Span * m_Period / 1000.)) + " us / deviation " +
+          std::to_string(m_Deviation) + " ns";
 ```
 
 ## 动手验证

@@ -12,46 +12,56 @@ Windows · NVIDIA GeForce RTX 4080 · `One producer`
 
 多个主机线程同时提交给同一队列，需要明确谁负责保护队列调用。本例创建带内部同步标志的队列，每个线程使用独立的命令缓冲、围栏和事件。CPU 任务结束只能说明提交调用返回，等到围栏完成再查看事件，才能确认 GPU 也执行了对应命令。
 
+**设备准备**　`internallySynchronizedQueues` 允许请求内部同步队列。沿创建和获取队列的两份信息检查标志，再看各线程如何判断自己的提交已经完成。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L18) → [查询和启用特性](Demo.cpp#L21-L48) → [准备资源](Demo.cpp#L50-L131) → [录制命令](Demo.cpp#L133-L183)
+
 ## 实现步骤
 
 ### 1. 创建独立的工作设备
 
-复用物理设备和图形队列族，在新的逻辑设备上请求一条内部同步队列。工作设备承担并发提交实验，原设备继续绘制界面，两边通过主机上的完成计数传递结果。 [Demo.cpp · L32–47](Demo.cpp#L32-L47)
+复用物理设备和图形队列族，在新的逻辑设备上请求一条内部同步队列。工作设备承担并发提交实验，原设备继续绘制界面，两边通过主机上的完成计数传递结果。 [Demo.cpp · L53–68](Demo.cpp#L53-L68)
 
 ### 2. 按相同标志取队列
 
-将创建时的标志与族编号写入查询结构，通过工作设备加载 `vkGetDeviceQueue2`。查询参数与创建信息一致，确保拿到实验使用的那条队列。 [Demo.cpp · L50–54](Demo.cpp#L50-L54)
+将创建时的标志与族编号写入查询结构，通过工作设备加载 `vkGetDeviceQueue2`。查询参数与创建信息一致，确保拿到实验使用的那条队列。 [Demo.cpp · L75–82](Demo.cpp#L75-L82)
 
 ### 3. 提前录好四份命令
 
-先从同一个命令池分配四个命令缓冲，在主线程逐个录制。每份只设置自己的事件，另配一只独立围栏。并发阶段无需多个线程同时修改命令池。 [Demo.cpp · L57–74](Demo.cpp#L57-L74)
+先从同一个命令池分配四个命令缓冲，在主线程逐个录制。每份只设置自己的事件，另配一只独立围栏。并发阶段无需多个线程同时修改命令池。 [Demo.cpp · L85–115](Demo.cpp#L85-L115)
 
 ### 4. 启动提交任务
 
-用 1 左移档位得到 1、2、4 个生产者，重置所需围栏与事件。每个异步任务按值捕获索引，向共享队列提交自己的命令缓冲和围栏。 [Demo.cpp · L83–93](Demo.cpp#L83-L93)
+用 1 左移档位得到 1、2、4 个生产者，重置所需围栏与事件。每个异步任务按值捕获索引，向共享队列提交自己的命令缓冲和围栏。 [Demo.cpp · L135–148](Demo.cpp#L135-L148)
 
 ### 5. 分两次确认完成
 
-先逐个取回异步任务的返回码，再等待本轮所有围栏。最后查询每一个 GPU 事件是否处于置位状态，计数只来自实际完成的事件。 [Demo.cpp · L95–98](Demo.cpp#L95-L98)
+先逐个取回异步任务的返回码，再等待本轮所有围栏。最后查询每一个 GPU 事件是否处于置位状态，计数只来自实际完成的事件。 [Demo.cpp · L150–159](Demo.cpp#L150-L159)
 
 ```cpp
-for (uint32 i=0;i<count;++i) MODERN_CHECK(pending[i].get());
-MODERN_CHECK(vkWaitForFences(worker,count,done,VK_TRUE,2000000000ull));
-completed=0;
-for (uint32 i=0;i<count;++i) completed+=vkGetEventStatus(worker,signals[i])==VK_EVENT_SET;
+for (uint32 i = 0; i < count; ++i)
+{
+    MODERN_CHECK(pending[i].get());
+}
+MODERN_CHECK(vkWaitForFences(m_Worker, count, m_Done, VK_TRUE, 2000000000ull));
+m_Completed = 0;
+for (uint32 i = 0; i < count; ++i)
+{
+    m_Completed += vkGetEventStatus(m_Worker, m_Signals[i]) == VK_EVENT_SET;
+}
 ```
 
 ### 6. 将事件数画成轨道
 
-主机把完成计数放入推送常量。片元着色器按行号与计数的大小关系点亮轨道，条带上的运动由时间驱动。轨道顺序没有记录线程到达顺序。 [Lanes.frag · L16–21](../assets/shaders/134_QueueThreads/Lanes.frag#L16-L21)
+主机把完成计数放入推送常量。片元着色器按行号与计数的大小关系点亮轨道，条带上的运动由时间驱动。轨道顺序没有记录线程到达顺序。 [Lanes.frag · L19–24](../assets/shaders/134_QueueThreads/Lanes.frag#L19-L24)
 
 ```glsl
-vec3 tint=.56+.44*cos(vec3(3.6,1.3,0.)+.8*lane);
-float pulse=fract(q.x-pc.time*(.32+.04*lane));
-float mask=(1.-smoothstep(.26,.28,abs(q.y-.5)))*step(.105,q.x)*step(q.x,.895);
-mask*=.22+.78*step(.09,fract(q.x*28.));
-vec3 band=lane<pc.data.x?tint*(.45+.55*pulse):vec3(.083,.125,.18);
-color=vec4(vec3(.014,.026,.058)+band*mask,1);
+vec3 tint = .56 + .44 * cos(vec3(3.6, 1.3, 0.) + .8 * lane);
+float pulse = fract(q.x - pc.time * (.32 + .04 * lane));
+float mask = (1. - smoothstep(.26, .28, abs(q.y - .5))) * step(.105, q.x) * step(q.x, .895);
+mask *= .22 + .78 * step(.09, fract(q.x * 28.));
+vec3 band = lane < pc.data.x ? tint * (.45 + .55 * pulse) : vec3(.083, .125, .18);
+color = vec4(vec3(.014, .026, .058) + band * mask, 1);
 ```
 
 ## 动手验证

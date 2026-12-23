@@ -27,36 +27,43 @@ python tools/validate_examples.py --only 102 --predecessor --exercise --frames 7
 
 同时出发的相邻射线可能命中完全不同的材质，使后续执行路线分散。命中对象允许先完成遍历，保留将要执行的命中或未命中工作，再向实现提供相似性提示。本例用实例编号模拟四类材质，并给未命中单独留一个编号，便于观察分组依据。
 
+**设备准备**　对照 [101 号](../101_TracePipeline/README.md)的扩展列表，找出 `--predecessor` 切换的是哪一个扩展名。两条路径都会检查 `rayTracingInvocationReorder`，再使用各自的射线生成模块。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L30) → [查询和启用特性](Demo.cpp#L33-L87) → [准备资源](Demo.cpp#L89-L100) → [录制命令](Demo.cpp#L163-L172)
+
 ## 实现步骤
 
 ### 1. 选择扩展分支
 
-先申请 101 号的公共光追能力，按 `--predecessor` 选择 NV 或 EXT 扩展。两条路径都要求调用重排功能。运行前先确认驱动提供所选扩展名。 [Demo.cpp · L13–17](Demo.cpp#L13-L17)
+先申请 101 号的公共光追能力，按 `--predecessor` 选择 NV 或 EXT 扩展。两条路径都要求调用重排功能。运行前先确认驱动提供所选扩展名。 [Demo.cpp · L10–30](Demo.cpp#L10-L30)
 
 ### 2. 只替换射线生成阶段
 
-选择 `Reorder.rgen` 或 `Nvidia.rgen`，继续使用 101 号的天空与晶体着色器。面板显示设备给出的重排提示和接口名称，后续通过画面检查两条路径是否保持语义一致。 [Demo.cpp · L23–30](Demo.cpp#L23-L30)
+选择 `Reorder.rgen` 或 `Nvidia.rgen`，继续使用 101 号的天空与晶体着色器。面板显示设备给出的重排提示和接口名称，后续通过画面检查两条路径是否保持语义一致。 [Demo.cpp · L89–100](Demo.cpp#L89-L100)
 
 ### 3. 将遍历与着色分开
 
-第一档直接执行传统的 `traceRayEXT`。其余档先建立空命中对象，再用相同的起点、方向、范围和可见掩码追踪。此时还没执行对应的材质着色器。 [Reorder.rgen · L23–28](../assets/shaders/102_InvocationReorder/Reorder.rgen#L23-L28)
+第一档直接执行传统的 `traceRayEXT`。其余档先建立空命中对象，再用相同的起点、方向、范围和可见掩码追踪。此时还没执行对应的材质着色器。 [Reorder.rgen · L27–35](../assets/shaders/102_InvocationReorder/Reorder.rgen#L27-L35)
 
 ### 4. 计算三位提示并执行
 
-命中时取实例自定义编号模 4，得到 0 至 3。未命中指定为 4。五种情况需要三位才可区分。提供提示后，显式执行命中对象所指向的着色器，将结果写回原先的载荷。 [Reorder.rgen · L27–32](../assets/shaders/102_InvocationReorder/Reorder.rgen#L27-L32)
+命中时取实例自定义编号模 4，得到 0 至 3。未命中指定为 4。五种情况需要三位才可区分。提供提示后，显式执行命中对象所指向的着色器，将结果写回原先的载荷。 [Reorder.rgen · L34–42](../assets/shaders/102_InvocationReorder/Reorder.rgen#L34-L42)
 
 ```glsl
 hitObjectRecordEmptyEXT(event);
-hitObjectTraceRayEXT(event,scene,gl_RayFlagsOpaqueEXT,255,0,0,0,eye,.001,dir,90.,0);
-uint bin=hitObjectIsHitEXT(event)?uint(hitObjectGetInstanceCustomIndexEXT(event))%4u:4u;
-reorderThreadEXT(event,bin,3);
-hitObjectExecuteShaderEXT(event,0);
-if (pc.mode==2 && bin!=4u) payload.rgb=.54+.44*cos(float(bin)*1.6+vec3(1.,3.,5.));
+hitObjectTraceRayEXT(event, scene, gl_RayFlagsOpaqueEXT, 255, 0, 0, 0, eye, .001, dir, 90., 0);
+uint bin = hitObjectIsHitEXT(event) ? uint(hitObjectGetInstanceCustomIndexEXT(event)) % 4u : 4u;
+reorderThreadEXT(event, bin, 3);
+hitObjectExecuteShaderEXT(event, 0);
+if (pc.mode == 2 && bin != 4u)
+{
+    payload.rgb = .54 + .44 * cos(float(bin) * 1.6 + vec3(1., 3., 5.));
+}
 ```
 
 ### 5. 验证旧接口的等价流程
 
-对照 NV 版本中同样的遍历、分类、提示、执行四步。Material bins 档只为命中的物体覆盖底色，因此天空仍会沿用未命中结果。这里的分组可视化不能直接反映硬件最终调度次序。 [Nvidia.rgen · L27–34](../assets/shaders/102_InvocationReorder/Nvidia.rgen#L27-L34)
+对照 NV 版本中同样的遍历、分类、提示、执行四步。Material bins 档只为命中的物体覆盖底色，因此天空仍会沿用未命中结果。这里的分组可视化不能直接反映硬件最终调度次序。 [Nvidia.rgen · L34–44](../assets/shaders/102_InvocationReorder/Nvidia.rgen#L34-L44)
 
 ## 动手验证
 

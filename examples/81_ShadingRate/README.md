@@ -27,38 +27,48 @@ python tools/validate.py --only 81 --exercise --frames 7 --logs build/validation
 
 粗着色让一次片元着色结果覆盖更大的像素区域。这里保持渲染目标的宽高不变，只调节管线请求的片元覆盖尺寸。用高频同心环和密集辐条作为测试图案，能直接观察采样点变稀之后的细节损失。
 
+**设备准备**　`pipelineFragmentShadingRate` 允许在管线层面指定着色率。先枚举驱动实际提供的尺寸，再读动态命令如何选择粗、细两档。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L17) → [查询和启用特性](Demo.cpp#L20-L47) → [准备资源](Demo.cpp#L49-L83) → [录制命令](Demo.cpp#L85-L122)
+
 ## 实现步骤
 
 ### 1. 选择控制层级
 
-启用管线级片元着色率功能。`coarse` 初始为 1×1，表示还没有找到更大的覆盖区域。示例按绘制切换整块区域的着色率，不需要另外创建着色率图像。 [Demo.cpp · L12–21](Demo.cpp#L12-L21)
+启用管线级片元着色率功能。`m_Coarse` 初始为 1×1，表示还没有找到更大的覆盖区域。示例按绘制切换整块区域的着色率，不需要另外创建着色率图像。 [Demo.cpp · L20–47](Demo.cpp#L20-L47)
 
 ### 2. 查询可用尺寸
 
-先请求数量，再枚举每个 `VkPhysicalDeviceFragmentShadingRateKHR`。只保留支持当前单采样附件的条目，用宽高乘积选面积最大的尺寸。如果只能选到 1×1，就明确报告无法做粗着色对比。 [Demo.cpp · L25–36](Demo.cpp#L25-L36)
+先请求数量，再枚举每个 `VkPhysicalDeviceFragmentShadingRateKHR`。只保留支持当前单采样附件的条目，用宽高乘积选面积最大的尺寸。如果只能选到 1×1，就明确报告无法做粗着色对比。 [Demo.cpp · L51–68](Demo.cpp#L51-L68)
 
 ### 3. 让着色率成为动态状态
 
-管线提前声明 `VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR`。两个组合操作都设为 KEEP，保留本次绘制指定的管线值，避免其他来源改变比较条件。 [Demo.cpp · L37–47](Demo.cpp#L37-L47)
+管线提前声明 `VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR`。两个组合操作都设为 KEEP，保留本次绘制指定的管线值，避免其他来源改变比较条件。 [Demo.cpp · L70–89](Demo.cpp#L70-L89)
 
 ### 4. 在一个画面中对半比较
 
-Compare 模式按窗口宽度分成两个裁剪矩形。左边设为 1×1，右边改用查询结果。视口与全屏三角形都保持不变，所以两边仍处于同一套连续坐标中。 [Demo.cpp · L49–56](Demo.cpp#L49-L56)
+Compare 模式按窗口宽度分成两个裁剪矩形。左边设为 1×1，右边改用查询结果。视口与全屏三角形都保持不变，所以两边仍处于同一套连续坐标中。 [Demo.cpp · L106–119](Demo.cpp#L106-L119)
 
 ```cpp
-VkExtent2D fine{1,1};
-const int parts = mode == 2 ? 2 : 1;
-for (int i = 0; i < parts; ++i) {
-    uint32 x = extent.width * i / parts;
-    VkRect2D clip = {{int(x),0},{extent.width * (i + 1) / parts - x,extent.height}};
+VkExtent2D fine{1, 1};
+const int parts = m_Mode == 2 ? 2 : 1;
+for (int i = 0; i < parts; ++i)
+{
+    uint32 x = m_Extent.width * i / parts;
+    VkRect2D clip = {{int(x), 0}, {m_Extent.width * (i + 1) / parts - x, m_Extent.height}};
     vkCmdSetScissor(cmd, 0, 1, &clip);
-    setRate(cmd, mode == 1 || i == 1 ? &coarse : &fine, ops);
-    Draw(cmd, pipeline, layout);
+    setRate(cmd, m_Mode == 1 || i == 1 ? &m_Coarse : &fine, ops);
+
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline);
+    const Push params = Params();
+    vkCmdPushConstants(cmd, m_Layout, VK_SHADER_STAGE_ALL, 0, sizeof(params), &params);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+}
 ```
 
 ### 5. 构造可观察的高频信号
 
-用半径生成环带，用角度形成辐条。增大 `Amount` 会提高环带的空间频率。粗着色一侧更容易丢失窄条纹，即使最终截图的像素尺寸完全相同。 [Lens.frag · L12–20](../assets/shaders/81_ShadingRate/Lens.frag#L12-L20)
+用半径生成环带，用角度形成辐条。增大 `Amount` 会提高环带的空间频率。粗着色一侧更容易丢失窄条纹，即使最终截图的像素尺寸完全相同。 [Lens.frag · L16–24](../assets/shaders/81_ShadingRate/Lens.frag#L16-L24)
 
 ## 动手验证
 

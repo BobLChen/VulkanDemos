@@ -12,19 +12,23 @@ Windows · NVIDIA GeForce RTX 4080 · `Atlas`
 
 最优平铺图像的物理排列由驱动决定。主机图像拷贝让应用提供线性的像素数组和逻辑区域，由实现完成两种表示之间的转换。这里把数据上传后立即反向复制，先验证字节是否无损，再单独用采样管线展示结果。这样能区分传输错误与显示变换。
 
+**设备准备**　`hostImageCopy` 允许主机直接发起图像复制。还要检查目标格式能否做主机传输，并核对上传和读回时的图像布局。
+
+按执行顺序阅读　[应用版本](Demo.cpp#L9-L16) → [查询和启用特性](Demo.cpp#L19-L48) → [准备资源](Demo.cpp#L50-L137) → [录制命令](Demo.cpp#L139-L164)
+
 ## 实现步骤
 
 ### 1. 查询格式并创建图像
 
-除了 Vulkan 1.4 的 `hostImageCopy`，还要从格式属性里确认 RGBA8 在最优平铺下有主机传输能力。创建图像时同时声明主机传输和采样用途，随后以主机接口将其转入 GENERAL。 [Demo.cpp · L25–38](Demo.cpp#L25-L38)
+除了 Vulkan 1.4 的 `hostImageCopy`，还要从格式属性里确认 RGBA8 在最优平铺下有主机传输能力。创建图像时同时声明主机传输和采样用途，随后以主机接口将其转入 GENERAL。 [Demo.cpp · L52–67](Demo.cpp#L52-L67)
 
 ### 2. 生成容易查错的纹理
 
-256×256 个像素的红通道来自坐标异或，绿通道来自坐标平均。行错位时图案就会明显改变。把数组地址、颜色子资源及完整范围写入拷贝结构，调用 `vkCopyMemoryToImage`。 [Demo.cpp · L39–53](Demo.cpp#L39-L53)
+256×256 个像素的红通道来自坐标异或，绿通道来自坐标平均。行错位时图案就会明显改变。把数组地址、颜色子资源及完整范围写入拷贝结构，调用 `vkCopyMemoryToImage`。 [Demo.cpp · L68–86](Demo.cpp#L68-L86)
 
 ### 3. 反向读回
 
-使用相同层、范围和布局，把图像拷到独立的 `dst` 数组。`src == dst` 核对所有像素，共 256 × 256 × 4 = 262144 字节。最终的 `CheckResult` 直接检查该比较结果。 [Demo.cpp · L54–64](Demo.cpp#L54-L64)
+使用相同层、范围和布局，把图像拷到独立的 `dst` 数组。`src == dst` 核对所有像素，共 256 × 256 × 4 = 262144 字节。最终的 `CheckResult` 直接检查该比较结果。 [Demo.cpp · L87–97](Demo.cpp#L87-L97)
 
 ```cpp
 VkImageToMemoryCopy read{VK_STRUCTURE_TYPE_IMAGE_TO_MEMORY_COPY};
@@ -37,20 +41,20 @@ download.srcImageLayout = VK_IMAGE_LAYOUT_GENERAL;
 download.regionCount = 1;
 download.pRegions = &read;
 MODERN_CHECK(MODERN_DEVICE(vkCopyImageToMemory)(m_Device, &download));
-exact = src == dst;
+m_Exact = src == dst;
 ```
 
 ### 4. 切换到只读采样布局
 
-主机拷贝结束后更新布局，再用 `vkGetImageSubresourceLayout2` 配合主机拷贝尺寸结构查询子资源。该查询值和设备内存分配总量有不同用途，不能混用。 [Demo.cpp · L65–73](Demo.cpp#L65-L73)
+主机拷贝结束后更新布局，再用 `vkGetImageSubresourceLayout2` 配合主机拷贝尺寸结构查询子资源。该查询值和设备内存分配总量有不同用途，不能混用。 [Demo.cpp · L98–106](Demo.cpp#L98-L106)
 
 ### 5. 区分图像拷贝和缓冲映射
 
-`vkMapMemory2` 映射的是另一个 16 字节常量缓冲。写入四个增益分量后解除映射。图像与常量分别占用绑定 0 和 1，后续绘制不必每帧重复上传。 [Demo.cpp · L74–89](Demo.cpp#L74-L89)
+`vkMapMemory2` 映射的是另一个 16 字节常量缓冲。写入四个增益分量后解除映射。图像与常量分别占用绑定 0 和 1，后续绘制不必每帧重复上传。 [Demo.cpp · L107–125](Demo.cpp#L107-L125)
 
 ### 6. 对照三种采样坐标
 
-首档读取原坐标。万花筒模式按扇区折叠极角，再按滑块调整半径。放大档把坐标压缩到原范围的 13% 并移动中心。三种结果都乘以同一组增益。 [Host.frag · L14–21](../assets/shaders/86_HostImageCopy/Host.frag#L14-L21)
+首档读取原坐标。万花筒模式按扇区折叠极角，再按滑块调整半径。放大档把坐标压缩到原范围的 13% 并移动中心。三种结果都乘以同一组增益。 [Host.frag · L21–32](../assets/shaders/86_HostImageCopy/Host.frag#L21-L32)
 
 ## 动手验证
 

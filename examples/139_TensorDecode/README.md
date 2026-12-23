@@ -12,50 +12,60 @@ Windows · NVIDIA GeForce RTX 4080 · `Decode pairs`
 
 延续 115 号的矩阵乘法，把左矩阵固定为单位矩阵，便能把乘积与右矩阵直接比较。不同点在装载和后处理。逻辑上相邻的两列共用一个 32 位存储块，载入时由回调解出半精度值。乘加后还可以直接对协作矩阵做按行求和或按坐标修改。
 
+**设备准备**　以 [115 号](../115_CooperativeMatrix/README.md)的 `cooperativeMatrix` 为起点，沿 `cooperativeMatrixTensorAddressing`、`cooperativeMatrixBlockLoads` 和 `cooperativeMatrixDecodeVector` 追踪一个压缩块如何变成矩阵元素。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L9-L20) → [查询和启用特性](Demo.cpp#L23-L123) → [准备资源](Demo.cpp#L131-L188) → [录制命令](Demo.cpp#L190-L221)
+
 ## 实现步骤
 
 ### 1. 请求张量操作能力
 
-在协作矩阵之外，明确申请灵活尺寸、张量寻址、块加载、归约、逐元素操作与向量解码。构建时仍要核对 32 线程子组下的形状和输入输出类型。 [Demo.cpp · L23–32](Demo.cpp#L23-L32)
+在协作矩阵之外，明确申请灵活尺寸、张量寻址、块加载、归约、逐元素操作与向量解码。构建时仍要核对 32 线程子组下的形状和输入输出类型。 [Demo.cpp · L103–122](Demo.cpp#L103-L122)
 
 ### 2. 构造可预测输入
 
-按行写入单位矩阵 A 的 256 个半精度数。着色器将同一段数据解释成 128 个无符号整数。右矩阵 B 保持原来的半精度数组，内容是圆环和中心矩形。 [Demo.cpp · L82–88](Demo.cpp#L82-L88)
+按行写入单位矩阵 A 的 256 个半精度数。着色器将同一段数据解释成 128 个无符号整数。右矩阵 B 保持原来的半精度数组，内容是圆环和中心矩形。 [Demo.cpp · L193–202](Demo.cpp#L193-L202)
 
 ### 3. 提供两种解码入口
 
-每个块含一个 32 位字。标量回调解包后用块内列编号挑出一个分量，向量回调一次返回两个分量。两种读取粒度必须对同一块给出一致的元素顺序。 [Multiply.comp · L13–19](../assets/shaders/139_TensorDecode/Multiply.comp#L13-L19)
+每个块含一个 32 位字。标量回调解包后用块内列编号挑出一个分量，向量回调一次返回两个分量。两种读取粒度必须对同一块给出一致的元素顺序。 [Multiply.comp · L18–30](../assets/shaders/139_TensorDecode/Multiply.comp#L18-L30)
 
 ```glsl
-layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer Pair { uint bits; };
-float16_t scalar(const in Pair block,const in uint cell[2],const in uint lane[2]) {
+layout (buffer_reference, std430, buffer_reference_align = 4) readonly buffer Pair
+{
+    uint bits;
+};
+float16_t scalar(const in Pair block, const in uint cell[2], const in uint lane[2])
+{
     return float16_t(unpackHalf2x16(block.bits)[lane[1]]);
 }
-f16vec2 pair(const in Pair block,const in uint cell[2],const in uint lane[2]) {
+
+f16vec2 pair(const in Pair block, const in uint cell[2], const in uint lane[2])
+{
     return f16vec2(unpackHalf2x16(block.bits));
 }
 ```
 
 ### 4. 告诉装载器如何展开块
 
-先创建二维张量布局，再指定块高为 1、宽为 2，逻辑尺寸仍为 16×16。对 A 使用带回调的张量装载，对 B 使用普通行主序装载，最后执行乘加。 [Multiply.comp · L34–39](../assets/shaders/139_TensorDecode/Multiply.comp#L34-L39)
+先创建二维张量布局，再指定块高为 1、宽为 2，逻辑尺寸仍为 16×16。对 A 使用带回调的张量装载，对 B 使用普通行主序装载，最后执行乘加。 [Multiply.comp · L56–61](../assets/shaders/139_TensorDecode/Multiply.comp#L56-L61)
 
 ```glsl
-tensorLayoutNV<2> tile=createTensorLayoutNV(2);
-tile=setTensorLayoutBlockSizeNV(tile,1,2);
-tile=setTensorLayoutDimensionNV(tile,16,16);
-coopMatLoadTensorNV(A,packed,0,tile,scalar,pair);
-coopMatLoad(B,b,0,16,gl_CooperativeMatrixLayoutRowMajor);
-C=coopMatMulAdd(A,B,C);
+tensorLayoutNV<2> tile = createTensorLayoutNV(2);
+tile = setTensorLayoutBlockSizeNV(tile, 1, 2);
+tile = setTensorLayoutDimensionNV(tile, 16, 16);
+coopMatLoadTensorNV(A, packed, 0, tile, scalar, pair);
+coopMatLoad(B, b, 0, 16, gl_CooperativeMatrixLayoutRowMajor);
+C = coopMatMulAdd(A, B, C);
 ```
 
 ### 5. 在存储前改变结果
 
-行归约档把同一行各列相加并把结果铺满这一行。对角线档在行列相等时把原值翻倍，零仍为零。三档最终都按行主序存到同一位置。 [Multiply.comp · L40–42](../assets/shaders/139_TensorDecode/Multiply.comp#L40-L42)
+行归约档把同一行各列相加并把结果铺满这一行。对角线档在行列相等时把原值翻倍，零仍为零。三档最终都按行主序存到同一位置。 [Multiply.comp · L62–70](../assets/shaders/139_TensorDecode/Multiply.comp#L62-L70)
 
 ### 6. 用简化公式复核
 
-因为 A 是单位矩阵，CPU 只需检查 B 的原值、当前行非零数或放大后的对角值。遍历全部 256 项。显示着色器还会按模式归一化，直接以回读值判定更可靠。 [Demo.cpp · L97–111](Demo.cpp#L97-L111)
+因为 A 是单位矩阵，CPU 只需检查 B 的原值、当前行非零数或放大后的对角值。遍历全部 256 项。显示着色器还会按模式归一化，直接以回读值判定更可靠。 [Demo.cpp · L223–253](Demo.cpp#L223-L253)
 
 ## 动手验证
 

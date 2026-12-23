@@ -12,15 +12,19 @@ Windows · NVIDIA GeForce RTX 4080 · `Ramp`
 
 Vulkan 可以把设备地址作为参数交给内嵌 PTX 计算入口，再由图形管线读取同一块存储。用一个简单的模 256 整数映射，可以逐项核对调用编号、参数宽度、结果地址和导入路径。第三档还检查驱动本次返回的模块缓存能否被另一套接口接受。
 
+**设备准备**　`bufferDeviceAddress` 让内核能够接收目标地址。再对照 `VK_NVX_binary_import` 和 `VK_NV_cuda_kernel_launch` 的模块与函数创建过程，核对传入的参数宽度。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L11-L20) → [查询和启用特性](Demo.cpp#L23-L58) → [准备资源](Demo.cpp#L60-L147) → [录制命令](Demo.cpp#L154-L208)
+
 ## 实现步骤
 
 ### 1. 确认模块与地址能力
 
-请求缓冲设备地址、二进制导入和 CUDA 内核调度能力。这个目标在包含头文件前单独打开试行扩展声明，编译期声明和运行时功能都要具备。 [Demo.cpp · L13–18](Demo.cpp#L13-L18)
+请求缓冲设备地址、二进制导入和 CUDA 内核调度能力。这个目标在包含头文件前单独打开试行扩展声明，编译期声明和运行时功能都要具备。 [Demo.cpp · L23–58](Demo.cpp#L23-L58)
 
 ### 2. 按线程编号写出结果
 
-内核加载 64 位目标地址和 32 位乘数，取局部线程 x 编号 i，计算 `i × multiplier + 7` 的低八位。每项占 4 字节，因此把 i 乘以 4 后加到目标地址上。 [Demo.cpp · L42–49](Demo.cpp#L42-L49)
+内核加载 64 位目标地址和 32 位乘数，取局部线程 x 编号 i，计算 `i × multiplier + 7` 的低八位。每项占 4 字节，因此把 i 乘以 4 后加到目标地址上。 [Demo.cpp · L71–78](Demo.cpp#L71-L78)
 
 ```cpp
 ld.param.u64 %p1, [dst];
@@ -35,28 +39,34 @@ st.global.u32 [%p3], %r4;
 
 ### 3. 由源码得到入口和缓存
 
-将 PTX 数据及其大小交给模块创建接口，再按名称 `paint` 创建函数。缓存查询先取字节数，只有非零时才分配对应大小的数组取回内容。 [Demo.cpp · L53–67](Demo.cpp#L53-L67)
+将 PTX 数据及其大小交给模块创建接口，再按名称 `paint` 创建函数。缓存查询先取字节数，只有非零时才分配对应大小的数组取回内容。 [Demo.cpp · L82–106](Demo.cpp#L82-L106)
 
 ### 4. 有条件地导入二进制
 
-先检查长度、ELF 文件头和机器字段，符合本例条件才用 NVX 接口创建模块和同名函数。只处理当前进程内从当前设备取得的数据。没有匹配缓存时保留 PTX 入口。 [Demo.cpp · L69–81](Demo.cpp#L69-L81)
+先检查长度、ELF 文件头和机器字段，符合本例条件才用 NVX 接口创建模块和同名函数。只处理当前进程内从当前设备取得的数据。没有匹配缓存时保留 PTX 入口。 [Demo.cpp · L109–129](Demo.cpp#L109-L129)
 
 ### 5. 传递同一套调用参数
 
-将 1024 字节输出区预填为全 1 位型。参数数组依次指向设备地址变量和乘数变量。两种命令都只启动一个含 256 个线程的块，只有第三档且导入成功时才调用 NVX。 [Demo.cpp · L92–117](Demo.cpp#L92-L117)
+将 1024 字节输出区预填为全 1 位型。参数数组依次指向设备地址变量和乘数变量。两种命令都只启动一个含 256 个线程的块，只有第三档且导入成功时才调用 NVX。 [Demo.cpp · L149–181](Demo.cpp#L149-L181)
 
 ### 6. 将输出排成方格
 
-写入完成后，经屏障让片元阶段和主机读取结果。画面按 16×16 排列，用行号乘 16 加列号取得一项，除以 255 后再调色。颜色还会随时间轻微移动。 [Values.frag · L14–18](../assets/shaders/152_CudaLaunch/Values.frag#L14-L18)
+写入完成后，经屏障让片元阶段和主机读取结果。画面按 16×16 排列，用行号乘 16 加列号取得一项，除以 255 后再调色。颜色还会随时间轻微移动。 [Values.frag · L21–25](../assets/shaders/152_CudaLaunch/Values.frag#L21-L25)
 
 ### 7. 逐项核验实际路径
 
-读取全部 256 个整数，按当前乘数独立计算期望值。显示的 PTX、NVX 或回退标签取决于实际分支，最后的字节数表示这次取回的模块缓存大小。 [Demo.cpp · L128–130](Demo.cpp#L128-L130)
+读取全部 256 个整数，按当前乘数独立计算期望值。显示的 PTX、NVX 或回退标签取决于实际分支，最后的字节数表示这次取回的模块缓存大小。 [Demo.cpp · L212–220](Demo.cpp#L212-L220)
 
 ```cpp
-for (uint32 i=0;i<256;++i) if (static_cast<uint32*>(output->mapped)[i]!=((i*Multiplier()+7)&255))
-    throw std::runtime_error("PTX output mismatch");
-stats=(mode==2?(imported?"NVX":"PTX fallback"):"PTX")+std::string(" / 256 match / ")+std::to_string(bytes)+" B";
+for (uint32 i = 0; i < 256; ++i)
+{
+    if (static_cast<uint32*>(m_Output->mapped)[i] != ((i * Multiplier() + 7) & 255))
+    {
+        throw std::runtime_error("PTX output mismatch");
+    }
+}
+m_Stats = (m_Mode == 2 ? (m_Imported ? "NVX" : "PTX fallback") : "PTX") + std::string(" / 256 match / ") +
+          std::to_string(m_Bytes) + " B";
 ```
 
 ## 动手验证

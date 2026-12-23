@@ -27,44 +27,52 @@ python tools/validate.py --only 100 --exercise --frames 7 --logs build/validatio
 
 在普通计算着色器内发起射线查询，可以沿用原来的计算管线与控制流。底层加速结构（BLAS）保存一颗晶体的几何，顶层结构（TLAS）保存 19 份变换及实例编号。主查询要找最近的交点，地面阴影则只需判断通向光源的路径是否被遮挡。
 
+**设备准备**　沿用 [75 号](../75_BufferDeviceAddress/README.md)的 `bufferDeviceAddress`。先用 `accelerationStructure` 构建几何与实例的层次，再用 `rayQuery` 在计算着色器中发起查询。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L11-L21) → [查询和启用特性](Demo.cpp#L24-L60) → [准备资源](Demo.cpp#L65-L77) → [录制命令](Demo.cpp#L198-L207)
+
 ## 实现步骤
 
 ### 1. 开启查询路径
 
-`RequireScene` 准备加速结构和设备地址功能，示例再申请 `rayQuery`。场景描述符只需暴露给计算阶段。绑定 0 为输出存储图，绑定 1 为顶层加速结构。 [Demo.cpp · L13–31](Demo.cpp#L13-L31)
+在 [构造函数](Demo.cpp#L11-L21) 中登记延迟主机操作、加速结构和光线查询三个扩展。在 `EnableDeviceFeatures` 中把设备地址、加速结构和光线查询的支持结构串起来，逐项检查后再填写请求链。 [Demo.cpp · L24–60](Demo.cpp#L24-L60)
+
+场景建好后，查看 [描述符写入](Demo.cpp#L179-L194)。计算阶段从绑定 1 读取顶层加速结构，查询结果写到绑定 0 的存储图。
 
 ### 2. 只建一次晶体几何
 
-沿环形取 12 条边，每条边分别连接上下两个尖顶，得到 24 个不透明三角形。将顶点地址和步幅填入几何描述，构建底层结构后查询其设备地址。 [Rays.h · L82–106](../common/modern/Rays.h#L82-L106)
+在本例的 `CreateScene` 中沿环形取 12 条边，每条边分别连接上下两个尖顶，得到 24 个不透明三角形。将顶点地址和步幅填入几何描述，构建底层结构后查询其设备地址。 [Demo.cpp · L138–163](Demo.cpp#L138-L163)
 
 ### 3. 理解构建过程
 
-先用图元数量查询结构本体和临时空间的尺寸。为本体创建句柄，将临时地址按设备要求对齐，再用 `vkCmdBuildAccelerationStructuresKHR` 记录构建。后续读取之前要建立构建写入的可见性。 [Rays.h · L30–66](../common/modern/Rays.h#L30-L66)
+先用图元数量查询结构本体和临时空间的尺寸。为本体创建句柄，将临时地址按设备要求对齐，再用 `vkCmdBuildAccelerationStructuresKHR` 记录构建。后续读取之前要建立构建写入的可见性。 [Demo.cpp · L79–126](Demo.cpp#L79-L126)
 
 ### 4. 放置多个实例
 
-每个实例引用同一份 BLAS 地址，但有自己的变换与 `instanceCustomIndex`。将实例数组作为顶层构建输入，再通过加速结构的专用描述符写入方式把 TLAS 暴露给着色器。 [Rays.h · L107–128](../common/modern/Rays.h#L107-L128)
+每个实例引用同一份 BLAS 地址，但有自己的变换与 `instanceCustomIndex`。[BuildTopLevel](Demo.cpp#L128-L136) 将实例数组作为顶层构建输入，再通过加速结构的专用描述符写入方式把 TLAS 暴露给着色器。 [Demo.cpp · L164–195](Demo.cpp#L164-L195)
 
 ### 5. 先求主光线
 
-由像素坐标和相机基向量得到方向。如果射线朝下，先解析求出地面距离作为搜索上界。查询循环推进到结束后读取已提交的三角形交点，从而排除地面背后的几何。 [Crystals.comp · L25–30](../assets/shaders/100_RayQueries/Crystals.comp#L25-L30)
+由像素坐标和相机基向量得到方向。如果射线朝下，先解析求出地面距离作为搜索上界。查询循环推进到结束后读取已提交的三角形交点，从而排除地面背后的几何。 [Crystals.comp · L32–39](../assets/shaders/100_RayQueries/Crystals.comp#L32-L39)
 
 ```glsl
-bool floorHit=dir.y<-.0001;
-float farT=floorHit ? -eye.y/dir.y : 90.;
+bool floorHit = dir.y < -.0001;
+float farT = floorHit ? -eye.y / dir.y : 90.;
 rayQueryEXT q;
-rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT,255,eye,.001,dir,farT);
-while (rayQueryProceedEXT(q)) {}
-bool hit=rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionTriangleEXT;
+rayQueryInitializeEXT(q, scene, gl_RayFlagsOpaqueEXT, 255, eye, .001, dir, farT);
+while (rayQueryProceedEXT(q))
+{
+}
+bool hit = rayQueryGetIntersectionTypeEXT(q, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
 ```
 
 ### 6. 解释命中的晶面
 
-用实例自定义编号选择底色，用图元编号除以二得到所在的环边，最低位区分上下两面。这里利用已知双锥体的生成规则恢复近似法线，不需要单独读取法线缓冲。 [Crystals.comp · L32–41](../assets/shaders/100_RayQueries/Crystals.comp#L32-L41)
+用实例自定义编号选择底色，用图元编号除以二得到所在的环边，最低位区分上下两面。这里利用已知双锥体的生成规则恢复近似法线，不需要单独读取法线缓冲。 [Crystals.comp · L41–56](../assets/shaders/100_RayQueries/Crystals.comp#L41-L56)
 
 ### 7. 再做遮挡测试
 
-只有主射线未命中晶体并且到达地面时，才从地面向光源发出第二条射线。设置非零起始距离和首个命中即终止的标志，无遮挡时使用完整地板亮度。 [Crystals.comp · L43–51](../assets/shaders/100_RayQueries/Crystals.comp#L43-L51)
+只有主射线未命中晶体并且到达地面时，才从地面向光源发出第二条射线。设置非零起始距离和首个命中即终止的标志，无遮挡时使用完整地板亮度。 [Crystals.comp · L61–75](../assets/shaders/100_RayQueries/Crystals.comp#L61-L75)
 
 ## 动手验证
 

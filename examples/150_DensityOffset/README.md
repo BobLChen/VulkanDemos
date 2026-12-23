@@ -39,56 +39,64 @@ python tools/validate.py --only 150 --exercise --frames 9 --logs build/validatio
 
 密度图在比画布更粗的网格上描述期望片元密度。将这张图沿横轴偏移，可以在保持几何和纹理坐标不动的情况下移动精细区域。手机用着色器读出实际片元覆盖大小，再用颜色编码。桌面参考图按公式划分区域，适合帮助理解偏移方向。
 
+**设备准备**　手机端先启用 `fragmentDensityMap`，再用 `fragmentDensityMapOffset` 移动高精度区域。Windows 展示参照结果，比较偏移时要先确认当前平台。
+
+按执行顺序阅读　[版本与扩展](Demo.cpp#L10-L21) → [查询和启用特性](Demo.cpp#L24-L76) → [准备资源](Demo.cpp#L223-L239) → [录制命令](Demo.cpp#L241-L314)
+
 ## 实现步骤
 
 ### 1. 计算网格与边缘余量
 
-分别查询密度纹素尺寸和偏移粒度。用向上取整把画布尺寸换成密度图格数。将偏移步长限制为设备粒度的整数倍，再把这个像素距离换成两侧各自需要预留的格数。 [Demo.cpp · L39–49](Demo.cpp#L39-L49)
+分别查询密度纹素尺寸和偏移粒度。用向上取整把画布尺寸换成密度图格数。将偏移步长限制为设备粒度的整数倍，再把这个像素距离换成两侧各自需要预留的格数。 [Demo.cpp · L82–96](Demo.cpp#L82-L96)
 
 ### 2. 写入两通道密度
 
-根据到中心的加权距离，将密度分为 255、128 和 64 三档。两个通道写入相同的值。水平坐标以扩宽后的图像中心为原点，但用原可见宽度归一化，保持区域尺度。 [Demo.cpp · L50–56](Demo.cpp#L50-L56)
+根据到中心的加权距离，将密度分为 255、128 和 64 三档。两个通道写入相同的值。水平坐标以扩宽后的图像中心为原点，但用原可见宽度归一化，保持区域尺度。 [Demo.cpp · L97–107](Demo.cpp#L97-L107)
 
 ```cpp
-std::vector<uint8> values(width*h*2);
-for (uint32 y=0;y<h;++y) for (uint32 x=0;x<width;++x) {
-    float u=(float(x)+.5f-float(width)*.5f)/w,v=(float(y)+.5f)/h-.5f;
-    float r=u*u+v*v*.32f;
-    uint8 rate=r<.02f?255:r<.058f?128:64;
-    values[(y*width+x)*2]=values[(y*width+x)*2+1]=rate;
+std::vector<uint8> values(width * h * 2);
+for (uint32 y = 0; y < h; ++y)
+{
+    for (uint32 x = 0; x < width; ++x)
+    {
+        float u = (float(x) + .5f - float(width) * .5f) / w, v = (float(y) + .5f) / h - .5f;
+        float pipelineState = u * u + v * v * .32f;
+        uint8 rate = pipelineState < .02f ? 255 : pipelineState < .058f ? 128 : 64;
+        values[(y * width + x) * 2] = values[(y * width + x) * 2 + 1] = rate;
+    }
 }
 ```
 
 ### 3. 上传并创建子采样目标
 
-将允许偏移的 R8G8 图像作为密度图，复制初始值并转到专用布局。接着建立画布尺寸的 RGBA8 颜色图，附加子采样创建标志，供第一遍写入和第二遍采样。 [Demo.cpp · L58–83](Demo.cpp#L58-L83)
+将允许偏移的 R8G8 图像作为密度图，复制初始值并转到专用布局。接着建立画布尺寸的 RGBA8 颜色图，附加子采样创建标志，供第一遍写入和第二遍采样。 [Demo.cpp · L109–137](Demo.cpp#L109-L137)
 
 ### 4. 组织两个附件
 
-颜色图位于附件 0，需要存储结果。密度图位于附件 1，需要加载已上传的数据。用扩展结构指出密度附件的索引和布局，帧缓冲按相同顺序传入两个视图。 [Demo.cpp · L85–120](Demo.cpp#L85-L120)
+颜色图位于附件 0，需要存储结果。密度图位于附件 1，需要加载已上传的数据。用扩展结构指出密度附件的索引和布局，帧缓冲按相同顺序传入两个视图。 [Demo.cpp · L139–181](Demo.cpp#L139-L181)
 
 ### 5. 建立显示通道
 
-第一遍管线匹配刚创建的渲染通道。第二遍使用带子采样标志的线性采样器，将它作为不可变采样器放入绑定，读取子采样颜色图并输出到普通画布。 [Demo.cpp · L123–135](Demo.cpp#L123-L135)
+第一遍管线匹配刚创建的渲染通道。第二遍使用带子采样标志的线性采样器，将它作为不可变采样器放入绑定，读取子采样颜色图并输出到普通画布。 [Demo.cpp · L188–218](Demo.cpp#L188-L218)
 
 ### 6. 提交偏移量
 
-选择零、负步长或正步长作为横向偏移。第一遍绘制后，把一个偏移向量通过子通道结束结构传给 `vkCmdEndRenderPass2`。随后将颜色图转成只读布局，并执行第二遍绘制。 [Demo.cpp · L153–171](Demo.cpp#L153-L171)
+选择零、负步长或正步长作为横向偏移。第一遍绘制后，把一个偏移向量通过子通道结束结构传给 `vkCmdEndRenderPass2`。随后将颜色图转成只读布局，并执行第二遍绘制。 [Demo.cpp · L244–288](Demo.cpp#L244-L288)
 
 ### 7. 把实际覆盖范围画出来
 
-将 `gl_FragSizeEXT` 的横纵分量相乘。覆盖一个像素用绿色，至多四个像素用蓝色，更大用橙色。叠加高频环纹，让同一位置的细节变化更容易辨认。 [Rate.frag · L14–17](../assets/shaders/150_DensityOffset/Rate.frag#L14-L17)
+将 `gl_FragSizeEXT` 的横纵分量相乘。覆盖一个像素用绿色，至多四个像素用蓝色，更大用橙色。叠加高频环纹，让同一位置的细节变化更容易辨认。 [Rate.frag · L17–20](../assets/shaders/150_DensityOffset/Rate.frag#L17-L20)
 
 ```glsl
-float rate=float(gl_FragSizeEXT.x*gl_FragSizeEXT.y);
-vec3 ink=rate<=1.?vec3(.14,.88,.66):rate<=4.?vec3(.21,.49,.94):vec3(.89,.43,.13);
-float wave=cos(length(uv-.5)*950.-pc.time*3.);
-color=vec4(ink*(.68+.31*wave),1);
+float rate = float(gl_FragSizeEXT.x * gl_FragSizeEXT.y);
+vec3 ink = rate <= 1. ? vec3(.14, .88, .66) : rate <= 4. ? vec3(.21, .49, .94) : vec3(.89, .43, .13);
+float wave = cos(length(uv - .5) * 950. - pc.time * 3.);
+color = vec4(ink * (.68 + .31 * wave), 1);
 ```
 
 ### 8. 识别桌面参考图
 
-桌面直接在归一化横坐标上加减 0.19，再按距离着色。这个分支不会读取手机的实际片元尺寸，截图中的分区也无需逐像素一致。 [Reference.frag · L13–17](../assets/shaders/150_DensityOffset/Reference.frag#L13-L17)
+桌面直接在归一化横坐标上加减 0.19，再按距离着色。这个分支不会读取手机的实际片元尺寸，截图中的分区也无需逐像素一致。 [Reference.frag · L16–20](../assets/shaders/150_DensityOffset/Reference.frag#L16-L20)
 
 ## 动手验证
 
