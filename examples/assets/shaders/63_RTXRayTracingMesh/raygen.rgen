@@ -16,8 +16,7 @@ layout(location = 0) rayPayloadNV vec3 hitValue;
 
 void main() 
 {
-	vec2 uv = vec2(gl_LaunchIDNV.xy) / vec2(gl_LaunchSizeNV.xy); // int to float
-	vec2 clip = uv * 2.0 - 1.0;
+	vec2 uv = (vec2(gl_LaunchIDNV.xy) + 0.5) / vec2(gl_LaunchSizeNV.xy);
 	vec3 pos = cameraParam.pos.xyz;
 	vec3 ray = vec3(uv.x * 2.0 - 1.0, -(uv.y * 2.0 - 1.0), 1.0); // flip Y
 	// clip to view space
@@ -41,5 +40,5 @@ void main()
     //                int payload);
 	traceNV(topLevelAS, gl_RayFlagsOpaqueNV, 0xFF, 0, 0, 0, pos, cameraParam.lens.z, ray, cameraParam.lens.w, 0);
 
-	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(hitValue, 0.0));
+	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(hitValue, 1.0));
 }

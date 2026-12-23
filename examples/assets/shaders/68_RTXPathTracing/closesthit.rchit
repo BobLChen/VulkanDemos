@@ -1,7 +1,7 @@
 #version 460
 
 #extension GL_NV_ray_tracing : require
-#extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_EXT_nonuniform_qualifier : require
 #extension GL_GOOGLE_include_directive : require
 
 #include "lib/Common.glsl"
@@ -55,7 +55,7 @@ layout(std430, binding = 3, set = 1) buffer ObjectInstances
 
 layout(binding = 4, set = 1) uniform sampler2D textures[];
 
-hitAttributeNV vec3 attribs;
+hitAttributeNV vec2 attribs;
 
 vec2 Blerp(vec2 b, vec2 p1, vec2 p2, vec2 p3)
 {
@@ -71,12 +71,12 @@ Triangle FetchTriangle(uint geometryIndex, uint faceIndex)
 {
     ivec4 object = objects.datas[geometryIndex];
 
-    Face face = indices[object.y].datas[faceIndex];
+    Face face = indices[nonuniformEXT(object.y)].datas[faceIndex];
 
     Triangle result;
-    result.v0 = vertices[object.y].datas[face.indices[0]];
-    result.v1 = vertices[object.y].datas[face.indices[1]];
-    result.v2 = vertices[object.y].datas[face.indices[2]];
+    result.v0 = vertices[nonuniformEXT(object.y)].datas[face.indices[0]];
+    result.v1 = vertices[nonuniformEXT(object.y)].datas[face.indices[1]];
+    result.v2 = vertices[nonuniformEXT(object.y)].datas[face.indices[2]];
 
     return result;
 }
@@ -88,7 +88,7 @@ vec3 FetchNormal(Triangle triangle, vec2 b)
     vec3 normal2 = vec3(triangle.v2.vertices[5], triangle.v2.vertices[6], triangle.v2.vertices[7]);
     vec3 normal = Blerp(b, normal0, normal1, normal2);
 
-    return gl_ObjectToWorldNV * vec4(normal, 0.0);
+    return normalize(transpose(mat3(gl_WorldToObjectNV)) * normal);
 }
 
 vec2 FetchUV(Triangle triangle, vec2 b)
@@ -122,7 +122,7 @@ void main()
 
     vec3 albedo = vec3(0, 0, 0);
     if (material.textureIDs.x >= 0) {
-        albedo = GammaToLinearSpace(texture(textures[material.textureIDs.x], uv).xyz);
+        albedo = GammaToLinearSpace(textureLod(textures[nonuniformEXT(material.textureIDs.x)], uv, 0.0).xyz);
     }
     else {
         albedo = material.albedo.xyz;
@@ -130,12 +130,12 @@ void main()
 
     float roughness = material.params.x;
     if (material.textureIDs.y >= 0) {
-        roughness = texture(textures[material.textureIDs.y], uv).x;
+        roughness = textureLod(textures[nonuniformEXT(material.textureIDs.y)], uv, 0.0).x;
     }
 
     float metallic  = material.params.y;
     if (material.textureIDs.z >= 0) {
-        roughness = texture(textures[material.textureIDs.z], uv).x;
+        metallic = textureLod(textures[nonuniformEXT(material.textureIDs.z)], uv, 0.0).x;
     }
 
     float specular = 0.5;

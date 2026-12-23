@@ -119,7 +119,12 @@ float ComputeAttenuationFalloff(float distance, float attenuation)
 
 bool SampleLightSelection(RayDesc ray, RayPayloadInfo payLoad, float randSample, inout int outLightId, inout float outLightSelectionPdf)
 {
-	outLightId = int(randSample * globalParam.lightInfo.x);
+	int lightCount = int(globalParam.lightInfo.x);
+	if (lightCount <= 0) {
+		outLightSelectionPdf = 0.0;
+		return false;
+	}
+	outLightId = clamp(int(randSample * lightCount), 0, lightCount - 1);
 	outLightSelectionPdf = 1.0 / globalParam.lightInfo.x;
 	return true;
 }
@@ -132,7 +137,7 @@ void PdfLightSelection(RayDesc ray, RayPayloadInfo payload, int lightId, inout f
 
 void PdfLight(RayDesc ray, RayPayloadInfo payload, int lightId, vec3 lightUV, inout float outPdf)
 {
-	float lightSelectionPdf = 1.0 / globalParam.lightInfo.x;
+	float lightSelectionPdf = 0.0;
 	PdfLightSelection(ray, payload, lightId, lightSelectionPdf);
 
 	float lightPdf = 0.0;

@@ -165,7 +165,9 @@ public:
 
         ZeroVulkanStruct(m_IndexingFeatures, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES);
         m_IndexingFeatures.pNext = nullptr;
-        m_IndexingFeatures.runtimeDescriptorArray = true;
+        m_IndexingFeatures.runtimeDescriptorArray = VK_TRUE;
+        m_IndexingFeatures.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+        m_IndexingFeatures.shaderStorageBufferArrayNonUniformIndexing = VK_TRUE;
 
         ZeroVulkanStruct(m_EnabledFeatures2, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
         m_EnabledFeatures2.pNext = &m_IndexingFeatures;
@@ -226,21 +228,21 @@ private:
 
         UpdateFPS(time, delta);
 
+        const Matrix4x4 previousView = m_ViewCamera.GetTransform();
+        const Vector4 previousSettings = m_CameraParam.samplesAndSeed;
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
         {
             m_ViewCamera.Update(time, delta);
         }
 
-        if (InputManager::IsMouseDown(MouseType::MOUSE_BUTTON_LEFT) || InputManager::GetMouseDelta() > 0 || InputManager::IsKeyDown(KeyboardType::KEY_SPACE))
-        {
-            m_FrameCount.x = 0;
-            m_CameraParam.param.x = 1;
-        }
-        else
-        {
-            m_CameraParam.param.x = 0;
-        }
+        const bool resetHistory = m_FrameCount.x == 0.0f ||
+            m_ViewCamera.GetTransform() != previousView ||
+            previousSettings.x != m_CameraParam.samplesAndSeed.x ||
+            previousSettings.y != m_CameraParam.samplesAndSeed.y ||
+            InputManager::IsKeyDown(KeyboardType::KEY_SPACE);
+        m_CameraParam.param.x = resetHistory ? 1.0f : 0.0f;
+        m_FrameCount.x = resetHistory ? 1.0f : m_FrameCount.x + 1.0f;
 
         UpdateUniformBuffer();
         SetupGfxCommand(bufferIndex);
@@ -257,12 +259,12 @@ private:
             ImGui::SetNextWindowSize(ImVec2(0, 0), ImGuiSetCond_FirstUseEver);
             ImGui::Begin("RTXRaytracing", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
 
-            int samples = m_CameraParam.samplesAndSeed.x;
-            int bounces = m_CameraParam.samplesAndSeed.y;
+            int samples = static_cast<int>(m_CameraParam.samplesAndSeed.x);
+            int bounces = static_cast<int>(m_CameraParam.samplesAndSeed.y);
             ImGui::SliderInt("NumberOfSamples", &samples, 1, 128);
             ImGui::SliderInt("NumberOfBounces", &bounces, 1, 128);
-            m_CameraParam.samplesAndSeed.x = samples;
-            m_CameraParam.samplesAndSeed.y = bounces;
+            m_CameraParam.samplesAndSeed.x = static_cast<float>(samples);
+            m_CameraParam.samplesAndSeed.y = static_cast<float>(bounces);
 
             ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);
             ImGui::End();
@@ -1474,7 +1476,6 @@ private:
         vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
         vkCmdSetScissor(commandBuffer,  0, 1, &scissor);
 
-        m_FrameCount.x += 1;
 
         m_Material->BeginFrame();
         m_Material->BeginObject();

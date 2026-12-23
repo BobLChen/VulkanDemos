@@ -156,7 +156,9 @@ public:
 
         ZeroVulkanStruct(m_IndexingFeatures, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES);
         m_IndexingFeatures.pNext = nullptr;
-        m_IndexingFeatures.runtimeDescriptorArray = true;
+        m_IndexingFeatures.runtimeDescriptorArray = VK_TRUE;
+        m_IndexingFeatures.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+        m_IndexingFeatures.shaderStorageBufferArrayNonUniformIndexing = VK_TRUE;
 
         ZeroVulkanStruct(m_EnabledFeatures2, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
         m_EnabledFeatures2.pNext = &m_IndexingFeatures;

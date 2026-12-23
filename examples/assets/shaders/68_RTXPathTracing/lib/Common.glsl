@@ -86,8 +86,6 @@ layout(std430, binding = 3, set = 0) buffer LightDatasBuffer
     LightData datas[];
 } lights;
 
-layout(location = 0) rayPayloadNV RayPayloadInfo payLoadInfo;
-
 void ApplyPositionBias(inout RayDesc ray, const vec3 worldNormal, const float maxNormalBias)
 {
 	const float minBias = 0.01f;

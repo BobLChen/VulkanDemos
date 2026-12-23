@@ -10,14 +10,15 @@
 #include "lib/LightSampling.glsl"
 #include "lib/Material.glsl"
 
-void main() 
+layout(location = 0) rayPayloadNV RayPayloadInfo payLoadInfo;
+
+void main()
 {
 	uvec2 bufferSize = uvec2(uint(globalParam.viewSize.x), uint(globalParam.viewSize.y));
 	uint linearIndex = gl_LaunchIDNV.x + (gl_LaunchIDNV.y * bufferSize.x); 
 	RandomSequence randSequence;
 	RandomSequenceInitialize(randSequence, linearIndex, uint(globalParam.samplingData.x));
 
-	uint rayCounter  = 0;
 	uint sampleIndex = 0;
 	uint sampleCount = 1;
 	vec3 pixelColor  = vec3(0, 0, 0);
@@ -42,13 +43,9 @@ void main()
 			continue;
 		}
 		
-		// TODO:texture lod
-		RayCone rayCone;
-		rayCone.spreadAngle = globalParam.samplingData.y;
-
 		// trace
 		traceNV(topLevelAS, gl_RayFlagsOpaqueNV, 0xFF, 0, 0, 0, ray.origin, ray.tMin, ray.direction, ray.tMax, 0);
-		rayCounter += 1;
+
 		
 		// throughput
 		vec3 rayThroughput = vec3(1.0, 1.0, 1.0);
@@ -64,6 +61,9 @@ void main()
 			if (payLoadInfo.hitT < 0)
 			{
 				int skyLightId = 0;
+				if (globalParam.lightInfo.x < 1.0 || !IsEnvironmentLight(skyLightId)) {
+					break;
+				}
 				vec3 radiance  = vec3(0.0, 0.0, 0.0);
 				SkyLightEvalLight(skyLightId, ray.direction, ray, radiance);
 
@@ -97,7 +97,7 @@ void main()
 			RayPayloadInfo rayHitInfo = payLoadInfo;
 			
 			// brdf
-			if (true)
+			if (globalParam.lightInfo.x > 0.0)
 			{
 				vec4 randSample = RandomSequenceGenerateSample4D(randSequence, sampleIndex);
 
@@ -111,17 +111,17 @@ void main()
 				if (lightPdf > 0.0)
 				{
 					RayDesc lightRay;
-					RayCone lightRayCone = rayCone;
+
 
 					// light Ray
 					GenerateLightRay(ray, lightId, lightUV, lightRay);
 
 					// self intersection
-					ApplyPositionBias(lightRay, payLoadInfo.worldNormal, globalParam.samplingData.w);
+					ApplyPositionBias(lightRay, rayHitInfo.worldNormal, globalParam.samplingData.w);
 					
 					// trace
 					traceNV(topLevelAS, gl_RayFlagsTerminateOnFirstHitNV | gl_RayFlagsSkipClosestHitShaderNV, 0xFF, 0, 0, 0, lightRay.origin, lightRay.tMin, lightRay.direction, lightRay.tMax, 0);
-					rayCounter++;
+
 
 					if (payLoadInfo.hitT < 0)
 					{
@@ -145,7 +145,7 @@ void main()
 			vec3 randSample = RandomSequenceGenerateSample3D(randSequence, sampleIndex);
 			float signedPositionBias;
 			SampleMaterial(ray.direction, rayHitInfo, randSample, direction, throughput, materialPdf, signedPositionBias);
-			if (materialPdf == 0.0) {
+			if (materialPdf <= 0.0 || bounces == maxBounces) {
 				break;
 			}
 
@@ -154,7 +154,7 @@ void main()
 
 			// Update ray
 			ray.direction = direction;
-			ApplyPositionBias(ray, signedPositionBias * payLoadInfo.worldNormal, globalParam.samplingData.w);
+			ApplyPositionBias(ray, signedPositionBias * rayHitInfo.worldNormal, globalParam.samplingData.w);
 
 			// russian roulette
 			float pathEnergy = max(max(rayThroughput.x, rayThroughput.y), rayThroughput.z);
@@ -170,7 +170,7 @@ void main()
 
 			// trace again
 			traceNV(topLevelAS, gl_RayFlagsOpaqueNV, 0xFF, 0, 0, 0, ray.origin, ray.tMin, ray.direction, ray.tMax, 0);
-			rayCounter++;
+
 		}
 
 		pixelColor += irradiance;
@@ -178,14 +178,10 @@ void main()
 
 	pixelColor = pixelColor / sampleCount;
 
-	// gamma
-	pixelColor = pow(pixelColor, vec3(1.0 / 2.2));
-	
-	// acc
-	vec3 prevColor = imageLoad(image, ivec2(gl_LaunchIDNV.xy)).rgb;
-	if (globalParam.moving.x < 1) {
-		pixelColor = prevColor + pixelColor;
+	// Accumulate linear radiance. A new history has no previous contents.
+	if (globalParam.moving.x < 1.0) {
+		pixelColor += imageLoad(image, ivec2(gl_LaunchIDNV.xy)).rgb;
 	}
 
-	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(pixelColor, 0.0));
+	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(pixelColor, 1.0));
 }

@@ -22,12 +22,8 @@ void main()
 {
 	uint NumberOfSamples = cameraParam.samplesAndSeed.x;
 	uint NumberOfBounces = cameraParam.samplesAndSeed.y;
-	uint pixelRandomSeed = cameraParam.samplesAndSeed.w;
+	uint pixelRandomSeed = InitRandomSeed(gl_LaunchIDNV.x + gl_LaunchIDNV.y * gl_LaunchSizeNV.x, cameraParam.samplesAndSeed.w);
 
-	// NumberOfSamples = 16;
-	// NumberOfBounces = 16;
-	// pixelRandomSeed = 1;
-	
 	rayInfo.randomSeed = InitRandomSeed(InitRandomSeed(gl_LaunchIDNV.x, gl_LaunchIDNV.y), cameraParam.samplesAndSeed.z);
 
 	vec3 pixelColor = vec3(0, 0, 0);
@@ -51,7 +47,7 @@ void main()
 
 		for (uint b = 0; b < NumberOfBounces; ++b)
 		{
-			const float tMin = cameraParam.lens.z;
+			const float tMin = b == 0 ? cameraParam.lens.z : 0.0001;
 			const float tMax = cameraParam.lens.w;
 
 			traceNV(topLevelAS, gl_RayFlagsOpaqueNV, 0xFF, 0, 0, 0, origin, tMin, direction, tMax, 0);
@@ -76,5 +72,5 @@ void main()
 	pixelColor = pixelColor / NumberOfSamples;
 	pixelColor = pow(pixelColor, vec3(1.0 / 2.2));
 	
-	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(pixelColor, 0.0));
+	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(pixelColor, 1.0));
 }

@@ -208,7 +208,9 @@ public:
 
         ZeroVulkanStruct(m_IndexingFeatures, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES);
         m_IndexingFeatures.pNext = nullptr;
-        m_IndexingFeatures.runtimeDescriptorArray = true;
+        m_IndexingFeatures.runtimeDescriptorArray = VK_TRUE;
+        m_IndexingFeatures.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+        m_IndexingFeatures.shaderStorageBufferArrayNonUniformIndexing = VK_TRUE;
 
         ZeroVulkanStruct(m_EnabledFeatures2, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
         m_EnabledFeatures2.pNext = &m_IndexingFeatures;
@@ -269,26 +271,20 @@ private:
 
         UpdateFPS(time, delta);
 
+        const Matrix4x4 previousView = m_ViewCamera.GetTransform();
+        const Vector4 previousSettings = m_GlobalParam.samplingData;
         bool hovered = UpdateUI(time, delta);
         if (!hovered)
         {
             m_ViewCamera.Update(time, delta);
         }
 
-        if (InputManager::IsMouseDown(MouseType::MOUSE_BUTTON_LEFT) ||
-            InputManager::GetMouseDelta() != 0 ||
-            InputManager::IsKeyDown(KeyboardType::KEY_SPACE)
-        )
-        {
-            m_GlobalParam.moving.y = 0;
-            m_GlobalParam.moving.x = 1;
-        }
-        else
-        {
-            m_GlobalParam.moving.x = 0;
-        }
-
-        m_GlobalParam.moving.y = m_GlobalParam.moving.y + 1;
+        const bool resetHistory = m_GlobalParam.moving.y == 0.0f ||
+            m_ViewCamera.GetTransform() != previousView ||
+            previousSettings.z != m_GlobalParam.samplingData.z ||
+            InputManager::IsKeyDown(KeyboardType::KEY_SPACE);
+        m_GlobalParam.moving.x = resetHistory ? 1.0f : 0.0f;
+        m_GlobalParam.moving.y = resetHistory ? 1.0f : m_GlobalParam.moving.y + 1.0f;
 
         UpdateUniformBuffer();
         SetupGfxCommand(bufferIndex);
@@ -307,9 +303,9 @@ private:
 
             // MaxBounces
             {
-                int maxBounces = m_GlobalParam.samplingData.z;
+                int maxBounces = static_cast<int>(m_GlobalParam.samplingData.z);
                 ImGui::SliderInt("MaxBounces", &maxBounces, 1, 128);
-                m_GlobalParam.samplingData.z = maxBounces;
+                m_GlobalParam.samplingData.z = static_cast<float>(maxBounces);
             }
 
             ImGui::Text("%.3f ms/frame (%d FPS)", 1000.0f / m_LastFPS, m_LastFPS);

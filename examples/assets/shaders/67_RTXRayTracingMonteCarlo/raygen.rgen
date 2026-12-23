@@ -74,12 +74,11 @@ void main()
 	}
 
 	pixelColor = pixelColor / NumberOfSamples;
-	pixelColor = pow(pixelColor, vec3(1.0 / 2.2));
-	
-	vec3 prevColor = imageLoad(image, ivec2(gl_LaunchIDNV)).rgb;
-	if (cameraParam.param.x < 1) {
-		pixelColor = prevColor + pixelColor;
+
+	// Accumulate linear radiance. A new history has no previous contents.
+	if (cameraParam.param.x < 1.0) {
+		pixelColor += imageLoad(image, ivec2(gl_LaunchIDNV.xy)).rgb;
 	}
 
-	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(pixelColor, 0.0));
+	imageStore(image, ivec2(gl_LaunchIDNV.xy), vec4(pixelColor, 1.0));
 }

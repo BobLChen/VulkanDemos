@@ -13,5 +13,6 @@ layout (location = 0) out vec4 outFragColor;
 
 void main() 
 {
-	outFragColor = texture(diffuseMap, inUV0) / uboParam.data.x;
+	vec3 linearColor = texture(diffuseMap, inUV0).rgb / max(uboParam.data.x, 1.0);
+	outFragColor = vec4(pow(max(linearColor, vec3(0.0)), vec3(1.0 / 2.2)), 1.0);
 }
