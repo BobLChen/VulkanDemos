@@ -13,7 +13,7 @@ Windows · NVIDIA GeForce RTX 4080
 
 ![59 · 速度缓冲与运动模糊 · Android](../../preview/59_MotionBlur_Android.png)
 
-*这张 Android 实拍图取自本轮修正物体运动矢量、加入 Motion Blur 开关之前。上方 Windows 图展示当前版本。*
+1600 × 720 真机回读，`Motion Blur` 已开启。对比左侧风车的叶尖与静止的屋顶，再看两侧山脊上方的天空是否覆盖至屏幕边缘。
 
 </details>
 
@@ -25,11 +25,13 @@ Windows · NVIDIA GeForce RTX 4080
 
 ### 1. 保留历史变换
 
-为每个网格保存模型、观察和投影矩阵。加载完模型后先记一次初始状态。每帧先旋转叶片，再绘制和呈现，最后覆盖历史，确保计算期间旧矩阵仍然可用。 [MotionBlurDemo.cpp · L390–398](MotionBlurDemo.cpp#L390-L398)
+先看[初始化顺序](MotionBlurDemo.cpp#L42-L47)。模型里的天空是一张有限大小的平面。手机横屏比原来的 1400 × 900 画面更宽，直接沿用这块平面会在两侧露出清屏色。[FitSkyToViewport](MotionBlurDemo.cpp#L401-L423) 只放大下标为 8 的天空网格，保持风车和相机不变。要先调整模型再记录初始变换，避免第一帧把背景缩放当成运动。
+
+为每个网格保存模型、观察和投影矩阵。每帧先旋转叶片，再绘制和呈现，最后覆盖历史，确保计算期间旧矩阵仍然可用。 [MotionBlurDemo.cpp · L391–399](MotionBlurDemo.cpp#L391-L399)
 
 ### 2. 绑定同一个网格的两帧数据
 
-把当前节点全局矩阵和相机矩阵写到 `uboMVP`，把相同下标的历史记录写入 `uboPrevMVP`。不能让所有部件共用一份历史模型矩阵。 [MotionBlurDemo.cpp · L282–299](MotionBlurDemo.cpp#L282-L299)
+把当前节点全局矩阵和相机矩阵写到 `uboMVP`，把相同下标的历史记录写入 `uboPrevMVP`。不能让所有部件共用一份历史模型矩阵。 [MotionBlurDemo.cpp · L283–300](MotionBlurDemo.cpp#L283-L300)
 
 ### 3. 计算屏幕速度
 
@@ -50,7 +52,7 @@ velocity /= 2.0;
 
 ### 4. 保存带符号位移
 
-把颜色和速度作为两张平行附件。速度使用双通道半精度浮点格式，能保存正负方向。片元阶段的透明裁剪也影响速度输出，避免给风车镂空处写入运动。 [MotionBlurDemo.cpp · L142–169](MotionBlurDemo.cpp#L142-L169)
+把颜色和速度作为两张平行附件。速度使用双通道半精度浮点格式，能保存正负方向。片元阶段的透明裁剪也影响速度输出，避免给风车镂空处写入运动。 [MotionBlurDemo.cpp · L143–170](MotionBlurDemo.cpp#L143-L170)
 
 ### 5. 沿轨迹积累
 

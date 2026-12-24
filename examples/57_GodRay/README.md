@@ -13,7 +13,7 @@ Windows · NVIDIA GeForce RTX 4080
 
 ![57 · 径向散射光束 · Android](../../preview/57_GodRay_Android.png)
 
-*这张 Android 实拍图取自本轮改用场景深度判断光源遮挡之前。上方 Windows 图展示修正后的光束效果。*
+1600 × 720 真机回读。沿着眼睛和嘴部的亮区向外看，光束从开孔向外扩散，鼻梁和额头仍保留清晰的暗部。
 
 </details>
 

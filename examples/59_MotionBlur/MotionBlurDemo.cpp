@@ -43,6 +43,7 @@ public:
         InitParmas();
         CreateSourceRT();
         LoadAssets();
+        FitSkyToViewport();
         StorePreviousTransforms();
 
         m_Ready = true;
@@ -395,6 +396,30 @@ private:
             m_PreviousMVP[i].view  = m_ViewCamera.GetView();
             m_PreviousMVP[i].proj  = m_ViewCamera.GetProjection();
         }
+    }
+
+    void FitSkyToViewport()
+    {
+        // The sky is a finite quad. Keep the original 1400 x 900 camera framing.
+        const float referenceAspect = 1400.0f / 900.0f;
+        if (m_FrameHeight == 0 || m_FrameWidth <= referenceAspect * m_FrameHeight)
+        {
+            return;
+        }
+
+        // Mesh 8 uses sky_clear.jpg. Scale around the upper part of the sky
+        // so the clouds stay in view and the tilted lower edge covers both corners.
+        auto* sky = m_Model->meshes[8];
+        const auto& bounds = sky->bounding;
+        Vector3 pivot = (bounds.min + bounds.max) * 0.5f;
+        pivot.y += (bounds.max.y - bounds.min.y) * 0.25f;
+        const float aspect = float(m_FrameWidth) / float(m_FrameHeight);
+        const float scale = 1.0f + (aspect - referenceAspect);
+
+        Matrix4x4& transform = sky->linkNode->localMatrix;
+        transform.AppendTranslation(-pivot);
+        transform.AppendScale(Vector3(scale, scale, scale));
+        transform.AppendTranslation(pivot);
     }
 
     void CreateGUI()

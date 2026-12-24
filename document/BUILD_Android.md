@@ -29,7 +29,7 @@ adb shell am start -n org.boblchen.vulkandemos/.MainActivity
 
 ## 运行与能力差异
 
-- 73 号起需要 Vulkan 1.3、动态渲染、同步 2、maintenance4 和相应示例的扩展及功能位。目录收录 73–78、81、87、88、90–94、97、100、103、105–109、149、150。编号与 Windows 工程一致。
+- 73 号起的公共依赖为 Vulkan 1.3、`synchronization2` 和 `maintenance4`。各示例分别请求所需的扩展与功能位，例如 73 号还会启用 `dynamicRendering`。目录收录 73–78、81、87、88、90–94、97、100、103、105–109、149、150。编号与 Windows 工程一致。
 - [105 号](../examples/105_FeatureAtlas/README.md) 可搜索或点选 279 个扩展，显示手机驱动的枚举结果。功能位查询受 NDK 头文件限制。97 号演示 ASTC HDR，109 号使用 QCOM 图像处理和图块属性，150 号移动片元密度图的高精度区域。
 - 单指拖动和双指捏合分别映射到鼠标拖动及滚轮。具体操作取决于示例的相机和 ImGui 控件。
 - 应用启动时探测 GPU 的多视图、几何、细分、管线统计、子组和光线查询功能。缺少对应能力的条目会置灰。不同驱动支持的格式、采样数和扩展组合可能有差异。
@@ -48,6 +48,21 @@ adb shell am start -n org.boblchen.vulkandemos/.MainActivity
 
 ## 真机验证
 
+重新安装后，先确认手机上运行的 APK 与本次构建一致。系统显示的版本名可能相同。下面的 PowerShell 命令适用于本工程打出的单个调试 APK，在 `Android` 目录、只连接一台设备时执行。若手机弹出安装确认，请先在手机上完成确认。
+
+```powershell
+$apk = '.\app\build\outputs\apk\debug\app-debug.apk'
+$localHash = (Get-FileHash -LiteralPath $apk -Algorithm SHA256 -ErrorAction Stop).Hash
+$paths = @(adb shell pm path org.boblchen.vulkandemos)
+if ($LASTEXITCODE -ne 0 -or $paths.Count -ne 1 -or $paths[0] -notmatch '^package:/data/app/[\w.~=/+-]+/base\.apk$') {
+    throw '请检查手机连接与单个调试 APK 的安装状态'
+}
+$remoteApk = $paths[0] -replace '^package:', ''
+$remoteHash = ((adb shell sha256sum $remoteApk) -split '\s+')[0]
+if ($LASTEXITCODE -ne 0 -or $remoteHash -ne $localHash) { throw '请核对手机上的 APK 和本地构建' }
+Write-Output "APK SHA-256  $remoteHash"
+```
+
 安装 Debug 后，在 `Android` 目录使用 Python 3.9 或以上版本运行 [tools/validate.py](../Android/tools/validate.py)。脚本启动前会停止本应用正在运行的示例。若连接了多台设备，在命令末尾加 `--serial <设备序列号>`。
 
 ```powershell
@@ -60,6 +75,16 @@ python tools/validate.py --cold --only 1 2 44 62 71 --logs build/validation/cold
 默认连续切换示例，结果中保留渲染进程 PID 便于排查生命周期问题。`--cold` 在每例之前停止应用。`--exercise` 对支持自动切换的控件逐项切换，检查每个选项的覆盖记录。一次测试产生 `results.json`、逐例日志和末帧 PNG。失败时脚本返回非零退出码。
 
 通过要求包括对应的运行标记、规定的成功呈现帧数、Khronos 验证层与同步校验开启、零验证告警和错误、可回读且包含颜色变化的图像。62–68 号还检查加速结构构建记录。73 号起额外检查叠加面板前的场景像素和示例结果。截图可辅助人工检查场景、着色和布局。
+
+要复现 96 例的分组检查，可以用 PowerShell 从 APK 对应的目录清单取出所有新增编号。前 72 例各呈现 12 帧，新增 24 例各呈现 7 帧并轮换模式。总计 1,032 帧。校验通过后还要查看截图，尤其留意宽屏边角是否露出清屏色，例如 [59 号的天空](../examples/59_MotionBlur/README.md)。
+
+```powershell
+$ids = Get-Content -LiteralPath app/src/main/assets/samples.tsv -Encoding utf8 |
+    ForEach-Object { [int](($_ -split '_')[0]) }
+$modern = $ids | Where-Object { $_ -gt 72 }
+python tools/validate.py --only (1..72) --frames 12 --logs build/validation/classic
+python tools/validate.py --only $modern --exercise --frames 7 --logs build/validation/modern
+```
 
 ## 工程结构
 
